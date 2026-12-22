@@ -13,6 +13,9 @@ dependencies {
     implementation(libs.kotlinx.coroutinesSwing)
 
     implementation(libs.compose.uiToolingPreview)
+
+    // sqlite-jdbc logs through SLF4J 1.7; without a backend it prints a warning at startup
+    runtimeOnly(libs.slf4j.nop)
 }
 
 compose.desktop {
@@ -24,6 +27,8 @@ compose.desktop {
             packageName = "dungeon-master-manager"
             packageVersion = "1.0.1"
             description = "Dungeon Master Manager"
+            // Not part of the default runtime: java.sql for the entity database
+            modules("java.sql")
 
             buildTypes.release.proguard {
                 isEnabled.set(false)
