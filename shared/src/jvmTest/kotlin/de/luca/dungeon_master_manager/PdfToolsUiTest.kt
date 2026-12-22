@@ -1,7 +1,12 @@
 package de.luca.dungeon_master_manager
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import de.luca.dungeon_master_manager.data.*
+import de.luca.dungeon_master_manager.ui.FileSearchOverlay
 import de.luca.dungeon_master_manager.ui.pdf.PdfViewer
 import de.luca.dungeon_master_manager.ui.pdf.SheetBar
 import kotlinx.coroutines.runBlocking
@@ -105,6 +110,76 @@ class PdfToolsUiTest {
             assertEquals("Vor Übernahme einer Kopie", PdfHistory.versionsOf(sheet).single().label)
         } finally {
             copy.delete()
+        }
+    }
+
+    @Test
+    fun searchHitOpensThePdfAtItsPage() {
+        TestPdf.writeSheet(sheet)
+        var target by mutableStateOf<PdfTarget?>(null)
+        UiDriver.run(900, 700, { PdfViewer(sheet.path, "sheet.pdf", target = target, onTargetShown = { target = null }) }) {
+            waitForText("Ganze Seite")
+            target = PdfTarget("/another.pdf", 1, null)
+            frames(30)
+            assertNotNull(target)
+            target = PdfTarget(sheet.path, 1, "Rotated")
+            waitFor("showing the target") { target == null }
+        }
+    }
+
+    @Test
+    fun searchFindsTextInsidePdfs() = runBlocking<Unit> {
+        val project = ProjectRepository().createProject("pdf-search-${System.nanoTime()}")
+        try {
+            val file = File(project.path, "PDFs/held.pdf").also { it.parentFile.mkdirs() }
+            TestPdf.writeSheet(file)
+            PdfForm.update(file, mapOf("Notes" to "Amulett von Tante Gerda"))
+            DatabaseHelper.getProjectDatabase(project.path).entityQueries.insertEntity("1", "Liufre", "PC", null, null, null, "PDFs/held.pdf")
+            val service = UniversalSearchService(project.path)
+            val before = PdfTextIndex.revision.value
+            service.search("Amulett")
+            val deadline = System.nanoTime() + 10_000_000_000
+            while (PdfTextIndex.revision.value == before && System.nanoTime() < deadline) Thread.sleep(20)
+
+            val hit = service.search("amulett").first { it.type == SearchItemType.PDF_TEXT }
+            assertEquals(PdfTarget(file.absolutePath, 0, "Notes"), hit.pdfTarget)
+            assertTrue("Liufre" in hit.subtitle)
+            assertEquals(listOf(hit.id), service.search("pdf: Tante Gerda").map { it.id })
+            assertTrue(service.search("e: Amulett").none { it.type == SearchItemType.PDF_TEXT })
+        } finally {
+            ProjectRepository().deleteProject(project)
+        }
+    }
+
+    @Test
+    fun enterOpensAPdfMatchThatArrivesAfterTheFirstResults() {
+        val project = runBlocking { ProjectRepository().createProject("late-${System.nanoTime()}") }
+        try {
+            val file = File(project.path, "held.pdf").also(TestPdf::writeSheet)
+            var opened: PdfTarget? = null
+            var created: String? = null
+            UiDriver.run(1100, 640, {
+                FileSearchOverlay(
+                    searchService = remember { UniversalSearchService(project.path) },
+                    openTabPaths = emptyList(),
+                    onClose = {}, onOpenFile = {}, onOpenHeading = { _, _ -> }, onOpenEntity = {},
+                    onCreateNewNote = { created = it }, onPopOutFile = {}, onExecuteCommand = {},
+                    onInsertLinkToActiveEditor = { _, _, _ -> }, onOpenPdf = { opened = it }
+                )
+            }) {
+                type("Amulett")
+                waitForText("Create note 'Amulett.md'")
+                frames(60)
+                // The text gets into the index only now
+                PdfForm.update(file, mapOf("Notes" to "Amulett von Tante Gerda"))
+                PdfTextIndex.prepare(file)
+                waitForText("Tante Gerda")
+                press(Key.Enter)
+            }
+            assertNull(created)
+            assertEquals("Notes", opened?.fieldName)
+        } finally {
+            runBlocking { ProjectRepository().deleteProject(project) }
         }
     }
 }

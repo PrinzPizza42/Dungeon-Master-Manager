@@ -1,5 +1,6 @@
 package de.luca.dungeon_master_manager.viewmodel
 
+import de.luca.dungeon_master_manager.data.PdfTarget
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.luca.dungeon_master_manager.data.DocumentSaver
@@ -121,6 +122,22 @@ class ProjectEditorViewModel(
         if (file.exists()) {
             openFile(FileNode(name = file.name, path = file.absolutePath, isDirectory = false))
         }
+    }
+
+    private val _pdfTarget = MutableStateFlow<PdfTarget?>(null)
+    /** Where to scroll in a PDF that was opened from the search. */
+    val pdfTarget: StateFlow<PdfTarget?> = _pdfTarget
+
+    fun openPdfAt(target: PdfTarget) {
+        _pdfTarget.value = target
+        val file = File(target.path)
+        if (file.exists()) {
+            openFile(FileNode(name = file.name, path = file.absolutePath, isDirectory = false))
+        }
+    }
+
+    fun clearPdfTarget() {
+        _pdfTarget.value = null
     }
 
     fun clearTargetMapMarkerId() {

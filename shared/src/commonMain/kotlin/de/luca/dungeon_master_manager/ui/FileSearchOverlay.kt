@@ -1,5 +1,7 @@
 package de.luca.dungeon_master_manager.ui
 
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -61,6 +63,7 @@ fun FileSearchOverlay(
     onExecuteCommand: (commandId: String) -> Unit,
     onInsertLinkToActiveEditor: ((title: String, relativePath: String, isImage: Boolean) -> Unit)? = null,
     onOpenMapMarker: (mapFilePath: String, markerId: String) -> Unit = { _, _ -> },
+    onOpenPdf: (PdfTarget) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
@@ -92,6 +95,17 @@ fun FileSearchOverlay(
         )
         selectedIndex = 0
         isSearching = false
+    }
+
+    // PDFs are read in the background, so their matches arrive later.
+    // Until the user picks a result, the best one stays selected.
+    LaunchedEffect(Unit) {
+        PdfTextIndex.revision.drop(1).collectLatest {
+            val updated = searchService.search(query, openTabPaths, selectedScope)
+            val selectedId = results.getOrNull(selectedIndex)?.id
+            results = updated
+            if (selectedIndex > 0) selectedIndex = updated.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
+        }
     }
 
     // Scroll into view when selection moves
@@ -148,6 +162,12 @@ fun FileSearchOverlay(
                     onClose()
                 }
             }
+            SearchItemType.PDF_TEXT -> {
+                item.pdfTarget?.let {
+                    onOpenPdf(it)
+                    onClose()
+                }
+            }
         }
     }
 
@@ -186,7 +206,7 @@ fun FileSearchOverlay(
 
     fun handleInsertLink(item: SearchResultItem) {
         val relPath = item.relativePath ?: item.filePath ?: return
-        val title = item.title.substringBeforeLast('.')
+        val title = if (item.type == SearchItemType.PDF_TEXT) File(relPath).nameWithoutExtension else item.title.substringBeforeLast('.')
         val isImg = item.isImage
         val linkText = if (item.type == SearchItemType.HEADING) {
             "[${item.title}]($relPath#${item.title})"
@@ -355,7 +375,7 @@ fun FileSearchOverlay(
                             Box(contentAlignment = Alignment.CenterStart) {
                                 if (query.isEmpty()) {
                                     Text(
-                                        text = "Search files, entities, markers... (e.g. 'e:' entities, 'pin:' markers, 'm:' maps, '@'/'#' headings, '>' commands)",
+                                        text = "Search files, entities, markers... (e.g. 'e:' entities, 'pin:' markers, 'm:' maps, 'pdf:' PDF text, '@'/'#' headings, '>' commands)",
                                         style = TextStyle(
                                             color = GrimoireColors.ParchmentDim,
                                             fontSize = 13.sp
@@ -513,6 +533,7 @@ fun FileSearchOverlay(
                             SearchItemType.COMMAND -> "Execute"
                             SearchItemType.MAP_MARKER -> "Zoom to marker"
                             SearchItemType.HEADING -> "Jump to heading"
+                            SearchItemType.PDF_TEXT -> "Open at this place"
                             else -> "Open in tab"
                         }
                         ActionBadgeButton(
@@ -868,6 +889,7 @@ private fun SearchItemLeadingIcon(
                 SearchItemType.COMMAND -> "⚡"
                 SearchItemType.CREATE_NOTE -> "➕"
                 SearchItemType.MAP_MARKER -> "📍"
+                SearchItemType.PDF_TEXT -> "📕"
                 SearchItemType.ENTITY -> "👤"
                 SearchItemType.FILE -> {
                     when {

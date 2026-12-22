@@ -11,6 +11,7 @@ enum class SearchItemType {
     HEADING,
     ENTITY,
     MAP_MARKER,
+    PDF_TEXT,
     COMMAND,
     CREATE_NOTE
 }
@@ -35,6 +36,7 @@ data class SearchResultItem(
     val entityType: String? = null,
     val entityColor: String? = null,
     val markerId: String? = null,
+    val pdfTarget: PdfTarget? = null,
     val headingIndex: Int? = null,
     val headingLevel: Int? = null,
     val matchedIndices: List<Int> = emptyList(),
@@ -87,6 +89,12 @@ class UniversalSearchService(
 
     private val cacheTtlMs = 4000L // 4 seconds TTL
 
+    private companion object {
+        const val MAX_MATCHES_PER_PDF = 5
+        /** Below names that contain the query, above names that only contain its letters. */
+        const val PDF_TEXT_SCORE = 350.0
+    }
+
     fun invalidateCache() {
         cachedProjectFiles = null
         cachedGlobalFiles = null
@@ -116,6 +124,8 @@ class UniversalSearchService(
             collectFiles(gDir, gDir, SearchScope.GLOBAL, gList)
         }
         cachedGlobalFiles = gList
+        // Starts when the search is opened, so that most PDFs are ready once something is typed
+        (pList + gList).filter { it.extension == "pdf" }.forEach { PdfTextIndex.prepare(it.file) }
 
         // 3. Index SQLite Entities
         val entityList = mutableListOf<Pair<Entity, SearchScope>>()
@@ -265,6 +275,10 @@ class UniversalSearchService(
                     cleanQuery = queryAfter,
                     typeFilter = SearchItemType.MAP_MARKER
                 )
+                "pdf" -> return ParsedPrefix(
+                    cleanQuery = queryAfter,
+                    typeFilter = SearchItemType.PDF_TEXT
+                )
                 "e", "npc", "ent", "entity" -> return ParsedPrefix(
                     cleanQuery = queryAfter,
                     typeFilter = SearchItemType.ENTITY
@@ -317,6 +331,12 @@ class UniversalSearchService(
             null -> projectFiles + globalFiles
         }
 
+        val sheetOwners = entities.mapNotNull { (entity, scope) ->
+            val path = entity.pdfFilePath?.takeUnless { it.isBlank() } ?: return@mapNotNull null
+            val base = if (scope == SearchScope.PROJECT) File(projectPath) else ProjectRepository.globalPdfsDir
+            File(base, path).absoluteFile.normalize() to entity.name
+        }.toMap()
+
         for (cf in candidateFiles) {
             if (parsed.extensionFilter != null && cf.extension !in parsed.extensionFilter) {
                 continue
@@ -353,6 +373,30 @@ class UniversalSearchService(
                             )
                         )
                     }
+                }
+            }
+
+            // Text inside PDFs
+            if (cf.extension == "pdf" && (parsed.typeFilter == null || parsed.typeFilter == SearchItemType.PDF_TEXT)) {
+                val source = sheetOwners[cf.file.absoluteFile.normalize()]?.let { "$it › ${cf.file.name}" } ?: cf.relativePath
+                PdfTextIndex.find(cf.file, query, MAX_MATCHES_PER_PDF).forEachIndexed { index, match ->
+                    val place = listOfNotNull("Page ${match.pageIndex + 1}", match.fieldName).joinToString(" · ")
+                    results.add(
+                        SearchResultItem(
+                            id = "pdf::${cf.file.absolutePath}::$index",
+                            type = SearchItemType.PDF_TEXT,
+                            title = match.snippet,
+                            subtitle = "$source › $place",
+                            filePath = cf.file.absolutePath,
+                            relativePath = cf.relativePath,
+                            scope = cf.scope,
+                            extension = "pdf",
+                            pdfTarget = PdfTarget(cf.file.absolutePath, match.pageIndex, match.fieldName),
+                            matchedIndices = match.matchedIndices,
+                            previewSnippet = match.snippet,
+                            score = PDF_TEXT_SCORE - index
+                        )
+                    )
                 }
             }
 

@@ -50,6 +50,7 @@ internal fun PdfPageView(
     fields: Map<String, PdfField>,
     revision: Int,
     dpPerPoint: Dp,
+    highlightedField: String?,
     editing: PdfEditing?,
     onEditingChange: (PdfEditing?) -> Unit,
     onStopEditing: (PdfEditing) -> Unit,
@@ -134,6 +135,7 @@ internal fun PdfPageView(
             for (widget in page.widgets) {
                 val field = fields[widget.fieldName] ?: continue
                 val color = when {
+                    field.name == highlightedField -> GrimoireColors.GoldPrimary.copy(alpha = 0.45f)
                     field.isPossiblyOutdated -> OutdatedTint
                     field.isCalculated -> CalculatedTint
                     field.isEditable && widget == hovered -> GrimoireColors.GoldPrimary.copy(alpha = 0.3f)

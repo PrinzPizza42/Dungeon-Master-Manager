@@ -98,6 +98,7 @@ fun ProjectEditorScreen(
     val activeDocument by viewModel.activeDocument.collectAsState()
     val pendingConflict by viewModel.pendingConflict.collectAsState()
     val targetMapMarkerId by viewModel.targetMapMarkerId.collectAsState()
+    val pdfTarget by viewModel.pdfTarget.collectAsState()
 
     val activeTab = openTabs.find { it.filePath == activeTabPath }
 
@@ -434,6 +435,8 @@ fun ProjectEditorScreen(
                             projectPath = viewModel.project.path,
                             targetMapMarkerId = targetMapMarkerId,
                             onMarkerFocused = { viewModel.clearTargetMapMarkerId() },
+                            pdfTarget = pdfTarget,
+                            onPdfTargetShown = { viewModel.clearPdfTarget() },
                             onSave = { viewModel.saveActiveFileImmediately() }
                         )
                     }
@@ -507,6 +510,7 @@ fun ProjectEditorScreen(
                 onOpenMapMarker = { mapPath, markerId ->
                     viewModel.openMapAtMarker(mapPath, markerId)
                 },
+                onOpenPdf = { viewModel.openPdfAt(it) },
                 onPopOutFile = { node -> viewModel.openAsWindow(node) },
                 onExecuteCommand = { cmdId ->
                     when (cmdId) {
@@ -689,7 +693,9 @@ fun ProjectEditorScreen(
                                             entities = entities,
                                             onOpenEntityPopout = { entityName ->
                                                 onOpenEntityPopout(EntityPopoutRequest(entityName, viewModel.project.path))
-                                            }
+                                            },
+                                            pdfTarget = pdfTarget,
+                                            onPdfTargetShown = { viewModel.clearPdfTarget() }
                                         )
                                     }
                                 }
@@ -707,7 +713,9 @@ fun StandaloneFileEditorWindow(
     tab: de.luca.dungeon_master_manager.data.EditorTab,
     projectPath: String,
     entities: List<de.luca.dungeonmastermanager.database.Entity>,
-    onOpenEntityPopout: (String) -> Unit
+    onOpenEntityPopout: (String) -> Unit,
+    pdfTarget: de.luca.dungeon_master_manager.data.PdfTarget? = null,
+    onPdfTargetShown: () -> Unit = {}
 ) {
     var fileContent by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(true) }
@@ -747,7 +755,9 @@ fun StandaloneFileEditorWindow(
                 }
             },
             entities = entities,
-            projectPath = projectPath
+            projectPath = projectPath,
+            pdfTarget = pdfTarget,
+            onPdfTargetShown = onPdfTargetShown
         )
     }
 }

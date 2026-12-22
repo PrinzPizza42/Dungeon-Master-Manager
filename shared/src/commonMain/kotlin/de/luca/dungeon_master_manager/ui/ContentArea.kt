@@ -1,5 +1,6 @@
 package de.luca.dungeon_master_manager.ui
 
+import de.luca.dungeon_master_manager.data.PdfTarget
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -40,6 +41,8 @@ fun ContentArea(
     projectPath: String = "",
     targetMapMarkerId: String? = null,
     onMarkerFocused: (() -> Unit)? = null,
+    pdfTarget: PdfTarget? = null,
+    onPdfTargetShown: () -> Unit = {},
     onSave: (() -> Unit)? = null,
     loadError: String? = null
 ) {
@@ -127,7 +130,9 @@ fun ContentArea(
                             PdfViewer(
                                 filePath = activeTab.filePath,
                                 fileName = activeTab.fileName,
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier.fillMaxSize(),
+                                target = pdfTarget,
+                                onTargetShown = onPdfTargetShown
                             )
                         }
                         FileExtensions.isText(activeTab.extension) -> key(activeTab.filePath) {

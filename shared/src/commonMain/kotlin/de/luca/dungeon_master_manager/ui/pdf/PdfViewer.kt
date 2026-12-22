@@ -30,9 +30,11 @@ import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.PdfField
 import de.luca.dungeon_master_manager.data.PdfLayout
+import de.luca.dungeon_master_manager.data.PdfTarget
 import de.luca.dungeon_master_manager.ui.components.openPdfExternally
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -48,6 +50,10 @@ private const val DP_PER_POINT = 96f / 72f
 
 private val PAGE_SPACING = 16.dp
 
+/** Space above a field that was scrolled to. */
+private val TARGET_MARGIN = 100.dp
+private const val HIGHLIGHT_TIME_MS = 4000L
+
 /** Page sizes that follow the size of the window. */
 private enum class PageFit { WIDTH, WHOLE_PAGE }
 
@@ -59,13 +65,16 @@ private enum class PdfDialogKind { PROGRAM, COPY, VERSIONS }
  * Shows a PDF and lets the user fill in its form fields.
  *
  * @param menuItems added to the menu in the toolbar
+ * @param target the place to scroll to, if it is in this file
  */
 @Composable
 fun PdfViewer(
     filePath: String,
     fileName: String,
     modifier: Modifier = Modifier,
-    menuItems: List<PdfMenuItem> = emptyList()
+    menuItems: List<PdfMenuItem> = emptyList(),
+    target: PdfTarget? = null,
+    onTargetShown: () -> Unit = {}
 ) {
     val session = remember(filePath) { PdfSession(File(filePath)) }
     DisposableEffect(session) { onDispose { session.close() } }
@@ -79,6 +88,11 @@ fun PdfViewer(
     var hoveredField by remember(session) { mutableStateOf<PdfField?>(null) }
     var editing by remember(session) { mutableStateOf<PdfEditing?>(null) }
     var dialog by remember(session) { mutableStateOf<PdfDialogKind?>(null) }
+    var highlightedField by remember(session) { mutableStateOf<String?>(null) }
+    LaunchedEffect(highlightedField) {
+        delay(HIGHLIGHT_TIME_MS)
+        highlightedField = null
+    }
 
     fun openExternally() {
         scope.launch {
@@ -127,6 +141,18 @@ fun PdfViewer(
             val page = info.visibleItemsInfo.lastOrNull { it.offset <= middle }?.index ?: 0
             listState.requestScrollToItem(page)
             fit = PageFit.WHOLE_PAGE
+        }
+
+        val density = LocalDensity.current
+        LaunchedEffect(target, layout == null) {
+            if (target == null || layout == null || target.path != filePath) return@LaunchedEffect
+            layout.pages.getOrNull(target.pageIndex)?.let { page ->
+                val top = page.widgets.firstOrNull { it.fieldName == target.fieldName }?.top ?: 0f
+                val offset = with(density) { ((page.heightPt * top * zoom * DP_PER_POINT).dp - TARGET_MARGIN).roundToPx() }
+                listState.scrollToItem(target.pageIndex, offset.coerceAtLeast(0))
+                highlightedField = target.fieldName
+            }
+            onTargetShown()
         }
 
         Column(Modifier.fillMaxSize()) {
@@ -178,6 +204,7 @@ fun PdfViewer(
                         session = session,
                         state = state,
                         zoom = zoom,
+                        highlightedField = highlightedField,
                         listState = listState,
                         onZoom = { factor -> zoomTo(zoom * factor) },
                         editing = editing,
@@ -228,6 +255,7 @@ private fun PdfPages(
     session: PdfSession,
     state: PdfViewState.Open,
     zoom: Float,
+    highlightedField: String?,
     listState: LazyListState,
     onZoom: (Float) -> Unit,
     editing: PdfEditing?,
@@ -267,6 +295,7 @@ private fun PdfPages(
                         fields = state.layout.fields,
                         revision = state.revision,
                         dpPerPoint = dpPerPoint,
+                        highlightedField = highlightedField,
                         editing = editing,
                         onEditingChange = onEditingChange,
                         onStopEditing = onStopEditing,

@@ -20,6 +20,7 @@ import org.apache.pdfbox.pdmodel.interactive.form.PDTerminalField
 import org.apache.pdfbox.pdmodel.interactive.form.PDTextField
 import org.apache.pdfbox.pdmodel.interactive.form.ScriptingHandler
 import org.apache.pdfbox.rendering.ImageType
+import org.apache.pdfbox.text.PDFTextStripper
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
@@ -162,6 +163,26 @@ class PdfForm private constructor(
         }
     }
 
+    /** The searchable text: what was entered into a form, or the pages of other documents. */
+    fun passages(): List<PdfPassage> {
+        val fields = terminalFields().filter { it is PDTextField || it is PDChoice }
+        val pageOf = IdentityHashMap<COSDictionary, Int>()
+        document.pages.forEachIndexed { index, page -> page.annotations.forEach { pageOf[it.cosObject] = index } }
+        val entered = fields.mapNotNull { field ->
+            val page = field.widgets.firstNotNullOfOrNull { pageOf[it.cosObject] } ?: return@mapNotNull null
+            valueOf(field).takeIf { it.isNotBlank() }?.let { PdfPassage(page, field.fullyQualifiedName, it) }
+        }
+        // The printed labels of a form are the same on every sheet and would only hide the interesting matches
+        if (fields.size >= MIN_FORM_FIELDS_PER_PAGE * document.numberOfPages) return entered
+        val stripper = PDFTextStripper().apply { sortByPosition = true }
+        val printed = (0 until document.numberOfPages).map { index ->
+            stripper.startPage = index + 1
+            stripper.endPage = index + 1
+            PdfPassage(index, null, stripper.getText(document))
+        }
+        return entered + printed
+    }
+
     fun toByteArray(): ByteArray = ByteArrayOutputStream().also { document.save(it) }.toByteArray()
 
     override fun close() = document.close()
@@ -276,6 +297,7 @@ class PdfForm private constructor(
 
     companion object {
         private const val MAX_EDITABLE_BYTES = 64L * 1024 * 1024
+        private const val MIN_FORM_FIELDS_PER_PAGE = 5
         private val FONT_OPERATOR = Regex("""/(\S+)\s+([\d.]+)\s+Tf""")
 
         // PDFBox warns about every font that is not embedded, on every page.
