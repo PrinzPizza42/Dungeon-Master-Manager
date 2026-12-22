@@ -1,6 +1,8 @@
 package de.luca.dungeon_master_manager.ui.components
 
+import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.NotificationCenter
+import de.luca.dungeon_master_manager.data.PdfPrograms
 import java.awt.Desktop
 import java.io.File
 import java.io.IOException
@@ -19,6 +21,17 @@ fun openWithSystem(file: File): Boolean =
             Desktop.getDesktop().open(file)
         }
     } != null
+
+/** Opens a PDF in the program the user chose for that in this app, or else in the default one. */
+fun openPdfExternally(file: File): Boolean {
+    val program = AppSettingsRepository.settings.value.pdfProgramPath ?: return openWithSystem(file)
+    return NotificationCenter.reportingFailure(problemOpening(file)) {
+        if (!file.exists()) throw IOException("Datei nicht gefunden")
+        if (!startProgram(PdfPrograms.commandFor(program, file), file)) {
+            throw IOException("Das gewählte Programm konnte nicht gestartet werden")
+        }
+    } != null
+}
 
 /**
  * Starts [opener] with [file] and reports in the background if it fails. Returns false if [opener] is not installed.

@@ -56,6 +56,10 @@ object AppSettingsRepository {
         updateSettings { it.copy(explorerSidebarWidth = clamped) }
     }
 
+    suspend fun setPdfProgramPath(path: String?) {
+        updateSettings { it.copy(pdfProgramPath = path) }
+    }
+
     fun getShortcut(actionId: String): String {
         return _settings.value.shortcuts[actionId]
             ?: KeybindingRegistry.ALL.find { it.id == actionId }?.defaultShortcut

@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.PdfField
 import de.luca.dungeon_master_manager.data.PdfLayout
-import de.luca.dungeon_master_manager.ui.components.openWithSystem
+import de.luca.dungeon_master_manager.ui.components.openPdfExternally
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -51,13 +51,21 @@ private val PAGE_SPACING = 16.dp
 /** Page sizes that follow the size of the window. */
 private enum class PageFit { WIDTH, WHOLE_PAGE }
 
-/** Shows a PDF and lets the user fill in its form fields. [actions] are added to the toolbar. */
+class PdfMenuItem(val label: String, val onClick: () -> Unit)
+
+private enum class PdfDialogKind { PROGRAM, COPY, VERSIONS }
+
+/**
+ * Shows a PDF and lets the user fill in its form fields.
+ *
+ * @param menuItems added to the menu in the toolbar
+ */
 @Composable
 fun PdfViewer(
     filePath: String,
     fileName: String,
     modifier: Modifier = Modifier,
-    actions: @Composable RowScope.() -> Unit = {}
+    menuItems: List<PdfMenuItem> = emptyList()
 ) {
     val session = remember(filePath) { PdfSession(File(filePath)) }
     DisposableEffect(session) { onDispose { session.close() } }
@@ -70,6 +78,14 @@ fun PdfViewer(
     var pagesHeightPx by remember { mutableStateOf(0) }
     var hoveredField by remember(session) { mutableStateOf<PdfField?>(null) }
     var editing by remember(session) { mutableStateOf<PdfEditing?>(null) }
+    var dialog by remember(session) { mutableStateOf<PdfDialogKind?>(null) }
+
+    fun openExternally() {
+        scope.launch {
+            // The other program must see the latest edits. A failed save is reported on its own.
+            if (DocumentSaver.flush(filePath)) withContext(Dispatchers.IO) { openPdfExternally(File(filePath)) }
+        }
+    }
 
     BoxWithConstraints(modifier.fillMaxSize().background(GrimoireColors.Background)) {
         val state = session.state
@@ -142,13 +158,14 @@ fun PdfViewer(
                         ToolbarButton("Ganze Seite", enabled = wholePageZoom < widthZoom) { fitWholePage() }
                     }
                 }
-                ToolbarButton("Extern öffnen") {
-                    scope.launch {
-                        // The other program must see the latest edits. A failed save is reported on its own.
-                        if (DocumentSaver.flush(filePath)) withContext(Dispatchers.IO) { openWithSystem(File(filePath)) }
-                    }
-                }
-                actions()
+                ToolbarButton("Extern öffnen") { openExternally() }
+                PdfMenu(
+                    listOf(
+                        PdfMenuItem("Öffnen mit…") { dialog = PdfDialogKind.PROGRAM },
+                        PdfMenuItem("Bearbeitete Kopie übernehmen…") { dialog = PdfDialogKind.COPY },
+                        PdfMenuItem("Versionen…") { dialog = PdfDialogKind.VERSIONS }
+                    ) + menuItems
+                )
             }
             StatusLine(layout, hoveredField, editing?.problem)
             HorizontalDivider(color = GrimoireColors.BorderBronze)
@@ -180,6 +197,28 @@ fun PdfViewer(
             onChange = { text -> session.setValue(it.field.name, text, scope) },
             onClose = { editing = null }
         )
+    }
+    when (dialog) {
+        PdfDialogKind.PROGRAM -> PdfProgramDialog(onOpen = ::openExternally, onClose = { dialog = null })
+        PdfDialogKind.COPY -> PdfCopyDialog(File(filePath), onClose = { dialog = null })
+        PdfDialogKind.VERSIONS -> PdfVersionsDialog(File(filePath), onClose = { dialog = null })
+        null -> {}
+    }
+}
+
+@Composable
+private fun PdfMenu(items: List<PdfMenuItem>) {
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        ToolbarButton("Mehr ▾") { isOpen = true }
+        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            items.forEach { item ->
+                DropdownMenuItem(text = { Text(item.label) }, onClick = {
+                    isOpen = false
+                    item.onClick()
+                })
+            }
+        }
     }
 }
 

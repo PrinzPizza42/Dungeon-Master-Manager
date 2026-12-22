@@ -16,9 +16,6 @@ import de.luca.dungeon_master_manager.viewmodel.EntityViewModel
 import de.luca.dungeonmastermanager.database.Entity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import java.awt.FileDialog
-import java.awt.Frame
-import java.io.File
 
 /** The PDF linked to an entity, for example a character sheet. */
 @Composable
@@ -28,7 +25,7 @@ fun EntityPdfTab(entity: Entity, isGlobal: Boolean, viewModel: EntityViewModel, 
     val pdfFile = remember(entity.pdfFilePath, isGlobal) { viewModel.entityPdfFile(entity.pdfFilePath, isGlobal) }
 
     fun choosePdf() {
-        val source = pickPdfFile() ?: return
+        val source = pickFile("PDF auswählen", onlyPdfs = true) ?: return
         problem = null
         if (!FileExtensions.isPdf(source.extension)) {
             problem = "'${source.name}' ist keine PDF-Datei."
@@ -48,10 +45,15 @@ fun EntityPdfTab(entity: Entity, isGlobal: Boolean, viewModel: EntityViewModel, 
     Column(modifier.fillMaxSize()) {
         problem?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(12.dp)) }
         if (pdfFile != null) {
-            PdfViewer(filePath = pdfFile.path, fileName = pdfFile.name, modifier = Modifier.weight(1f)) {
-                ToolbarButton("Ändern…") { choosePdf() }
-                ToolbarButton("Verknüpfung lösen") { viewModel.unlinkPdf(isGlobal, entity.id) }
-            }
+            PdfViewer(
+                filePath = pdfFile.path,
+                fileName = pdfFile.name,
+                modifier = Modifier.weight(1f),
+                menuItems = listOf(
+                    PdfMenuItem("Anderes PDF verknüpfen…") { choosePdf() },
+                    PdfMenuItem("Verknüpfung lösen") { viewModel.unlinkPdf(isGlobal, entity.id) }
+                )
+            )
         } else {
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
@@ -76,11 +78,4 @@ fun EntityPdfTab(entity: Entity, isGlobal: Boolean, viewModel: EntityViewModel, 
             }
         }
     }
-}
-
-private fun pickPdfFile(): File? {
-    val dialog = FileDialog(null as Frame?, "PDF auswählen", FileDialog.LOAD)
-    dialog.setFilenameFilter { _, name -> name.endsWith(".pdf", ignoreCase = true) }
-    dialog.isVisible = true
-    return dialog.file?.let { File(dialog.directory, it) }
 }

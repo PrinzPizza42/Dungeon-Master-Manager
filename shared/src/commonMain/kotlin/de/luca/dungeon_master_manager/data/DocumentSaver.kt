@@ -42,7 +42,11 @@ object DocumentSaver {
     /** Only the edited fields, so that changes made by another program meanwhile are kept. */
     private class PdfFieldsChange(val values: Map<String, String>) : Change {
         override fun after(earlier: Change?) = PdfFieldsChange((earlier as? PdfFieldsChange)?.values.orEmpty() + values)
-        override fun writeTo(file: File) = PdfForm.update(file, values)
+        override fun writeTo(file: File) {
+            // A missing old version is no reason to lose the new values
+            runCatching { PdfHistory.keepBeforeFirstEditOfDay(file) }
+            PdfForm.update(file, values)
+        }
     }
 
     private class PendingEdit(val change: Change) {
@@ -124,7 +128,21 @@ object DocumentSaver {
      */
     suspend fun <T> replaceOnDisk(path: String, change: suspend () -> T): T = withContext(Dispatchers.IO) {
         diskLock.withLock {
-            change().also { dropPending(path) }
+            change().also {
+                dropPending(path)
+                if (!File(path).exists()) PdfHistory.onDeleted(File(path))
+            }
+        }
+    }
+
+    /**
+     * Saves pending edits of [path], then runs [block] while nothing else can write the file.
+     * For replacing a file with a different version of it.
+     */
+    suspend fun <T> withSavedFile(path: String, block: (File) -> T): T = withContext(Dispatchers.IO) {
+        diskLock.withLock {
+            writePending(keyOf(path))?.let { throw IOException("Die letzten Änderungen konnten nicht gespeichert werden: ${it.message}") }
+            block(File(path))
         }
     }
 
@@ -139,6 +157,7 @@ object DocumentSaver {
             val failures = pendingKeys().filter { isSameOrInside(it, from) }.mapNotNull { writePending(it) }
             if (failures.isNotEmpty()) throw IOException("Unsaved changes could not be written")
             move().also {
+                PdfHistory.onMoved(File(from), File(to))
                 dropPending(to)
                 retarget(from, to)
             }
