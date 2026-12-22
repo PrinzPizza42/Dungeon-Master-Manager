@@ -27,8 +27,8 @@ compose.desktop {
             packageName = "dungeon-master-manager"
             packageVersion = "1.0.1"
             description = "Dungeon Master Manager"
-            // Not part of the default runtime: java.sql for the entity database
-            modules("java.sql")
+            // Not part of the default runtime: java.sql for the entity database, jdk.unsupported for PDFBox
+            modules("java.sql", "jdk.unsupported")
 
             buildTypes.release.proguard {
                 isEnabled.set(false)

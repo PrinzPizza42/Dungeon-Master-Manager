@@ -66,7 +66,7 @@ object FileExtensions {
 
     /** True if ContentArea has a built-in viewer/editor for this file type. */
     fun isSupportedInApp(extension: String): Boolean =
-        isEditableText(extension) || isImage(extension)
+        isEditableText(extension) || isImage(extension) || isPdf(extension)
 
     /**
      * Determines a smart default file type for a given folder name.

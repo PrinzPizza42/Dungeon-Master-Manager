@@ -12,6 +12,7 @@ import de.luca.dungeonmastermanager.database.Entity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -83,7 +84,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
     fun addEntity(isGlobal: Boolean, name: String, type: String, color: String?, notesFilePath: String?, imageFilePath: String? = null) {
         launchWrite("Entity '$name' konnte nicht erstellt werden") {
             val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
-            db.entityQueries.insertEntity(UUID.randomUUID().toString(), name, type, color, notesFilePath, imageFilePath)
+            db.entityQueries.insertEntity(UUID.randomUUID().toString(), name, type, color, notesFilePath, imageFilePath, null)
             viewModel?.loadEntityColors()
         }
     }
@@ -173,6 +174,51 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
         return if (file.exists() && file.isFile) file else null
     }
 
+    /** Folder that the PDF links of global or project entities are relative to. */
+    private fun pdfBaseDir(isGlobal: Boolean): File? =
+        if (isGlobal) ProjectRepository.globalPdfsDir else projectPath?.let { File(it) }
+
+    /** Where the linked PDF should be. It may have been moved or deleted since. */
+    fun entityPdfFile(pdfPath: String?, isGlobal: Boolean): File? {
+        if (pdfPath.isNullOrBlank()) return null
+        return pdfBaseDir(isGlobal)?.let { File(it, pdfPath) }
+    }
+
+    /**
+     * Links [source] to an entity. A file from elsewhere is copied into the project first.
+     * One that is already there is linked in place, so that there is only one version to edit.
+     */
+    suspend fun linkPdf(isGlobal: Boolean, entityId: String, source: File) {
+        writeScope.async {
+            val pdfPath = importPdf(source, isGlobal)
+            val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
+            db.entityQueries.updateEntityPdf(pdfPath, entityId)
+            if (!isGlobal) viewModel?.loadFileTree()
+        }.await()
+    }
+
+    /** Removes the link only, the file is kept. */
+    fun unlinkPdf(isGlobal: Boolean, entityId: String) {
+        launchWrite("PDF-Verknüpfung konnte nicht gelöst werden") {
+            val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
+            db.entityQueries.updateEntityPdf(null, entityId)
+        }
+    }
+
+    private fun importPdf(source: File, isGlobal: Boolean): String {
+        val baseDir = pdfBaseDir(isGlobal)!!.canonicalFile
+        val sourceFile = source.canonicalFile
+        val linkedFile = if (sourceFile.startsWith(baseDir)) {
+            sourceFile
+        } else {
+            val targetDir = if (isGlobal) baseDir else File(baseDir, "PDFs")
+            targetDir.mkdirs()
+            val target = resolveNonConflictingFile(targetDir, sourceFile.nameWithoutExtension, "pdf")
+            sourceFile.copyTo(target)
+        }
+        return linkedFile.relativeTo(baseDir).invariantSeparatorsPath
+    }
+
     fun copyEntity(entity: Entity, toGlobal: Boolean) {
         launchWrite("'${entity.name}' konnte nicht kopiert werden") {
             // Copy what the user sees, not what the last autosave wrote
@@ -231,8 +277,11 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
                 }
             }
 
+            val sourcePdf = entityPdfFile(entity.pdfFilePath, isGlobal = !toGlobal)?.takeIf { it.isFile }
+            val targetPdfPath = sourcePdf?.let { importPdf(it, isGlobal = toGlobal) }
+
             val destDb = if (toGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
-            destDb.entityQueries.insertEntity(UUID.randomUUID().toString(), entity.name, entity.type, entity.color, targetNotesPath, targetImagePath)
+            destDb.entityQueries.insertEntity(UUID.randomUUID().toString(), entity.name, entity.type, entity.color, targetNotesPath, targetImagePath, targetPdfPath)
             // The copy is on the other tab, so nothing else shows that it worked
             NotificationCenter.success("'${entity.name}' in ${if (toGlobal) "die globalen Entities" else "die Kampagne"} kopiert.")
 

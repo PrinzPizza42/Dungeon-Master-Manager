@@ -1,0 +1,100 @@
+package de.luca.dungeon_master_manager
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import java.io.File
+
+/** Uses a screen like a person: finds things by their label, clicks and types. */
+@OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
+class UiDriver(private val scene: ImageComposeScene) {
+    private val keySource = object : java.awt.Component() {}
+
+    suspend fun frames(count: Int = 12) = repeat(count) {
+        scene.render(System.nanoTime())
+        delay(16)
+    }
+
+    private fun nodes(): List<SemanticsNode> {
+        fun flatten(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::flatten)
+        return scene.semanticsOwners.flatMap { flatten(it.unmergedRootSemanticsNode) }
+    }
+
+    private fun labelOf(node: SemanticsNode): String? =
+        node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
+            ?: node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString("")
+
+    val labels: List<String> get() = nodes().mapNotNull(::labelOf)
+
+    fun isShown(text: String) = labels.any { text in it }
+
+    suspend fun waitFor(what: String = "", condition: () -> Boolean) {
+        val deadline = System.nanoTime() + 10_000_000_000
+        while (!condition()) {
+            check(System.nanoTime() < deadline) { "$what did not happen, shown: $labels" }
+            frames(4)
+        }
+    }
+
+    suspend fun waitForText(text: String) = waitFor("'$text'") { isShown(text) }
+
+    /** Clicks the [index]th element with exactly this label. */
+    suspend fun click(label: String, index: Int = 0) {
+        waitFor("'$label' number $index") { nodes().count { labelOf(it) == label } > index }
+        clickAt(nodes().filter { labelOf(it) == label }[index].boundsInWindow.center)
+    }
+
+    suspend fun clickAt(position: Offset) {
+        scene.sendPointerEvent(PointerEventType.Move, position)
+        frames(2)
+        scene.sendPointerEvent(PointerEventType.Press, position)
+        frames(2)
+        scene.sendPointerEvent(PointerEventType.Release, position)
+        frames()
+    }
+
+    suspend fun type(text: String) {
+        for (char in text) {
+            val typed = java.awt.event.KeyEvent(keySource, java.awt.event.KeyEvent.KEY_TYPED, 0L, 0, 0, char)
+            scene.sendKeyEvent(KeyEvent(Key.Unknown, KeyEventType.Unknown, codePoint = char.code, nativeEvent = typed))
+            frames(2)
+        }
+    }
+
+    suspend fun press(key: Key) {
+        scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown))
+        scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp))
+        frames()
+    }
+
+    suspend fun screenshot(file: File) {
+        frames()
+        file.writeBytes(scene.render(System.nanoTime()).encodeToData()!!.bytes)
+    }
+
+    companion object {
+        fun run(width: Int, height: Int, content: @Composable () -> Unit, test: suspend UiDriver.(CoroutineScope) -> Unit) =
+            runBlocking<Unit>(Dispatchers.Main) {
+                val scene = ImageComposeScene(width, height, coroutineContext = coroutineContext) { GrimoireTheme { content() } }
+                try {
+                    UiDriver(scene).apply { frames() }.test(this)
+                } finally {
+                    scene.close()
+                }
+            }
+    }
+}

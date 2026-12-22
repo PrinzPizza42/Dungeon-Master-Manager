@@ -108,7 +108,8 @@ class MarkdownParserTest {
             type = "NPC",
             color = null,
             notesFilePath = null,
-            imageFilePath = null
+            imageFilePath = null,
+            pdfFilePath = null
         )
         
         // Cursor at offset 0 -> outside entity
@@ -133,7 +134,8 @@ class MarkdownParserTest {
             type = "NPC",
             color = null,
             notesFilePath = null,
-            imageFilePath = null
+            imageFilePath = null,
+            pdfFilePath = null
         )
         
         // Cursor at offset 12 (inside "goblin_king")
@@ -153,7 +155,8 @@ class MarkdownParserTest {
             type = "NPC",
             color = null,
             notesFilePath = null,
-            imageFilePath = null
+            imageFilePath = null,
+            pdfFilePath = null
         )
         
         // Test with cursor at start (everything hidden)
@@ -196,8 +199,8 @@ class MarkdownParserTest {
 
     @Test
     fun testMultipleEntities_IndependentFocus() {
-        val mockEnt1 = Entity("e1", "Hero", "NPC", null, null, null)
-        val mockEnt2 = Entity("e2", "Villain", "NPC", null, null, null)
+        val mockEnt1 = Entity("e1", "Hero", "NPC", null, null, null, null)
+        val mockEnt2 = Entity("e2", "Villain", "NPC", null, null, null, null)
         val text = "@[e1] vs @[e2]"
 
         // Focus inside @[e1] (offset 2)
@@ -252,8 +255,8 @@ wawdawawdawdawdawwd awd awdwd awdawd awd awd awdwd awdwdadadawdawd awd
 
 """.trimIndent()
 
-        val mockEnt1 = Entity("a904acec-6288-433d-84b3-2b4060eb23a2", "Test NPC 1", "NPC", null, null, null)
-        val mockEnt2 = Entity("d2d19c17-f139-4473-89cd-d6b4af1209d3", "Jerry", "NPC", null, null, null)
+        val mockEnt1 = Entity("a904acec-6288-433d-84b3-2b4060eb23a2", "Test NPC 1", "NPC", null, null, null, null)
+        val mockEnt2 = Entity("d2d19c17-f139-4473-89cd-d6b4af1209d3", "Jerry", "NPC", null, null, null, null)
         val entities = listOf(mockEnt1, mockEnt2)
 
         for (cursor in 0..mainMdContent.length) {
@@ -272,7 +275,7 @@ wawdawawdawdawdawwd awd awdwd awdawd awd awd awdwd awdwdadadawdawd awd
     @Test
     fun testEntityBoundary_CursorAtFirstChar_StaysCollapsed() {
         val text = "Before @[goblin] after"
-        val mockEnt = Entity("goblin", "Grom", "NPC", null, null, null)
+        val mockEnt = Entity("goblin", "Grom", "NPC", null, null, null, null)
         // Cursor at offset 7 (the position of '@')
         val (annotated, _) = parseMarkdown(text, primaryColor, TextRange(7), listOf(mockEnt), fantasyFamily)
         // At the boundary, entity stays collapsed as "Grom" so arrow navigation past it doesn't explode
@@ -282,7 +285,7 @@ wawdawawdawdawdawwd awd awdwd awdawd awd awd awdwd awdwdadadawdawd awd
     @Test
     fun testEntityClick_ExpandsCorrectly() {
         val text = "Before @[goblin] after"
-        val mockEnt = Entity("goblin", "Grom", "NPC", null, null, null)
+        val mockEnt = Entity("goblin", "Grom", "NPC", null, null, null, null)
         // Initially cursor is outside (offset 0)
         val (_, mapping) = parseMarkdown(text, primaryColor, TextRange(0), listOf(mockEnt), fantasyFamily)
         // User clicks on character 'r' in "Grom" (transformed offset 8: "Before G" is 8)
@@ -506,8 +509,8 @@ wawdawawdawdawdawwd awd awdwd awdawd awd awd awdwd awdwdadadawdawd awd
 
     @Test
     fun testVerticalMove_LongToShortToEmptyToLong_PreservesStickyX_WithHiddenMarkdownAndEntities() {
-        val ent1 = Entity("a904acec-6288-433d-84b3-2b4060eb23a2", "Test NPC 1", "NPC", null, null, null)
-        val ent2 = Entity("d2d19c17-f139-4473-89cd-d6b4af1209d3", "Jerry", "NPC", null, null, null)
+        val ent1 = Entity("a904acec-6288-433d-84b3-2b4060eb23a2", "Test NPC 1", "NPC", null, null, null, null)
+        val ent2 = Entity("d2d19c17-f139-4473-89cd-d6b4af1209d3", "Jerry", "NPC", null, null, null, null)
         val entities = listOf(ent1, ent2)
 
         val lines = listOf(
@@ -588,8 +591,8 @@ wawdawawdawdawdawwd awd awdwd awdawd awd awd awdwd awdwdadadawdawd awd
 
     @Test
     fun testVerticalMove_FromInsideExpandedEntity_OntoShorterAndEmptyLine_NeverGetsStuck() {
-        val ent1 = Entity("a904acec-6288-433d-84b3-2b4060eb23a2", "Test NPC 1", "NPC", null, null, null)
-        val ent2 = Entity("d2d19c17-f139-4473-89cd-d6b4af1209d3", "Jerry", "NPC", null, null, null)
+        val ent1 = Entity("a904acec-6288-433d-84b3-2b4060eb23a2", "Test NPC 1", "NPC", null, null, null, null)
+        val ent2 = Entity("d2d19c17-f139-4473-89cd-d6b4af1209d3", "Jerry", "NPC", null, null, null, null)
         val entities = listOf(ent1, ent2)
 
         val doc = listOf(
@@ -630,7 +633,7 @@ wawdawawdawdawdawwd awd awdwd awdawd awd awd awdwd awdwdadadawdawd awd
 
     @Test
     fun testVerticalMove_SoftWrappedExpandedEntity_ExitsInSingleKeyPress_UpAndDown() {
-        val ent = Entity("a904acec-6288-433d-84b3-2b4060eb23a2", "NPC", "NPC", null, null, null)
+        val ent = Entity("a904acec-6288-433d-84b3-2b4060eb23a2", "NPC", "NPC", null, null, null, null)
         val doc = listOf(
             "Obere Zeile",
             "Vor @[a904acec-6288-433d-84b3-2b4060eb23a2]",
@@ -748,8 +751,8 @@ wawdawawdawdawdawwd awd awdwd awdawd awd awd awdwd awdwdadadawdawd awd
 """.trimIndent()
 
         val entities = listOf(
-            Entity("a904acec-6288-433d-84b3-2b4060eb23a2", "Test NPC 1", "NPC", null, null, null),
-            Entity("d2d19c17-f139-4473-89cd-d6b4af1209d3", "Jerry", "NPC", null, null, null)
+            Entity("a904acec-6288-433d-84b3-2b4060eb23a2", "Test NPC 1", "NPC", null, null, null, null),
+            Entity("d2d19c17-f139-4473-89cd-d6b4af1209d3", "Jerry", "NPC", null, null, null, null)
         )
 
         // Start far to the right on the long "Jerry wdawdawdaw..." line
@@ -899,7 +902,7 @@ wawdawawdawdawdawwd awd awdwd awdawd awd awd awdwd awdwdadadawdawd awd
         assertEquals("Treffe @[replaced-end-id]".length, sel6End.start)
 
         // Verify that the resulting text with the new selection keeps the entity collapsed when parsed!
-        val mockEnt = Entity("king-id", "The King", "NPC", null, null, null)
+        val mockEnt = Entity("king-id", "The King", "NPC", null, null, null, null)
         val (annotated, _) = parseMarkdown(text3, primaryColor, sel3, listOf(mockEnt), fantasyFamily)
         assertEquals("Boss is The King", annotated.text, "Entity must be collapsed when cursor lands right after ']'")
     }
@@ -1070,7 +1073,7 @@ wawdawawdawdawdawwd awd awdwd awdawd awd awd awdwd awdwdadadawdawd awd
 
     @Test
     fun testFindEntityAtPosition_HoverDetection() {
-        val ent1 = Entity("id-grom", "Grom the Goblin", "NPC", null, null, null)
+        val ent1 = Entity("id-grom", "Grom the Goblin", "NPC", null, null, null, null)
         val text = "Meet @[id-grom] here."
         val (annotated, mapping) = parseMarkdown(text, primaryColor, TextRange(0), listOf(ent1), fantasyFamily)
         assertEquals("Meet Grom the Goblin here.", annotated.text)

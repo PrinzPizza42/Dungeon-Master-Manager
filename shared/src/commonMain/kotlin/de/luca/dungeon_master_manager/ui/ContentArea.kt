@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.EditorTab
 import de.luca.dungeon_master_manager.data.FileExtensions
 import de.luca.dungeon_master_manager.ui.components.openWithSystem
+import de.luca.dungeon_master_manager.ui.pdf.PdfViewer
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import java.io.File
 
@@ -122,6 +123,13 @@ fun ContentArea(
                                 projectPath = projectPath
                             )
                         }
+                        FileExtensions.isPdf(activeTab.extension) -> key(activeTab.filePath) {
+                            PdfViewer(
+                                filePath = activeTab.filePath,
+                                fileName = activeTab.fileName,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                         FileExtensions.isText(activeTab.extension) -> key(activeTab.filePath) {
                             PlainTextEditor(
                                 content = fileContent ?: "",
@@ -169,7 +177,6 @@ fun ExternalFileContentView(
     }
 
     val icon = when {
-        FileExtensions.isPdf(ext) -> "📕"
         FileExtensions.isAudio(ext) -> "🎵"
         FileExtensions.isArchive(ext) -> "📦"
         else -> "📄"

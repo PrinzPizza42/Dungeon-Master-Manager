@@ -12,10 +12,10 @@ import java.nio.file.StandardOpenOption
 import java.util.UUID
 
 /**
- * Replaces the file's content in one step: readers and crashes see either the old or the new text,
+ * Replaces the file's content in one step: readers and crashes see either the old or the new content,
  * never a truncated file. Symlinks and POSIX permissions of an existing file are kept.
  */
-internal fun File.writeTextAtomically(text: String) {
+internal fun File.writeBytesAtomically(bytes: ByteArray) {
     val target: Path = if (exists()) toPath().toRealPath() else toPath().toAbsolutePath()
     val replacesExisting = Files.exists(target)
     // A rename would silently replace a read-only file, so check it explicitly
@@ -24,7 +24,7 @@ internal fun File.writeTextAtomically(text: String) {
     val temp = target.resolveSibling(".dmm-${UUID.randomUUID()}.tmp")
     try {
         FileChannel.open(temp, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use { channel ->
-            val buffer = ByteBuffer.wrap(text.toByteArray(Charsets.UTF_8))
+            val buffer = ByteBuffer.wrap(bytes)
             while (buffer.hasRemaining()) channel.write(buffer)
             channel.force(true)
         }
@@ -40,3 +40,5 @@ internal fun File.writeTextAtomically(text: String) {
         Files.deleteIfExists(temp)
     }
 }
+
+internal fun File.writeTextAtomically(text: String) = writeBytesAtomically(text.toByteArray(Charsets.UTF_8))

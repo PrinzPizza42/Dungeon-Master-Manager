@@ -8,6 +8,8 @@ kotlinx-serialization = "1.8.1"
 material3 = "1.12.0-alpha03"
 jna = "5.14.0"
 sqldelight = "2.0.2"
+pdfbox = "3.0.8"
+rhino = "1.9.3"
 slf4j = "1.7.36"
 
 [libraries]
@@ -26,6 +28,8 @@ kotlinx-coroutinesSwing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-s
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 sqldelight-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }
 sqldelight-coroutines = { module = "app.cash.sqldelight:coroutines-extensions", version.ref = "sqldelight" }
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
+rhino = { module = "org.mozilla:rhino", version.ref = "rhino" }
 slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }

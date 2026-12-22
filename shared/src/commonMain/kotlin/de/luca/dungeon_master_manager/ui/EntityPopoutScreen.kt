@@ -31,6 +31,7 @@ import de.luca.dungeon_master_manager.data.ProjectRepository
 import de.luca.dungeon_master_manager.ui.components.GrimoireTitleBar
 import de.luca.dungeon_master_manager.ui.components.rememberEntityImage
 import de.luca.dungeon_master_manager.ui.components.rememberEntityViewModel
+import de.luca.dungeon_master_manager.ui.pdf.EntityPdfTab
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
@@ -292,6 +293,17 @@ fun EntityPopoutScreen(
                                 )
                             }
                         )
+                        Tab(
+                            selected = selectedTabIndex == 2,
+                            onClick = { selectedTabIndex = 2 },
+                            text = {
+                                Text(
+                                    "PDF",
+                                    color = if (selectedTabIndex == 2) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentMuted,
+                                    fontWeight = if (selectedTabIndex == 2) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
+                        )
                     }
 
                     GrimoireDivider()
@@ -396,6 +408,14 @@ fun EntityPopoutScreen(
                                 }
                             }
                         }
+                    } else if (selectedTabIndex == 2) {
+                        // --- PDF TAB ---
+                        EntityPdfTab(
+                            entity = entity,
+                            isGlobal = isGlobalEntity,
+                            viewModel = viewModel,
+                            modifier = Modifier.weight(1f)
+                        )
                     } else {
                         // --- PORTRAIT / IMAGE TAB ---
                         val imageFile = remember(entity.imageFilePath, isGlobalEntity) {

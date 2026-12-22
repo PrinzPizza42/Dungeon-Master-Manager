@@ -57,7 +57,7 @@ class FileExtensionsTest {
         assertTrue(FileExtensions.isSupportedInApp("md"))
         assertTrue(FileExtensions.isSupportedInApp("png"))
         assertTrue(FileExtensions.isSupportedInApp("map"))
-        assertFalse(FileExtensions.isSupportedInApp("pdf"))
+        assertTrue(FileExtensions.isSupportedInApp("pdf"))
         assertFalse(FileExtensions.isSupportedInApp("mp3"))
         assertFalse(FileExtensions.isSupportedInApp("zip"))
 

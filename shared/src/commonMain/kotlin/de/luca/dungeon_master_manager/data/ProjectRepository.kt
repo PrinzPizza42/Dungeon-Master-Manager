@@ -28,6 +28,9 @@ class ProjectRepository {
         val globalImagesDir: File
             get() = File(globalDir, "Images")
 
+        val globalPdfsDir: File
+            get() = File(globalDir, "PDFs")
+
         val defaultEntityFolders = listOf(
             "NPCs", "PCs", "Places", "Items", "Monsters"
         )

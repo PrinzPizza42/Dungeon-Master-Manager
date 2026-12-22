@@ -20,7 +20,7 @@ import java.io.IOException
 data class SaveFailure(val path: String, val message: String)
 
 /**
- * Single owner of all text autosaves, shared by every editor window.
+ * Single owner of all autosaves, shared by every editor window.
  *
  * Each file has at most one pending edit. Writes run one at a time and always write the newest edit,
  * and moving or deleting files goes through the same lock, so a late autosave can neither
@@ -29,7 +29,23 @@ data class SaveFailure(val path: String, val message: String)
 object DocumentSaver {
     private const val AUTOSAVE_DELAY_MS = 500L
 
-    private class PendingEdit(val content: String) {
+    private sealed interface Change {
+        /** Adds this change to one of the same file that is still waiting to be saved. */
+        fun after(earlier: Change?): Change = this
+        fun writeTo(file: File)
+    }
+
+    private class TextChange(val content: String) : Change {
+        override fun writeTo(file: File) = file.writeTextAtomically(content)
+    }
+
+    /** Only the edited fields, so that changes made by another program meanwhile are kept. */
+    private class PdfFieldsChange(val values: Map<String, String>) : Change {
+        override fun after(earlier: Change?) = PdfFieldsChange((earlier as? PdfFieldsChange)?.values.orEmpty() + values)
+        override fun writeTo(file: File) = PdfForm.update(file, values)
+    }
+
+    private class PendingEdit(val change: Change) {
         var autosave: Job? = null
     }
 
@@ -56,11 +72,18 @@ object DocumentSaver {
     val failures: SharedFlow<SaveFailure> = _failures.asSharedFlow()
 
     /** Remembers [content] as the newest text of [path] and saves it after a short pause in typing. */
-    fun schedule(path: String, content: String) {
+    fun schedule(path: String, content: String) = schedule(path, TextChange(content))
+
+    /** Like [schedule], for form fields of a PDF given as field name to value. */
+    fun schedulePdfFields(path: String, values: Map<String, String>) = schedule(path, PdfFieldsChange(values))
+
+    private fun schedule(path: String, change: Change) {
         val key = keyOf(path)
-        val edit = PendingEdit(content)
         synchronized(pending) {
-            pending.put(key, edit)?.autosave?.cancel()
+            val earlier = pending[key]
+            val edit = PendingEdit(change.after(earlier?.change))
+            pending[key] = edit
+            earlier?.autosave?.cancel()
             edit.autosave = scope.launch {
                 delay(AUTOSAVE_DELAY_MS)
                 diskLock.withLock { writePending(key) }
@@ -70,8 +93,19 @@ object DocumentSaver {
 
     /** Current text of [path], including an edit that has not reached the disk yet. */
     suspend fun read(path: String): String = withContext(Dispatchers.IO) {
-        val unsaved = synchronized(pending) { pending[keyOf(path)]?.content }
-        unsaved ?: File(path).readText()
+        val unsaved = synchronized(pending) { pending[keyOf(path)]?.change as? TextChange }
+        unsaved?.content ?: File(path).readText()
+    }
+
+    /** Opens the PDF at [path], including field edits that have not reached the disk yet. */
+    suspend fun openPdf(path: String): PdfForm = withContext(Dispatchers.IO) {
+        diskLock.withLock {
+            val unsaved = synchronized(pending) { pending[keyOf(path)]?.change as? PdfFieldsChange }
+            PdfForm.open(File(path)).also { form ->
+                // An edit that no longer fits the file is reported when saving, it must not prevent viewing
+                unsaved?.let { runCatching { form.setValues(it.values) } }
+            }
+        }
     }
 
     /** Saves a pending edit of [path] now. Returns false if it could not be written. */
@@ -112,10 +146,10 @@ object DocumentSaver {
             pendingKeys().filter { isSameOrInside(it, from) }.map { key ->
                 val edit = pending.remove(key)!!
                 edit.autosave?.cancel()
-                keyOf(to) + key.removePrefix(keyOf(from)) to edit.content
+                keyOf(to) + key.removePrefix(keyOf(from)) to edit.change
             }
         }
-        edits.forEach { (path, content) -> schedule(path, content) }
+        edits.forEach { (path, change) -> schedule(path, change) }
     }
 
     /** Writes pending edits when the JVM shuts down, however the app was closed. Call once at startup. */
@@ -141,7 +175,7 @@ object DocumentSaver {
     private fun writePending(key: String): SaveFailure? {
         val edit = synchronized(pending) { pending[key] } ?: return null
         try {
-            File(key).writeTextAtomically(edit.content)
+            edit.change.writeTo(File(key))
         } catch (e: Exception) {
             System.err.println("Failed to save $key: $e")
             return SaveFailure(key, e.reason()).also { _failures.tryEmit(it) }

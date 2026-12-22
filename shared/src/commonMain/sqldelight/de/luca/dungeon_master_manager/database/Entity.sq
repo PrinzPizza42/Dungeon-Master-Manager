@@ -4,7 +4,8 @@ CREATE TABLE IF NOT EXISTS Entity (
     type TEXT NOT NULL,
     color TEXT,
     notesFilePath TEXT,
-    imageFilePath TEXT
+    imageFilePath TEXT,
+    pdfFilePath TEXT
 );
 
 selectAll:
@@ -17,12 +18,17 @@ selectByType:
 SELECT * FROM Entity WHERE type = ?;
 
 insertEntity:
-INSERT INTO Entity(id, name, type, color, notesFilePath, imageFilePath)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO Entity(id, name, type, color, notesFilePath, imageFilePath, pdfFilePath)
+VALUES (?, ?, ?, ?, ?, ?, ?);
 
 updateEntity:
 UPDATE Entity
 SET name = ?, type = ?, color = ?, notesFilePath = ?, imageFilePath = ?
+WHERE id = ?;
+
+updateEntityPdf:
+UPDATE Entity
+SET pdfFilePath = ?
 WHERE id = ?;
 
 deleteEntity:
