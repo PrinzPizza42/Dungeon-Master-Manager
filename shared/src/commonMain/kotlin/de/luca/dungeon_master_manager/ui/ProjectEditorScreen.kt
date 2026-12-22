@@ -99,6 +99,7 @@ fun ProjectEditorScreen(
     val pendingConflict by viewModel.pendingConflict.collectAsState()
     val targetMapMarkerId by viewModel.targetMapMarkerId.collectAsState()
     val pdfTarget by viewModel.pdfTarget.collectAsState()
+    var initiativeFocusTrigger by remember { mutableStateOf(0) } // 0 while the window is closed
 
     val activeTab = openTabs.find { it.filePath == activeTabPath }
 
@@ -377,6 +378,7 @@ fun ProjectEditorScreen(
                             openWithSystem(File(viewModel.project.path))
                         },
                         onManageEntities = { showEntityDialog = true },
+                        onOpenInitiative = { initiativeFocusTrigger++ },
                         onToggleCollapse = { toggleExplorer() },
                         onOpenSearch = { viewModel.openFileSearch() },
                         searchShortcut = searchShortcut,
@@ -519,6 +521,7 @@ fun ProjectEditorScreen(
                         "cmd_open_explorer" -> {
                             openWithSystem(File(viewModel.project.path))
                         }
+                        "cmd_open_initiative" -> initiativeFocusTrigger++
                         "cmd_open_settings" -> { showSettingsDialog = true }
                         "cmd_toggle_battery" -> {
                             coroutineScope.launch {
@@ -656,6 +659,42 @@ fun ProjectEditorScreen(
         )
     }
 
+    if (initiativeFocusTrigger > 0) {
+        val initiativeState = androidx.compose.ui.window.rememberWindowState(width = 700.dp, height = 640.dp)
+        val initiativeTitle = "Initiative - ${viewModel.project.config.name}"
+        val closeInitiative = { initiativeFocusTrigger = 0 }
+        androidx.compose.ui.window.Window(
+            onCloseRequest = closeInitiative,
+            title = initiativeTitle,
+            state = initiativeState,
+            undecorated = true,
+        ) {
+            val initiativeWindow = this.window
+            GrimoireTheme {
+                GrimoireWindowFrame(
+                    window = initiativeWindow,
+                    windowState = initiativeState,
+                    focusTrigger = initiativeFocusTrigger,
+                    minWidth = 560.dp,
+                    minHeight = 300.dp
+                ) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        GrimoireTitleBar(
+                            window = initiativeWindow,
+                            title = initiativeTitle,
+                            windowState = initiativeState,
+                            onCloseRequest = closeInitiative
+                        )
+                        InitiativeScreen(
+                            projectPath = viewModel.project.path,
+                            onOpenEntity = { onOpenEntityPopout(EntityPopoutRequest(it, viewModel.project.path)) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     val poppedOutTabs by viewModel.poppedOutTabs.collectAsState()
     if (applicationScope != null) {
         with(applicationScope) {
@@ -762,6 +801,29 @@ fun StandaloneFileEditorWindow(
     }
 }
 
+@Composable
+private fun SidebarButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = GrimoireColors.GoldContainer,
+            contentColor = GrimoireColors.GoldBright
+        ),
+        shape = RoundedCornerShape(4.dp),
+        border = BorderStroke(1.dp, GrimoireColors.BorderGold),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+        modifier = modifier.height(32.dp)
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 private fun EditorSidebar(
@@ -781,6 +843,7 @@ private fun EditorSidebar(
     onDragTransferCompleted: (String) -> Unit = {},
     onOpenNativeExplorer: () -> Unit,
     onManageEntities: () -> Unit,
+    onOpenInitiative: () -> Unit,
     onToggleCollapse: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
     searchShortcut: String = "Ctrl+F",
@@ -1095,22 +1158,9 @@ private fun EditorSidebar(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                Button(
-                    onClick = onManageEntities,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = GrimoireColors.GoldContainer,
-                        contentColor = GrimoireColors.GoldBright
-                    ),
-                    shape = RoundedCornerShape(4.dp),
-                    border = BorderStroke(1.dp, GrimoireColors.BorderGold),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier = Modifier.fillMaxWidth().height(32.dp)
-                ) {
-                    Text(
-                        "❖ Entities",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SidebarButton("❖ Entities", onManageEntities, Modifier.weight(1f))
+                    SidebarButton("⚔ Initiative", onOpenInitiative, Modifier.weight(1f))
                 }
             }
         }

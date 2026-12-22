@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import de.luca.dungeon_master_manager.data.*
 import de.luca.dungeon_master_manager.ui.FileSearchOverlay
+import de.luca.dungeon_master_manager.ui.InitiativeScreen
 import de.luca.dungeon_master_manager.ui.pdf.PdfViewer
 import de.luca.dungeon_master_manager.ui.pdf.SheetBar
 import kotlinx.coroutines.runBlocking
@@ -180,6 +181,63 @@ class PdfToolsUiTest {
             assertEquals("Notes", opened?.fieldName)
         } finally {
             runBlocking { ProjectRepository().deleteProject(project) }
+        }
+    }
+
+    @Test
+    fun fightUsesTheCharacterSheetAndSurvivesClosing() {
+        val project = runBlocking { ProjectRepository().createProject("fight-${System.nanoTime()}") }
+        try {
+            val file = File(project.path, "PDFs/held.pdf").also { it.parentFile.mkdirs() }
+            writeCharacter(file, hp = "20")
+            DatabaseHelper.getProjectDatabase(project.path).entityQueries.insertEntity("1", "Liufre", "PC", null, null, null, "PDFs/held.pdf")
+            var openedEntity = ""
+            UiDriver.run(700, 640, { InitiativeScreen(project.path) { openedEntity = it } }) {
+                click("+ Charakter")
+                click("Liufre")
+                waitForText("TP 20/23")
+                assertTrue(isShown("RK 18"))
+                click("Ini")
+                type("25")
+                press(Key.Enter)
+
+                click("+ Gegner")
+                click("Name")
+                type("Goblin")
+                click("Anzahl")
+                type("2")
+                click("TP")
+                type("7")
+                press(Key.Enter)
+                waitForText("Goblin 2")
+                click("Gegner würfeln")
+                assertFalse(isShown("Würfeln"))
+
+                click("Kampf starten")
+                repeat(3) { click("Nächster Zug") }
+                assertTrue(isShown("Runde 2"))
+
+                click("Liufre")
+                assertEquals("Liufre", openedEntity)
+                click("−") // Liufre is first with 25
+                waitForText("TP 19/23")
+                assertTrue(runBlocking { DocumentSaver.flush(file.path) })
+                assertEquals("19", values(file)["AktTrefferpunkte"])
+            }
+            UiDriver.run(700, 640, { InitiativeScreen(project.path) {} }) {
+                waitForText("Goblin 2")
+                assertTrue(isShown("Runde 2"))
+                click("Kampf beenden")
+                assertTrue(isShown("Goblin 2"))
+                click("Gegner entfernen?")
+                assertFalse(isShown("Goblin"))
+                assertTrue(isShown("Liufre"))
+            }
+        } finally {
+            runBlocking {
+                DocumentSaver.flushAll()
+                ProjectRepository().deleteProject(project)
+            }
         }
     }
 }

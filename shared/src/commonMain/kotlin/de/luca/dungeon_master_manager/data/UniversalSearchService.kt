@@ -619,6 +619,7 @@ class UniversalSearchService(
         val commands = listOf(
             Triple("cmd_new_note", "Create new Markdown note", "Creates an empty .md file"),
             Triple("cmd_new_map", "Create new interactive map", "Creates a new .map file"),
+            Triple("cmd_open_initiative", "Open initiative tracker", "Turn order, hit points and rounds of a fight"),
             Triple("cmd_open_explorer", "Show project in file manager", "Opens OS file explorer"),
             Triple("cmd_open_settings", "Open settings", "Opens Grimoire settings window"),
             Triple("cmd_toggle_battery", "Toggle Battery Saver / Performance mode", "Toggles animations and atmospheric effects")
