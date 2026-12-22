@@ -1,6 +1,7 @@
 package de.luca.dungeon_master_manager.data
 
 import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import de.luca.dungeon_master_manager.database.AppDatabase
 import java.io.File
@@ -14,19 +15,33 @@ object DatabaseHelper {
         createDatabase(dbFile)
     }
 
+    private class ProjectDatabase(val driver: SqlDriver, val database: AppDatabase)
+
     // A map to cache project databases
-    private val projectDatabases = java.util.concurrent.ConcurrentHashMap<String, AppDatabase>()
+    private val projectDatabases = java.util.concurrent.ConcurrentHashMap<String, ProjectDatabase>()
 
     fun getProjectDatabase(projectPath: String): AppDatabase {
-        return projectDatabases.computeIfAbsent(projectPath) {
-            val dbFile = File(projectPath, ".entities.db")
-            createDatabase(dbFile)
-        }
+        val dbFile = File(projectPath, ".entities.db")
+        return projectDatabases.compute(projectPath) { _, cached ->
+            if (cached != null && dbFile.exists()) {
+                cached
+            } else {
+                // The project folder was deleted behind our back: start with a fresh database
+                cached?.driver?.close()
+                val driver = createDriver(dbFile)
+                ProjectDatabase(driver, createDatabase(dbFile, driver))
+            }
+        }!!.database
     }
 
-    private fun createDatabase(dbFile: File): AppDatabase {
-        val driver = JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}")
-        
+    /** Must be called before a project folder is deleted. */
+    fun closeProjectDatabase(projectPath: String) {
+        projectDatabases.remove(projectPath)?.driver?.close()
+    }
+
+    private fun createDriver(dbFile: File): SqlDriver = JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}")
+
+    private fun createDatabase(dbFile: File, driver: SqlDriver = createDriver(dbFile)): AppDatabase {
         // Execute schema if new database
         if (!dbFile.exists() || dbFile.length() == 0L) {
             AppDatabase.Schema.create(driver)

@@ -149,7 +149,8 @@ fun MarkdownEditor(
     val verticalScrollState = rememberScrollState()
     val density = LocalDensity.current
 
-    val activeHeadingIndex = remember(verticalScrollState.value, headings, editorTextLayout, editorOffsetMapping) {
+    // derivedStateOf: scrolling recomposes only when another heading becomes active, not on every pixel
+    val activeHeadingIndex by remember(headings, editorTextLayout, editorOffsetMapping) { derivedStateOf {
         val layout = editorTextLayout
         val mapping = editorOffsetMapping
         if (layout == null || mapping == null || headings.isEmpty()) {
@@ -173,7 +174,7 @@ fun MarkdownEditor(
             }
             best
         }
-    }
+    } }
 
     fun scrollToHeading(heading: MarkdownHeading) {
         val layout = editorTextLayout
@@ -784,10 +785,8 @@ private fun MarkdownEdit(
                 }
             } else {
                 lastInsideEntityRange = null
-                val textBeforeCursor = text.substring(0, cursor)
-                val match = Regex(".*@([^\\r\\n\\[\\]@]*)$").find(textBeforeCursor)
-                if (match != null) {
-                    val newQuery = match.groups[1]?.value ?: ""
+                val newQuery = findEntityQuery(text, cursor)
+                if (newQuery != null) {
                     if (newQuery != dropdownQuery) {
                         dropdownQuery = newQuery
                         selectedDropdownIndex = 0
@@ -1819,6 +1818,17 @@ internal fun findImageLinkAtPosition(
     text: String,
     projectPath: String
 ): ImageLinkHit? = findImageLinkAtPosition(pos, layout?.asEntityHoverTextLayout(), offsetMapping, text, projectPath)
+
+/** The text typed after an "@" on the cursor's line, or null if no mention is being typed. */
+internal fun findEntityQuery(text: String, cursor: Int): String? {
+    for (i in cursor - 1 downTo 0) {
+        when (text[i]) {
+            '@' -> return text.substring(i + 1, cursor)
+            '\r', '\n', '[', ']' -> return null
+        }
+    }
+    return null
+}
 
 internal fun replaceEntityQueryWithLink(
     text: String,

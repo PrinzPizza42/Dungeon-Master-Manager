@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
 import de.luca.dungeon_master_manager.ui.components.GrimoireWindowFrame
 import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
@@ -19,6 +20,8 @@ fun main() {
     if (System.getProperty("skiko.renderApi") == null) {
         System.setProperty("skiko.renderApi", "OPENGL")
     }
+
+    DocumentSaver.flushOnExit()
 
     application {
     val openEntityWindows = remember { mutableStateListOf<OpenEntityPopoutWindow>() }

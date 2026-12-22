@@ -62,14 +62,9 @@ class FileService {
         )
     }
 
-    /** Read the text content of a file. */
-    suspend fun readFile(path: String): String = withContext(Dispatchers.IO) {
-        File(path).readText()
-    }
-
     /** Write text content to a file. */
     suspend fun writeFile(path: String, content: String) = withContext(Dispatchers.IO) {
-        File(path).writeText(content)
+        File(path).writeTextAtomically(content)
     }
 
     /**

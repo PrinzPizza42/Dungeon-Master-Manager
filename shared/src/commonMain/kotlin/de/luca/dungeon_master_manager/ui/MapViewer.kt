@@ -61,6 +61,7 @@ import de.luca.dungeon_master_manager.data.DefaultMarkerIcons
 import de.luca.dungeon_master_manager.ui.map.*
 import de.luca.dungeon_master_manager.ui.components.EntityImageLoader
 import de.luca.dungeon_master_manager.ui.components.rememberEntityImage
+import de.luca.dungeon_master_manager.ui.components.rememberEntityViewModel
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,6 +83,16 @@ import java.util.UUID
 private const val MIN_MAP_ZOOM = 0.48f
 private const val MAX_MAP_ZOOM = 50.0f
 
+/** Reads a .map file. A blank file is a new map, null means the content is damaged. */
+internal fun parseMapData(json: Json, content: String): MapData? {
+    if (content.isBlank()) return MapData("")
+    return try {
+        json.decodeFromString<MapData>(content)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}
+
 @Composable
 fun MapViewer(
     projectPath: String,
@@ -93,15 +104,19 @@ fun MapViewer(
 ) {
     val json = remember { Json { ignoreUnknownKeys = true } }
 
-    var mapData by remember(content) {
-        mutableStateOf(
-            try {
-                if (content.isBlank()) MapData("") else json.decodeFromString(content)
-            } catch (e: Exception) {
-                MapData("")
-            }
-        )
+    val parsedMap = remember(content) { parseMapData(json, content) }
+    if (parsedMap == null) {
+        // Must not fall back to an empty map: the next save would wipe all markers
+        Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Text(
+                "This map file is damaged and was left unchanged. Open it in a text editor to repair it.",
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+        return
     }
+
+    var mapData by remember(content) { mutableStateOf(parsedMap) }
 
     var scale by remember { mutableStateOf(1f) }
     var offsetX by remember { mutableStateOf(0f) }
@@ -112,12 +127,7 @@ fun MapViewer(
     val coroutineScope = rememberCoroutineScope()
     var zoomJob by remember { mutableStateOf<Job?>(null) }
 
-    val viewModel = remember(projectPath) {
-        de.luca.dungeon_master_manager.viewmodel.EntityViewModel(
-            projectPath,
-            null
-        )
-    }
+    val viewModel = rememberEntityViewModel(projectPath)
     val projectEnts by viewModel.projectEntities.collectAsState()
     val globalEnts by viewModel.globalEntities.collectAsState()
     val isLoaded by viewModel.isLoaded.collectAsState()

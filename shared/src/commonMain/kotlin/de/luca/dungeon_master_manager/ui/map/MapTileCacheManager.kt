@@ -72,16 +72,36 @@ object MapTileCacheManager {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val tilingDispatcher = Dispatchers.IO.limitedParallelism(2)
 
+    /** Cache folder for the current version of [sourceFile]. A replaced image gets a new folder. */
     fun getCacheDir(projectPath: String, sourceFile: File): File {
-        val baseDir = if (projectPath.isNotBlank()) {
+        val version = sha256("${sourceFile.length()}:${sourceFile.lastModified()}").take(8)
+        return File(getCacheBaseDir(projectPath), "${cacheNameOf(sourceFile)}_$version")
+    }
+
+    private fun getCacheBaseDir(projectPath: String): File {
+        return if (projectPath.isNotBlank()) {
             File(projectPath, ".map-cache")
         } else {
             File(System.getProperty("user.home"), ".dungeon-master-manager/.global/map-cache")
         }
+    }
+
+    private fun cacheNameOf(sourceFile: File): String {
         val pathKey = try { sourceFile.canonicalPath } catch (_: Exception) { sourceFile.absolutePath }
         val hash = sha256(pathKey).take(12)
         val safeName = sourceFile.nameWithoutExtension.replace(Regex("[^a-zA-Z0-9_-]"), "_")
-        return File(baseDir, "${safeName}_$hash")
+        return "${safeName}_$hash"
+    }
+
+    /** Removes tiles of earlier versions of the same image, including the older unversioned folder. */
+    private fun deleteOutdatedCaches(cacheDir: File, sourceFile: File) {
+        val name = cacheNameOf(sourceFile)
+        cacheDir.parentFile?.listFiles()
+            ?.filter { it != cacheDir && (it.name == name || it.name.startsWith("${name}_")) }
+            ?.forEach { outdated ->
+                activeStates.remove(outdated.absolutePath)
+                outdated.deleteRecursively()
+            }
     }
 
     private fun sha256(str: String): String {
@@ -164,6 +184,7 @@ object MapTileCacheManager {
         flow.value = flow.value.copy(isGenerating = true, generationProgress = 0f)
 
         cacheDir.mkdirs()
+        deleteOutdatedCaches(cacheDir, sourceFile)
         val tilesRootDir = File(cacheDir, "tiles").also { it.mkdirs() }
 
         // Read source bytes for Skia decode (supports both raster and vector SVG)
@@ -441,9 +462,10 @@ object MapTileCacheManager {
         val deferred = inFlightLoads.computeIfAbsent(key) {
             CoroutineScope(Dispatchers.IO).async {
                 val tileFile = File(cacheDir, "tiles/z${key.level}/r${key.row}_c${key.col}.${manifest.tileExtension}")
-                if (!tileFile.exists()) return@async null
 
                 try {
+                    // Not generated yet. Must stay inside the try, or the miss would be remembered forever
+                    if (!tileFile.exists()) return@async null
                     tileFile.inputStream().use { stream ->
                         val bmp = loadImageBitmap(stream)
                         memoryCache.put(key, bmp)

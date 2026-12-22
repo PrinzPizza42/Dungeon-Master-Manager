@@ -112,6 +112,58 @@ class MapTileEngineTest {
     }
 
     @Test
+    fun testTileRequestedBeforeGenerationLoadsLater() = runBlocking<Unit> {
+        val cacheDir = Files.createTempDirectory("dmm_tile_test").toFile()
+        try {
+            val manifest = MapPyramidManifest(1, "x", 0, 0, 100, 100, true, "png", 1024, emptyList())
+            val key = TileKey(cacheDir.name, 1, 0, 0)
+            assertNull(MapTileCacheManager.getTileBitmapAsync(cacheDir, manifest, key))
+
+            val tile = File(cacheDir, "tiles/z1/r0_c0.png").also { it.parentFile.mkdirs() }
+            ImageIO.write(BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB), "png", tile)
+            assertNotNull(MapTileCacheManager.getTileBitmapAsync(cacheDir, manifest, key))
+        } finally {
+            cacheDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testReplacedImageGetsNewTiles() = runBlocking<Unit> {
+        val project = Files.createTempDirectory("dmm_replace_test").toFile()
+        try {
+            val mapFile = File(project, "map.png")
+            fun writeMap(color: Color) {
+                val image = BufferedImage(3000, 2000, BufferedImage.TYPE_INT_RGB)
+                val g = image.createGraphics()
+                g.color = color
+                g.fillRect(0, 0, 3000, 2000)
+                g.dispose()
+                ImageIO.write(image, "png", mapFile)
+            }
+            suspend fun generate(): MapTileState =
+                MapTileCacheManager.getOrLoadState(project.absolutePath, mapFile, this)
+                    .first { it.manifest != null && !it.isGenerating }
+
+            writeMap(Color.RED)
+            val old = generate()
+            writeMap(Color.BLUE)
+            mapFile.setLastModified(mapFile.lastModified() + 5000)
+            val new = generate()
+
+            val ext = new.manifest!!.tileExtension
+            val level = new.manifest.levels.maxOf { it.level }
+            for (name in listOf("lod0.$ext", "tiles/z$level/r0_c0.$ext")) {
+                val pixel = Color(ImageIO.read(File(new.cacheDir!!, name)).getRGB(5, 5))
+                assertTrue(pixel.blue > 200 && pixel.red < 50, "$name shows the old image: $pixel")
+            }
+            assertNotEquals(old.cacheDir, new.cacheDir)
+            assertFalse(old.cacheDir!!.exists(), "Outdated tiles must be removed")
+        } finally {
+            project.deleteRecursively()
+        }
+    }
+
+    @Test
     fun testViewportCullingMath() {
         // Map 4096x2048, Tile size 1024 => 4 cols, 2 rows
         val totalW = 4096

@@ -29,6 +29,7 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(compose.desktop.currentOs)
+            implementation(libs.kotlinx.coroutinesSwing)
         }
     }
 }
@@ -43,4 +44,6 @@ sqldelight {
 
 tasks.withType<Test> {
     systemProperty("java.awt.headless", "true")
+    // Keep tests away from the real ~/.dungeon-master-manager
+    systemProperty("user.home", layout.buildDirectory.dir("test-home").get().asFile.absolutePath)
 }

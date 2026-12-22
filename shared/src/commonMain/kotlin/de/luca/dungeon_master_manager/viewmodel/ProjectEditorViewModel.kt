@@ -2,12 +2,14 @@ package de.luca.dungeon_master_manager.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EditorTab
 import de.luca.dungeon_master_manager.data.FileExtensions
 import de.luca.dungeon_master_manager.data.FileNode
 import de.luca.dungeon_master_manager.data.FileService
 import de.luca.dungeon_master_manager.data.MapData
 import de.luca.dungeon_master_manager.data.ProjectInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -19,6 +21,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
 
 enum class ConflictAction { OVERWRITE, RENAME, SKIP }
 data class ConflictDecision(val action: ConflictAction, val applyToAll: Boolean)
@@ -34,6 +38,15 @@ data class FileConflictPrompt(
 data class ExplorerDropNotice(
     val message: String,
     val isWarning: Boolean = true,
+)
+
+/** The document shown in the main editor. Path and content change together, so they can never be mixed up. */
+data class ActiveDocument(
+    val path: String? = null,
+    val content: String? = null,
+    val isLoading: Boolean = false,
+    /** Set when the file could not be read. There is no editable content then. */
+    val loadError: String? = null,
 )
 
 class ProjectEditorViewModel(
@@ -59,12 +72,8 @@ class ProjectEditorViewModel(
     private val _activeTabPath = MutableStateFlow<String?>(null)
     val activeTabPath: StateFlow<String?> = _activeTabPath
 
-    // File content for active tab
-    private val _activeFileContent = MutableStateFlow<String?>(null)
-    val activeFileContent: StateFlow<String?> = _activeFileContent
-
-    private val _isLoadingContent = MutableStateFlow(false)
-    val isLoadingContent: StateFlow<Boolean> = _isLoadingContent
+    private val _activeDocument = MutableStateFlow(ActiveDocument())
+    val activeDocument: StateFlow<ActiveDocument> = _activeDocument
 
     private val _entityColors = MutableStateFlow<Map<String, String>>(emptyMap())
     val entityColors: StateFlow<Map<String, String>> = _entityColors
@@ -328,102 +337,91 @@ class ProjectEditorViewModel(
             if (newActive != null) {
                 loadFileContent(newActive)
             } else {
-                _activeFileContent.value = null
+                loadJob?.cancel()
+                _activeDocument.value = ActiveDocument()
             }
         }
     }
 
-    private var saveJob: Job? = null
+    private var loadJob: Job? = null
 
-    /** Update file content and auto-save after debounce */
-    fun updateActiveFileContent(newContent: String) {
-        val activePath = _activeTabPath.value ?: return
-        val ext = activePath.substringAfterLast('.', "").lowercase()
+    /**
+     * Update the content of an open file and auto-save it after a short delay.
+     * Takes the path from the editor, because the active tab may already have changed.
+     */
+    fun updateFileContent(filePath: String, newContent: String) {
+        val ext = filePath.substringAfterLast('.', "").lowercase()
         if (!FileExtensions.isEditableText(ext)) return
+        if (_openTabs.value.none { it.filePath == filePath }) return
 
-        _activeFileContent.value = newContent
-
-        saveJob?.cancel()
-        saveJob = viewModelScope.launch {
-            delay(500) // Debounce 500ms
-            try {
-                fileService.writeFile(activePath, newContent)
-                // If its a story file, reload tree to update outline
-                if (activePath.contains("Story")) {
-                    loadFileTree()
-                }
-            } catch (e: Exception) {
-                // Ignore for now
-            }
+        val document = _activeDocument.value
+        if (document.path == filePath) {
+            if (document.isLoading || document.loadError != null) return
+            _activeDocument.value = document.copy(content = newContent)
         }
+        DocumentSaver.schedule(filePath, newContent)
     }
 
-    /** Immediately flushes/writes active file content without waiting for debounce */
+    /** Immediately writes active file content without waiting for the auto-save delay */
     fun saveActiveFileImmediately() {
-        val activePath = _activeTabPath.value ?: return
-        val ext = activePath.substringAfterLast('.', "").lowercase()
+        val document = _activeDocument.value
+        val path = document.path ?: return
+        val content = document.content ?: return
+        val ext = path.substringAfterLast('.', "").lowercase()
         if (!FileExtensions.isEditableText(ext)) return
 
-        val content = _activeFileContent.value ?: return
-        saveJob?.cancel()
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                fileService.writeFile(activePath, content)
-                if (activePath.contains("Story")) {
-                    loadFileTree()
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
+        DocumentSaver.schedule(path, content)
+        viewModelScope.launch { DocumentSaver.flush(path) }
+    }
+
+    /** Called for every file saved by any editor window. */
+    fun onFileSaved(filePath: String) {
+        // If its a story file, reload tree to update outline
+        if (DocumentSaver.isSameOrInside(filePath, project.path) && filePath.contains("Story")) {
+            loadFileTree()
         }
     }
 
     fun onEntityDeleted(entityId: String) {
         loadEntityColors()
-        val activePath = _activeTabPath.value
-        if (activePath != null && activePath.endsWith(".map")) {
-            val currentContent = _activeFileContent.value
-            if (!currentContent.isNullOrBlank()) {
-                try {
-                    val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
-                    val mapData = json.decodeFromString<MapData>(currentContent)
-                    val remainingMarkers = mapData.markers.filterNot { it.entityId == entityId }
-                    if (remainingMarkers.size != mapData.markers.size) {
-                        saveJob?.cancel()
-                        val updatedJson = json.encodeToString(mapData.copy(markers = remainingMarkers))
-                        _activeFileContent.value = updatedJson
-                        viewModelScope.launch(Dispatchers.IO) {
-                            try {
-                                fileService.writeFile(activePath, updatedJson)
-                            } catch (e: Exception) {
-                                e.printStackTrace()
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
+        val document = _activeDocument.value
+        val path = document.path ?: return
+        val currentContent = document.content
+        if (!path.endsWith(".map") || currentContent.isNullOrBlank()) return
+        try {
+            val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+            val mapData = json.decodeFromString<MapData>(currentContent)
+            val remainingMarkers = mapData.markers.filterNot { it.entityId == entityId }
+            if (remainingMarkers.size != mapData.markers.size) {
+                val updatedJson = json.encodeToString(mapData.copy(markers = remainingMarkers))
+                if (_activeDocument.compareAndSet(document, document.copy(content = updatedJson))) {
+                    DocumentSaver.schedule(path, updatedJson)
                 }
             }
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 
     private fun loadFileContent(filePath: String) {
+        // A slow load of another tab must not finish into this one
+        loadJob?.cancel()
+
         val ext = filePath.substringAfterLast('.', "").lowercase()
         if (!FileExtensions.isEditableText(ext)) {
             // Binary or non-editable files are not read into text memory
-            _activeFileContent.value = ""
-            _isLoadingContent.value = false
+            _activeDocument.value = ActiveDocument(filePath, content = "")
             return
         }
 
-        viewModelScope.launch {
-            _isLoadingContent.value = true
-            try {
-                _activeFileContent.value = fileService.readFile(filePath)
+        _activeDocument.value = ActiveDocument(filePath, isLoading = true)
+        loadJob = viewModelScope.launch {
+            _activeDocument.value = try {
+                ActiveDocument(filePath, content = DocumentSaver.read(filePath))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _activeFileContent.value = "Error reading file: ${e.message}"
-            } finally {
-                _isLoadingContent.value = false
+                ActiveDocument(filePath, loadError = e.message ?: e.toString())
             }
         }
     }
@@ -509,15 +507,19 @@ class ProjectEditorViewModel(
     fun deleteFile(node: FileNode) {
         viewModelScope.launch {
             try {
+                // Close editors first so nothing can be typed into a file that is going away
+                _openTabs.value.filter { DocumentSaver.isSameOrInside(it.filePath, node.path) }
+                    .forEach { closeTab(it.filePath) }
+                _poppedOutTabs.value.filter { DocumentSaver.isSameOrInside(it.tab.filePath, node.path) }
+                    .forEach { closePoppedOutTab(it.tab.filePath) }
+
                 val file = File(node.path)
-                if (file.exists()) {
-                    file.deleteRecursively()
-                    loadFileTree()
-                    closeTab(node.path)
-                }
+                val deleted = DocumentSaver.replaceOnDisk(node.path) { file.deleteRecursively() }
+                if (!deleted) showDropNotice("'${node.name}' konnte nicht vollständig gelöscht werden.")
             } catch (e: Exception) {
-                // Ignore
+                showDropNotice("Fehler beim Löschen: ${e.message}")
             }
+            loadFileTree()
         }
     }
 
@@ -526,12 +528,19 @@ class ProjectEditorViewModel(
             try {
                 val oldFile = File(node.path)
                 val newFile = File(oldFile.parentFile, newName)
-                if (oldFile.renameTo(newFile)) {
-                    loadFileTree()
-                    closeTab(node.path)
+                DocumentSaver.relocate(oldFile.path, newFile.path) {
+                    // renameTo replaces an existing file without asking on Linux and macOS.
+                    // The same file is fine: that is a change of upper/lower case only.
+                    if (newFile.exists() && !Files.isSameFile(oldFile.toPath(), newFile.toPath())) {
+                        throw IOException("'$newName' existiert bereits.")
+                    }
+                    if (!oldFile.renameTo(newFile)) throw IOException("'${node.name}' konnte nicht umbenannt werden.")
                 }
+                closeTab(node.path)
+                DocumentSaver.retarget(oldFile.path, newFile.path)
+                loadFileTree()
             } catch (e: Exception) {
-                // Ignore
+                showDropNotice("Fehler beim Umbenennen: ${e.message}")
             }
         }
     }
@@ -557,19 +566,6 @@ class ProjectEditorViewModel(
                 false
             }
             if (isSameDir) return@launch // No-op
-
-            // Flush any unsaved changes if this was the active tab
-            if (_activeTabPath.value == sourceFilePath) {
-                saveJob?.cancel()
-                _activeFileContent.value?.let { content ->
-                    val ext = sourceFilePath.substringAfterLast('.', "").lowercase()
-                    if (FileExtensions.isEditableText(ext)) {
-                        try {
-                            fileService.writeFile(sourceFilePath, content)
-                        } catch (_: Exception) {}
-                    }
-                }
-            }
 
             var destination = File(targetDir, sourceFile.name)
             val targetFolderDisplayName = if (try { targetDir.canonicalFile == File(project.path).canonicalFile } catch(_: Exception) { false }) {
@@ -606,14 +602,16 @@ class ProjectEditorViewModel(
             }
 
             try {
-                fileService.moveFileOnDisk(sourceFile, destination, overwrite = true)
-                
                 val oldPath = sourceFile.absolutePath
                 val newPath = destination.absolutePath
+                DocumentSaver.relocate(oldPath, newPath) {
+                    fileService.moveFileOnDisk(sourceFile, destination, overwrite = true)
+                }
 
-                // If overwriting an existing file that had an open tab (different from source), close that old tab
+                // Editors of an overwritten file still hold its old text, so close them
                 if (oldPath != newPath) {
-                    _openTabs.value = _openTabs.value.filterNot { it.filePath == newPath && it.filePath != oldPath }
+                    closeTab(newPath)
+                    closePoppedOutTab(newPath)
                 }
 
                 // Update open tabs
@@ -626,6 +624,11 @@ class ProjectEditorViewModel(
                 // Update active tab path
                 if (_activeTabPath.value == oldPath) {
                     _activeTabPath.value = newPath
+                    if (_activeDocument.value.isLoading) {
+                        loadFileContent(newPath)
+                    } else {
+                        _activeDocument.value = _activeDocument.value.copy(path = newPath)
+                    }
                 }
 
                 // Update popped out tabs
@@ -634,6 +637,7 @@ class ProjectEditorViewModel(
                         popped.copy(tab = popped.tab.copy(filePath = newPath, fileName = destination.name, extension = destination.extension.lowercase()))
                     } else popped
                 }
+                DocumentSaver.retarget(oldPath, newPath)
 
                 loadFileTree()
                 expandTargetDir(targetDirPath)
@@ -718,12 +722,13 @@ class ProjectEditorViewModel(
                 }
 
                 try {
-                    fileService.copyFile(sourceFile, destination, overwrite = true)
+                    DocumentSaver.replaceOnDisk(destination.absolutePath) {
+                        fileService.copyFile(sourceFile, destination, overwrite = true)
+                    }
                     successfullyImported.add(destination)
 
                     // If overwritten file was active tab, reload content
                     if (_activeTabPath.value == destination.absolutePath) {
-                        saveJob?.cancel()
                         loadFileContent(destination.absolutePath)
                     }
                 } catch (e: Exception) {

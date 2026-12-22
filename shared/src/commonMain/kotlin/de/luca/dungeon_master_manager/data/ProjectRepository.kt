@@ -110,6 +110,7 @@ class ProjectRepository {
 
     /** Delete a project and all its contents. */
     suspend fun deleteProject(projectInfo: ProjectInfo) = withContext(Dispatchers.IO) {
-        File(projectInfo.path).deleteRecursively()
+        DatabaseHelper.closeProjectDatabase(projectInfo.path)
+        DocumentSaver.replaceOnDisk(projectInfo.path) { File(projectInfo.path).deleteRecursively() }
     }
 }

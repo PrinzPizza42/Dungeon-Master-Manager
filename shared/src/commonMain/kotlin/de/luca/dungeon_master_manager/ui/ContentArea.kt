@@ -39,7 +39,8 @@ fun ContentArea(
     projectPath: String = "",
     targetMapMarkerId: String? = null,
     onMarkerFocused: (() -> Unit)? = null,
-    onSave: (() -> Unit)? = null
+    onSave: (() -> Unit)? = null,
+    loadError: String? = null
 ) {
     Box(modifier = modifier.fillMaxSize().clipToBounds()) {
         when {
@@ -66,6 +67,19 @@ fun ContentArea(
                     Text(
                         "Loading...",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            loadError != null -> {
+                // No editor here: typing into it would overwrite the file that could not be read
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "Could not read '${activeTab.fileName}': $loadError",
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
             }

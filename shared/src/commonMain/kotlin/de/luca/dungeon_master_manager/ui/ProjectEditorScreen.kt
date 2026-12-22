@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.CreatableFileType
+import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
 import de.luca.dungeon_master_manager.data.FileExtensions
 import de.luca.dungeon_master_manager.data.KeybindingAction
@@ -55,6 +56,7 @@ import de.luca.dungeon_master_manager.ui.components.GrimoireTitleBar
 import de.luca.dungeon_master_manager.ui.components.GrimoireWindowFrame
 import de.luca.dungeon_master_manager.ui.components.extractExplorerPayload
 import de.luca.dungeon_master_manager.ui.components.isExplorerFileDrag
+import de.luca.dungeon_master_manager.ui.components.rememberEntityViewModel
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,6 +74,7 @@ import de.luca.dungeon_master_manager.viewmodel.ProjectEditorViewModel
 import java.awt.Cursor
 import java.awt.Window
 import java.io.File
+import java.io.IOException
 
 /**
  * Main project editor screen with sidebar file tree, tab bar, and content area.
@@ -91,8 +94,7 @@ fun ProjectEditorScreen(
     val expandedPaths by viewModel.expandedPaths.collectAsState()
     val openTabs by viewModel.openTabs.collectAsState()
     val activeTabPath by viewModel.activeTabPath.collectAsState()
-    val fileContent by viewModel.activeFileContent.collectAsState()
-    val isLoadingContent by viewModel.isLoadingContent.collectAsState()
+    val activeDocument by viewModel.activeDocument.collectAsState()
     val pendingConflict by viewModel.pendingConflict.collectAsState()
     val dropNotice by viewModel.dropNotice.collectAsState()
     val targetMapMarkerId by viewModel.targetMapMarkerId.collectAsState()
@@ -126,6 +128,15 @@ fun ProjectEditorScreen(
                 }
                 window?.toFront()
                 window?.requestFocus()
+            }
+        }
+    }
+
+    LaunchedEffect(viewModel) {
+        launch { DocumentSaver.saved.collect { viewModel.onFileSaved(it) } }
+        launch {
+            DocumentSaver.failures.collect { failure ->
+                viewModel.showDropNotice("'${File(failure.path).name}' konnte nicht gespeichert werden: ${failure.message}")
             }
         }
     }
@@ -232,9 +243,7 @@ fun ProjectEditorScreen(
         }
     }
     
-    val entityViewModel = remember(viewModel.project.path) { 
-        de.luca.dungeon_master_manager.viewmodel.EntityViewModel(viewModel.project.path, viewModel) 
-    }
+    val entityViewModel = rememberEntityViewModel(viewModel.project.path, viewModel)
 
     val projectEnts by entityViewModel.projectEntities.collectAsState()
     val globalEnts by entityViewModel.globalEntities.collectAsState()
@@ -414,9 +423,12 @@ fun ProjectEditorScreen(
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         ContentArea(
                             activeTab = activeTab,
-                            fileContent = fileContent,
-                            isLoading = isLoadingContent,
-                            onContentChange = { viewModel.updateActiveFileContent(it) },
+                            fileContent = activeDocument.content,
+                            isLoading = activeDocument.isLoading || activeDocument.path != activeTab?.filePath,
+                            loadError = activeDocument.loadError,
+                            onContentChange = { content ->
+                                activeTab?.let { viewModel.updateFileContent(it.filePath, content) }
+                            },
                             onOpenEntityPopout = { entityName ->
                                 onOpenEntityPopout(EntityPopoutRequest(entityName, viewModel.project.path))
                             },
@@ -718,26 +730,22 @@ fun StandaloneFileEditorWindow(
 ) {
     var fileContent by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
     val isEditable = FileExtensions.isEditableText(tab.extension)
     
     LaunchedEffect(tab.filePath) {
         isLoading = true
+        loadError = null
         if (isEditable) {
-            fileContent = de.luca.dungeon_master_manager.data.FileService().readFile(tab.filePath)
+            try {
+                fileContent = DocumentSaver.read(tab.filePath)
+            } catch (e: IOException) {
+                loadError = e.message ?: e.toString()
+            }
         } else {
             fileContent = ""
         }
         isLoading = false
-    }
-
-    var contentToSave by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(contentToSave) {
-        contentToSave?.let { content ->
-            kotlinx.coroutines.delay(500)
-            if (isEditable) {
-                de.luca.dungeon_master_manager.data.FileService().writeFile(tab.filePath, content)
-            }
-        }
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -745,9 +753,10 @@ fun StandaloneFileEditorWindow(
             activeTab = tab,
             fileContent = fileContent,
             isLoading = isLoading,
-            onContentChange = { 
+            loadError = loadError,
+            onContentChange = {
                 fileContent = it
-                contentToSave = it 
+                if (isEditable) DocumentSaver.schedule(tab.filePath, it)
             },
             onOpenEntityPopout = onOpenEntityPopout,
             onOpenImageInTab = { relativeOrAbsolutePath ->

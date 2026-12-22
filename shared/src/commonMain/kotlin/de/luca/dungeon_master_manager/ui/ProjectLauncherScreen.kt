@@ -24,7 +24,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import de.luca.dungeon_master_manager.data.ProjectInfo
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.ui.theme.*
-import de.luca.dungeon_master_manager.viewmodel.EntityViewModel
+import de.luca.dungeon_master_manager.ui.components.rememberEntityViewModel
 import de.luca.dungeon_master_manager.viewmodel.ProjectLauncherViewModel
 import dungeon_master_manager.shared.generated.resources.*
 import org.jetbrains.compose.resources.imageResource
@@ -44,7 +44,7 @@ fun ProjectLauncherScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var projectToDelete by remember { mutableStateOf<ProjectInfo?>(null) }
     
-    val entityViewModel = remember { EntityViewModel(null, null) }
+    val entityViewModel = rememberEntityViewModel(projectPath = null)
     var showGlobalEntityDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
 

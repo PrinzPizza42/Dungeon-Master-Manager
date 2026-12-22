@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import dungeon_master_manager.shared.generated.resources.dnd_dice
+import kotlinx.coroutines.delay
 import kotlin.random.Random
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.imageResource
@@ -159,6 +162,16 @@ fun GrimoireDeskSurface(
     )
 }
 
+private const val CANDLE_FRAME_MS = 100L
+private const val CANDLE_SWING_MS = 2200L
+
+/** Candle brightness, swinging between 0.84 and 1.06 and back. */
+internal fun candleAlphaAt(timeMs: Long): Float {
+    val position = timeMs.mod(CANDLE_SWING_MS * 2)
+    val rising = if (position < CANDLE_SWING_MS) position else CANDLE_SWING_MS * 2 - position
+    return 0.84f + 0.22f * FastOutSlowInEasing.transform(rising.toFloat() / CANDLE_SWING_MS)
+}
+
 /**
  * The Dungeon Master's ambient chamber floor background, framing the Grand War Table.
  */
@@ -183,19 +196,17 @@ fun GrimoireAmbientChamber(
         return
     }
 
-    val candleAlpha by if (enableCandleFlicker) {
-        val infiniteTransition = rememberInfiniteTransition(label = "WarTableCandleFlicker")
-        infiniteTransition.animateFloat(
-            initialValue = 0.84f,
-            targetValue = 1.06f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(2200, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "CandleFlickerAlpha"
-        )
-    } else {
-        remember { mutableStateOf(1.0f) }
+    // Every change redraws the whole window. The glow moves too slowly to need the full frame rate.
+    var candleAlpha by remember { mutableStateOf(1.0f) }
+    LaunchedEffect(enableCandleFlicker) {
+        if (!enableCandleFlicker) {
+            candleAlpha = 1.0f
+            return@LaunchedEffect
+        }
+        while (true) {
+            candleAlpha = candleAlphaAt(System.nanoTime() / 1_000_000)
+            delay(CANDLE_FRAME_MS)
+        }
     }
 
     Box(
@@ -214,7 +225,7 @@ fun GrimoireAmbientChamber(
             .drawWithCache {
                 val centerOffset = Offset(size.width / 2f, size.height / 2f)
 
-                // 1. Warm Candlelight Pool (Atmospheric breathing light, 0% CPU overhead)
+                // 1. Warm Candlelight Pool (Atmospheric breathing light)
                 val candleRadius = (size.minDimension * 0.78f).coerceAtLeast(350f)
                 val candleBrush = Brush.radialGradient(
                     colorStops = arrayOf(

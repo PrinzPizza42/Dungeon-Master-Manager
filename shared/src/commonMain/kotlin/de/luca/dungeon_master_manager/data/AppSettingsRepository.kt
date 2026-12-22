@@ -117,7 +117,7 @@ object AppSettingsRepository {
             val updated = transform(current)
             _settings.value = updated
             try {
-                settingsFile.writeText(json.encodeToString(updated))
+                settingsFile.writeTextAtomically(json.encodeToString(updated))
             } catch (e: Exception) {
                 e.printStackTrace()
             }

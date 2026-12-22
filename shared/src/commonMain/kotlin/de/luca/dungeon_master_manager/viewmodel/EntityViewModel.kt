@@ -3,9 +3,14 @@ package de.luca.dungeon_master_manager.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.luca.dungeon_master_manager.data.DatabaseHelper
+import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.ProjectRepository
+import de.luca.dungeon_master_manager.data.writeTextAtomically
 import de.luca.dungeonmastermanager.database.Entity
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -22,6 +27,11 @@ import java.util.UUID
 
 class EntityViewModel(private val projectPath: String?, private val viewModel: ProjectEditorViewModel?) : ViewModel() {
 
+    private companion object {
+        // Outlives the window that started a write, so closing it cannot drop the change
+        val writeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    }
+
     private val _projectEntities = MutableStateFlow<List<Entity>>(emptyList())
     val projectEntities: StateFlow<List<Entity>> = _projectEntities
 
@@ -30,6 +40,11 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
 
     private val _isLoaded = MutableStateFlow(false)
     val isLoaded: StateFlow<Boolean> = _isLoaded
+
+    /** Stops listening to the databases. Writes that were already started still finish. */
+    fun dispose() {
+        viewModelScope.cancel()
+    }
 
     init {
         val globalDb = DatabaseHelper.globalDatabase
@@ -59,7 +74,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
     }
 
     fun addEntity(isGlobal: Boolean, name: String, type: String, color: String?, notesFilePath: String?, imageFilePath: String? = null) {
-        viewModelScope.launch(Dispatchers.IO) {
+        writeScope.launch {
             try {
                 val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
                 db.entityQueries.insertEntity(UUID.randomUUID().toString(), name, type, color, notesFilePath, imageFilePath)
@@ -73,7 +88,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
     }
 
     fun updateEntity(isGlobal: Boolean, id: String, name: String, type: String, color: String?, notesFilePath: String?, imageFilePath: String? = null) {
-        viewModelScope.launch(Dispatchers.IO) {
+        writeScope.launch {
             val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
             db.entityQueries.updateEntity(name, type, color, notesFilePath, imageFilePath, id)
             viewModel?.loadEntityColors()
@@ -81,7 +96,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
     }
 
     fun deleteEntity(isGlobal: Boolean, id: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        writeScope.launch {
             val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
             db.entityQueries.deleteEntity(id)
             deleteMarkersForEntity(isGlobal, id)
@@ -89,7 +104,9 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
         }
     }
 
-    private fun deleteMarkersForEntity(isGlobal: Boolean, entityId: String) {
+    private suspend fun deleteMarkersForEntity(isGlobal: Boolean, entityId: String) {
+        // Maps may have unsaved edits that would otherwise be read stale here
+        DocumentSaver.flushAll()
         val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
         val projectDirs = mutableSetOf<File>()
 
@@ -119,7 +136,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
                         val remainingMarkers = mapData.markers.filterNot { it.entityId == entityId }
                         if (remainingMarkers.size != mapData.markers.size) {
                             val updatedMapData = mapData.copy(markers = remainingMarkers)
-                            mapFile.writeText(json.encodeToString(updatedMapData))
+                            mapFile.writeTextAtomically(json.encodeToString(updatedMapData))
                         }
                     }
                 } catch (e: Exception) {
@@ -151,7 +168,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
     }
 
     fun copyEntity(entity: Entity, toGlobal: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
+        writeScope.launch {
             var targetNotesPath = entity.notesFilePath
             if (!entity.notesFilePath.isNullOrBlank()) {
                 val sourceRootDir = if (toGlobal) {

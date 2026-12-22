@@ -107,8 +107,13 @@ fun MapMarkersCanvas(
     val appSettings by AppSettingsRepository.settings.collectAsState()
     val isBatterySaver = appSettings.isBatterySaverMode
 
-    val infiniteTransition = rememberInfiniteTransition(label = "MarkerHaloPulse")
-    val pulseFraction by if (!isBatterySaver) {
+    var hoveredMarker by remember { mutableStateOf<MarkerRenderData?>(null) }
+    var contextMenuMarker by remember { mutableStateOf<MarkerRenderData?>(null) }
+
+    // Only animate while a halo is visible: a running transition redraws the map on every frame
+    val isHaloVisible = addPinMode || hoveredMarker != null || contextMenuMarker != null || highlightedMarkerId != null
+    val pulseFraction by if (!isBatterySaver && isHaloVisible) {
+        val infiniteTransition = rememberInfiniteTransition(label = "MarkerHaloPulse")
         infiniteTransition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
@@ -203,8 +208,6 @@ fun MapMarkersCanvas(
     }
 
     val coroutineScope = rememberCoroutineScope()
-    var hoveredMarker by remember { mutableStateOf<MarkerRenderData?>(null) }
-    var contextMenuMarker by remember { mutableStateOf<MarkerRenderData?>(null) }
     var emptySpaceContextMenuPos by remember { mutableStateOf<Offset?>(null) }
 
     var ghostCursorPos by remember { mutableStateOf<Offset?>(null) }

@@ -23,11 +23,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
 import de.luca.dungeon_master_manager.data.GlobalFileOpener
 import de.luca.dungeon_master_manager.data.ProjectRepository
 import de.luca.dungeon_master_manager.ui.components.GrimoireTitleBar
 import de.luca.dungeon_master_manager.ui.components.rememberEntityImage
+import de.luca.dungeon_master_manager.ui.components.rememberEntityViewModel
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
@@ -35,6 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.awt.Window
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,12 +53,7 @@ fun EntityPopoutScreen(
 ) {
     GrimoireTheme {
         val coroutineScope = rememberCoroutineScope()
-        val viewModel = remember(request.projectPath) {
-            de.luca.dungeon_master_manager.viewmodel.EntityViewModel(
-                request.projectPath.ifBlank { null },
-                null
-            )
-        }
+        val viewModel = rememberEntityViewModel(request.projectPath.ifBlank { null })
         var showEditDialog by remember { mutableStateOf(false) }
         var showLinkFileDialog by remember { mutableStateOf(false) }
         var selectedTabIndex by remember { mutableStateOf(0) }
@@ -98,17 +96,22 @@ fun EntityPopoutScreen(
 
         var fileContent by remember { mutableStateOf<String?>(null) }
         var isLoading by remember { mutableStateOf(true) }
+        var loadError by remember { mutableStateOf<String?>(null) }
 
         LaunchedEffect(entity?.notesFilePath, isGlobalEntity) {
             isLoading = true
+            loadError = null
             if (entity?.notesFilePath != null) {
                 withContext(Dispatchers.IO) {
                     val baseDir = getNotesBaseDir(isGlobalEntity)
                     val file = File(baseDir, entity.notesFilePath)
+                    fileContent = null
                     if (file.exists() && file.isFile) {
-                        fileContent = file.readText()
-                    } else {
-                        fileContent = null
+                        try {
+                            fileContent = DocumentSaver.read(file.path)
+                        } catch (e: IOException) {
+                            loadError = e.message ?: e.toString()
+                        }
                     }
                 }
             } else {
@@ -307,15 +310,9 @@ fun EntityPopoutScreen(
                                     content = fileContent ?: "",
                                     onContentChange = { newContent ->
                                         fileContent = newContent
-                                        coroutineScope.launch {
-                                            withContext(Dispatchers.IO) {
-                                                val notesPath = entity.notesFilePath
-                                                if (notesPath != null) {
-                                                    val baseDir = getNotesBaseDir(isGlobalEntity)
-                                                    val file = File(baseDir, notesPath)
-                                                    file.writeText(newContent)
-                                                }
-                                            }
+                                        entity.notesFilePath?.let { notesPath ->
+                                            val file = File(getNotesBaseDir(isGlobalEntity), notesPath)
+                                            DocumentSaver.schedule(file.path, newContent)
                                         }
                                     },
                                     onOpenEntityPopout = { nestedEntityName ->
@@ -329,6 +326,14 @@ fun EntityPopoutScreen(
                                     },
                                     projectPath = request.projectPath,
                                     entities = entitiesList
+                                )
+                            }
+                        } else if (loadError != null) {
+                            Box(modifier = Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    "Could not read the notes file: $loadError",
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(24.dp)
                                 )
                             }
                         } else {

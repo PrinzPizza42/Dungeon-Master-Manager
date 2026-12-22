@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.floor
 
 @Composable
@@ -49,7 +50,8 @@ fun TiledMapCanvas(
     val coroutineScope = rememberCoroutineScope()
 
     // Track in-flight tile load requests to avoid duplicate launches
-    val inFlightKeys = remember { mutableSetOf<TileKey>() }
+    // Changed by the draw pass and by loader threads
+    val inFlightKeys = remember { ConcurrentHashMap.newKeySet<TileKey>() }
 
     // Re-evaluate visible tiles whenever background generation makes progress or finishes
     LaunchedEffect(tileState.generationProgress, tileState.isGenerating) {
