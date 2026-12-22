@@ -23,7 +23,14 @@ data class MapMarker(
 )
 
 @Serializable
+data class MapFog(
+    val isEnabled: Boolean = false,
+    val mask: String? = null // Base64 PNG, opaque = covered. If null, everything is covered.
+)
+
+@Serializable
 data class MapData(
     val imagePath: String, // Relative to project root
-    val markers: List<MapMarker> = emptyList()
+    val markers: List<MapMarker> = emptyList(),
+    val fog: MapFog? = null // null until fog is first enabled
 )

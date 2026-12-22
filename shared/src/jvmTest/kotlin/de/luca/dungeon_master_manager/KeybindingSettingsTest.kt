@@ -238,4 +238,14 @@ class KeybindingSettingsTest {
         )
         assertNull(conflict)
     }
+
+    @Test
+    fun testMapShortcutsAreNotShadowedByGlobalOnes() {
+        // Global shortcuts are handled before the map sees the key
+        val (global, map) = listOf(KeybindingScope.GLOBAL, KeybindingScope.MAP).map { scope ->
+            KeybindingRegistry.ALL.filter { it.scope == scope }.map { KeybindingRegistry.normalizeShortcut(it.defaultShortcut) }
+        }
+        assertEquals(emptySet(), global.intersect(map.toSet()))
+        assertEquals(map.size, map.toSet().size)
+    }
 }

@@ -22,12 +22,20 @@ object KeybindingAction {
     const val SAVE_FILE = "save_file"
     const val FORMAT_BOLD = "format_bold"
     const val FORMAT_ITALIC = "format_italic"
+    const val TOGGLE_FOG = "toggle_fog"
+    const val FOG_REVEAL = "fog_reveal"
+    const val FOG_HIDE = "fog_hide"
+    const val FOG_SWITCH_SHAPE = "fog_switch_shape"
+    const val FOG_UNDO = "fog_undo"
+    const val FOG_REDO = "fog_redo"
+    const val PLAYER_PREVIEW = "player_preview"
 }
 
 enum class KeybindingScope(val displayName: String, val description: String) {
     GLOBAL("Global", "Gilt anwendungsweit im Hauptfenster"),
     EDITOR("Editor", "Gilt beim Bearbeiten von Dokumenten"),
-    EXPLORER("Explorer", "Gilt im Datei-Explorer")
+    EXPLORER("Explorer", "Gilt im Datei-Explorer"),
+    MAP("Map", "Gilt in der Kartenansicht")
 }
 
 data class KeybindingDefinition(
@@ -119,6 +127,57 @@ object KeybindingRegistry {
             description = "Applies or removes italic formatting on selection",
             defaultShortcut = "Ctrl+I",
             scope = KeybindingScope.EDITOR
+        ),
+
+        // Map
+        KeybindingDefinition(
+            id = KeybindingAction.TOGGLE_FOG,
+            title = "Toggle fog of war",
+            description = "Turns the fog of the open map on or off",
+            defaultShortcut = "Ctrl+Shift+F",
+            scope = KeybindingScope.MAP
+        ),
+        KeybindingDefinition(
+            id = KeybindingAction.FOG_REVEAL,
+            title = "Reveal fog",
+            description = "Picks up or puts away the tool that reveals the map",
+            defaultShortcut = "Ctrl+R",
+            scope = KeybindingScope.MAP
+        ),
+        KeybindingDefinition(
+            id = KeybindingAction.FOG_HIDE,
+            title = "Hide under fog",
+            description = "Picks up or puts away the tool that covers the map",
+            defaultShortcut = "Ctrl+H",
+            scope = KeybindingScope.MAP
+        ),
+        KeybindingDefinition(
+            id = KeybindingAction.FOG_SWITCH_SHAPE,
+            title = "Switch brush and rectangle",
+            description = "Changes the shape of the active fog tool",
+            defaultShortcut = "Ctrl+Shift+R",
+            scope = KeybindingScope.MAP
+        ),
+        KeybindingDefinition(
+            id = KeybindingAction.FOG_UNDO,
+            title = "Undo fog change",
+            description = "Takes back the last change to the fog",
+            defaultShortcut = "Ctrl+Z",
+            scope = KeybindingScope.MAP
+        ),
+        KeybindingDefinition(
+            id = KeybindingAction.FOG_REDO,
+            title = "Redo fog change",
+            description = "Restores the last fog change that was undone",
+            defaultShortcut = "Ctrl+Y",
+            scope = KeybindingScope.MAP
+        ),
+        KeybindingDefinition(
+            id = KeybindingAction.PLAYER_PREVIEW,
+            title = "Preview as player",
+            description = "Shows the map as players see it, or returns to the DM view",
+            defaultShortcut = "Ctrl+P",
+            scope = KeybindingScope.MAP
         ),
     )
 

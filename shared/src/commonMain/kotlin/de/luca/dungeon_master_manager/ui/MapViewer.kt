@@ -15,6 +15,7 @@ import kotlin.math.pow
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,13 +33,25 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import de.luca.dungeon_master_manager.colorElement
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
+import de.luca.dungeon_master_manager.data.KeybindingAction
+import de.luca.dungeon_master_manager.data.KeybindingRegistry
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDeskSurface
 import de.luca.dungeon_master_manager.ui.theme.GrimoireAmbientChamber
 import dungeon_master_manager.shared.generated.resources.Res
@@ -55,6 +68,7 @@ import de.luca.dungeon_master_manager.ui.theme.FogOfWarSurface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import de.luca.dungeon_master_manager.data.MapData
+import de.luca.dungeon_master_manager.data.MapFog
 import de.luca.dungeon_master_manager.data.MapMarker
 import de.luca.dungeon_master_manager.random
 import de.luca.dungeon_master_manager.data.DefaultMarkerIcons
@@ -201,7 +215,116 @@ fun MapViewer(
 
     var viewportSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
 
-    Box(modifier = Modifier.fillMaxSize().clipToBounds().onSizeChanged { viewportSize = it }) {
+    // Fog of war
+    var isPlayerPreview by remember { mutableStateOf(false) }
+    var playerCardMarkerId by remember { mutableStateOf<String?>(null) }
+    var fogTool by remember { mutableStateOf<FogTool?>(null) }
+    var fogShape by remember { mutableStateOf(FogShape.BRUSH) }
+    var fogBrushRadiusDp by remember { mutableStateOf(40f) }
+    var liveFogEdit by remember { mutableStateOf<FogEdit?>(null) }
+    val fogHistory = remember { FogHistory() }
+    // Last mask painted here with its encoded form, so saving does not decode it again
+    var paintedFog by remember { mutableStateOf<Pair<String, FogMask>?>(null) }
+    val isFogEnabled = mapData.fog?.isEnabled == true
+    val encodedFog = mapData.fog?.mask
+    val fogMask = remember(encodedFog, isFogEnabled) {
+        if (!isFogEnabled || encodedFog == null) null
+        else paintedFog?.takeIf { it.first == encodedFog }?.second ?: FogMask.decode(encodedFog)
+    }
+
+    fun saveFog(encoded: String?) {
+        mapData = mapData.copy(fog = MapFog(isEnabled = true, mask = encoded))
+        saveMap()
+    }
+
+    fun paintFog(mask: FogMask) {
+        val encoded = mask.encode()
+        paintedFog = encoded to mask
+        fogHistory.record(mapData.fog?.mask)
+        saveFog(encoded)
+    }
+
+    fun undoFog() {
+        if (fogHistory.canUndo) saveFog(fogHistory.undo(mapData.fog?.mask))
+    }
+
+    fun redoFog() {
+        if (fogHistory.canRedo) saveFog(fogHistory.redo(mapData.fog?.mask))
+    }
+
+    fun toggleFog() {
+        fogTool = null
+        mapData = mapData.copy(fog = (mapData.fog ?: MapFog()).copy(isEnabled = !isFogEnabled))
+        saveMap()
+    }
+
+    fun selectFogTool(tool: FogTool?) {
+        fogTool = tool
+        addPinMode = false
+        hoveredMarkerData = null
+    }
+
+    fun startPlayerPreview() {
+        selectFogTool(null)
+        playerCardMarkerId = null
+        isPlayerPreview = true
+    }
+
+    fun handleMapKey(event: KeyEvent): Boolean {
+        fun isShortcut(actionId: String) =
+            KeybindingRegistry.matchesShortcut(event, AppSettingsRepository.getShortcut(actionId))
+
+        if (event.type != KeyEventType.KeyDown) return false
+        if (event.key == Key.Escape) {
+            when {
+                isPlayerPreview && playerCardMarkerId != null -> playerCardMarkerId = null
+                isPlayerPreview -> isPlayerPreview = false
+                fogTool != null -> fogTool = null
+                else -> return false
+            }
+            return true
+        }
+        // The mouse button is still down, so the unfinished change has to end first
+        if (liveFogEdit != null) return false
+        if (isShortcut(KeybindingAction.PLAYER_PREVIEW)) {
+            if (isPlayerPreview) isPlayerPreview = false else startPlayerPreview()
+            return true
+        }
+        // Players may be looking at the screen, so nothing may change the fog during the preview
+        if (isPlayerPreview) return false
+        if (isShortcut(KeybindingAction.TOGGLE_FOG)) {
+            toggleFog()
+            return true
+        }
+        if (!isFogEnabled) return false
+        when {
+            isShortcut(KeybindingAction.FOG_REVEAL) -> selectFogTool(FogTool.REVEAL.takeIf { fogTool != it })
+            isShortcut(KeybindingAction.FOG_HIDE) -> selectFogTool(FogTool.HIDE.takeIf { fogTool != it })
+            isShortcut(KeybindingAction.FOG_SWITCH_SHAPE) ->
+                fogShape = if (fogShape == FogShape.BRUSH) FogShape.RECTANGLE else FogShape.BRUSH
+            isShortcut(KeybindingAction.FOG_UNDO) -> undoFog()
+            isShortcut(KeybindingAction.FOG_REDO) -> redoFog()
+            else -> return false
+        }
+        return true
+    }
+
+    val mapFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(fogTool, isPlayerPreview, playerCardMarkerId, isFogEnabled, encodedFog) {
+        // Shortcuts only reach the map while it has focus, and a clicked button that
+        // disappears or gets disabled would take the focus with it
+        mapFocusRequester.requestFocus()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clipToBounds()
+            .onSizeChanged { viewportSize = it }
+            .onKeyEvent { handleMapKey(it) }
+            .focusRequester(mapFocusRequester)
+            .focusable()
+    ) {
         // Ambient background: Full stone chamber in normal mode, clean solid slate in Battery Saver mode
         if (!isEcoMode) {
             GrimoireAmbientChamber(
@@ -244,6 +367,8 @@ fun MapViewer(
         val tableHeightDp = with(density) { tableHeight.toDp() }
 
         var isSidebarOpen by remember { mutableStateOf(false) }
+        // The clicked list button or the search field disappears together with the focus
+        LaunchedEffect(isSidebarOpen) { mapFocusRequester.requestFocus() }
         var highlightedMarkerId by remember { mutableStateOf<String?>(null) }
         var highlightClearJob by remember { mutableStateOf<Job?>(null) }
 
@@ -292,6 +417,25 @@ fun MapViewer(
             }
         }
 
+        fun panBy(pan: androidx.compose.ui.geometry.Offset) {
+            zoomJob?.cancel() // Cancel ongoing zoom animation immediately on drag
+            val effectiveW = if (!isEcoMode) tableWidth else baseMapWidth
+            val effectiveH = if (!isEcoMode) tableHeight else baseMapHeight
+            val maxPanX = (viewportSize.width / 2f) + (effectiveW * scale / 2f) - 100f
+            val maxPanY = (viewportSize.height / 2f) + (effectiveH * scale / 2f) - 100f
+
+            var nextX = offsetX + pan.x
+            var nextY = offsetY + pan.y
+            if (maxPanX > 0) nextX = nextX.coerceIn(-maxPanX, maxPanX)
+            if (maxPanY > 0) nextY = nextY.coerceIn(-maxPanY, maxPanY)
+
+            offsetX = nextX
+            offsetY = nextY
+            targetScale = scale
+            targetOffsetX = offsetX
+            targetOffsetY = offsetY
+        }
+
         LaunchedEffect(initialFocusMarkerId, viewportSize, isLoaded, mapData.markers) {
             val markerId = initialFocusMarkerId
             if (markerId != null && viewportSize.width > 0 && viewportSize.height > 0) {
@@ -311,22 +455,22 @@ fun MapViewer(
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, _, _ ->
                         if (!addPinMode && viewportSize.width > 0) {
-                            zoomJob?.cancel() // Cancel ongoing zoom animation immediately on drag
-                            val effectiveW = if (!isEcoMode) tableWidth else baseMapWidth
-                            val effectiveH = if (!isEcoMode) tableHeight else baseMapHeight
-                            val maxPanX = (viewportSize.width / 2f) + (effectiveW * scale / 2f) - 100f
-                            val maxPanY = (viewportSize.height / 2f) + (effectiveH * scale / 2f) - 100f
-
-                            var nextX = offsetX + pan.x
-                            var nextY = offsetY + pan.y
-                            if (maxPanX > 0) nextX = nextX.coerceIn(-maxPanX, maxPanX)
-                            if (maxPanY > 0) nextY = nextY.coerceIn(-maxPanY, maxPanY)
-
-                            offsetX = nextX
-                            offsetY = nextY
-                            targetScale = scale
-                            targetOffsetX = offsetX
-                            targetOffsetY = offsetY
+                            panBy(pan)
+                        }
+                    }
+                }
+                .pointerInput(fogTool != null, baseMapWidth, baseMapHeight, viewportSize) {
+                    // The left button paints while a fog tool is active, so the middle or right one pans
+                    if (fogTool == null) return@pointerInput
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val isPanning = event.buttons.isTertiaryPressed || event.buttons.isSecondaryPressed
+                            if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Move &&
+                                isPanning && !event.buttons.isPrimaryPressed
+                            ) {
+                                panBy(event.changes.first().positionChangeIgnoreConsumed())
+                            }
                         }
                     }
                 }
@@ -334,6 +478,9 @@ fun MapViewer(
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
+                            if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press) {
+                                mapFocusRequester.requestFocus()
+                            }
                             if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Scroll) {
                                 if (viewportSize.width > 0) {
                                     val cursorPosition = event.changes.first().position
@@ -487,6 +634,13 @@ fun MapViewer(
                             viewportSize = viewportSize,
                             modifier = Modifier.fillMaxSize()
                         )
+                        if (isFogEnabled) {
+                            MapFogCanvas(
+                                mask = fogMask,
+                                liveEditProvider = { liveFogEdit },
+                                isPlayerPreview = isPlayerPreview
+                            )
+                        }
                     }
 
                     if (!isEcoMode) {
@@ -498,9 +652,11 @@ fun MapViewer(
                     }
 
                     // 3. Batched Markers Overlay Canvas
-                    val renderedMarkers = remember(visibleMarkers, showMarkerDialog) {
+                    val renderedMarkers = remember(visibleMarkers, showMarkerDialog, isPlayerPreview, isFogEnabled, fogMask) {
                         val dialogMarker = showMarkerDialog
-                        if (dialogMarker != null && visibleMarkers.none { it.id == dialogMarker.id }) {
+                        if (isPlayerPreview) {
+                            playerVisibleMarkers(visibleMarkers, isFogEnabled, fogMask)
+                        } else if (dialogMarker != null && visibleMarkers.none { it.id == dialogMarker.id }) {
                             visibleMarkers + dialogMarker
                         } else {
                             visibleMarkers
@@ -533,9 +689,30 @@ fun MapViewer(
                             addPinMode = false
                         },
                         onHoverMarker = { hoveredMarkerData = it },
-                        highlightedMarkerId = highlightedMarkerId,
+                        highlightedMarkerId = if (isPlayerPreview) playerCardMarkerId else highlightedMarkerId,
+                        onViewMarker = if (isPlayerPreview) { marker ->
+                            playerCardMarkerId = marker.id.takeIf { it != playerCardMarkerId }
+                        } else null,
                         modifier = Modifier.fillMaxSize()
                     )
+
+                    // Above the markers, so painting over one does not open it
+                    val activeFogTool = fogTool
+                    if (activeFogTool != null && isFogEnabled && !isPlayerPreview && tileState.lod0Bitmap != null) {
+                        MapFogPaintOverlay(
+                            tool = activeFogTool,
+                            shape = fogShape,
+                            brushRadiusPx = with(density) { fogBrushRadiusDp.dp.toPx() },
+                            mapWidthPx = baseMapWidth,
+                            mapHeightPx = baseMapHeight,
+                            scaleProvider = { scale },
+                            onLiveEdit = { liveFogEdit = it },
+                            onEditFinished = { edit ->
+                                val mask = fogMask ?: FogMask.filled(imgW, imgH, isCovered = true)
+                                paintFog(mask.withEdit(edit))
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -598,7 +775,7 @@ fun MapViewer(
 
         // Marker Sidebar Toggle Button (Top Left)
         AnimatedVisibility(
-            visible = !isSidebarOpen,
+            visible = !isSidebarOpen && !isPlayerPreview,
             enter = fadeIn(tween(150)),
             exit = fadeOut(tween(150)),
             modifier = Modifier.align(Alignment.TopStart).padding(16.dp).zIndex(5f)
@@ -630,7 +807,7 @@ fun MapViewer(
 
         // Marker Sidebar Drawer (Left Overlay)
         AnimatedVisibility(
-            visible = isSidebarOpen,
+            visible = isSidebarOpen && !isPlayerPreview,
             enter = slideInHorizontally(initialOffsetX = { -it }) + fadeIn(),
             exit = slideOutHorizontally(targetOffsetX = { -it }) + fadeOut(),
             modifier = Modifier.align(Alignment.TopStart).fillMaxHeight().zIndex(15f)
@@ -665,84 +842,145 @@ fun MapViewer(
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f),
             shape = MaterialTheme.shapes.medium
         ) {
-            Row(modifier = Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
-                    val factor = 1.25f
-                    val oldTarget = targetScale
-                    val newTarget = (targetScale * factor).coerceIn(MIN_MAP_ZOOM, MAX_MAP_ZOOM)
-                    if (newTarget != oldTarget) {
-                        val actualZoom = newTarget / oldTarget
-                        val newTargetX = targetOffsetX * actualZoom
-                        val newTargetY = targetOffsetY * actualZoom
+            if (isPlayerPreview) {
+                Button(onClick = { isPlayerPreview = false }, modifier = Modifier.padding(8.dp)) {
+                    Text("Exit preview (Esc)")
+                }
+            } else Column(
+                modifier = Modifier.padding(8.dp),
+                horizontalAlignment = Alignment.End
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        val factor = 1.25f
+                        val oldTarget = targetScale
+                        val newTarget = (targetScale * factor).coerceIn(MIN_MAP_ZOOM, MAX_MAP_ZOOM)
+                        if (newTarget != oldTarget) {
+                            val actualZoom = newTarget / oldTarget
+                            val newTargetX = targetOffsetX * actualZoom
+                            val newTargetY = targetOffsetY * actualZoom
 
-                        targetScale = newTarget
-                        targetOffsetX = newTargetX
-                        targetOffsetY = newTargetY
+                            targetScale = newTarget
+                            targetOffsetX = newTargetX
+                            targetOffsetY = newTargetY
 
-                        zoomJob?.cancel()
-                        zoomJob = coroutineScope.launch {
-                            val startScale = scale
-                            val startX = offsetX
-                            val startY = offsetY
-                            val anim = Animatable(0f)
-                            anim.animateTo(
-                                targetValue = 1f,
-                                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
-                            ) {
-                                scale = startScale + (targetScale - startScale) * value
-                                offsetX = startX + (targetOffsetX - startX) * value
-                                offsetY = startY + (targetOffsetY - startY) * value
+                            zoomJob?.cancel()
+                            zoomJob = coroutineScope.launch {
+                                val startScale = scale
+                                val startX = offsetX
+                                val startY = offsetY
+                                val anim = Animatable(0f)
+                                anim.animateTo(
+                                    targetValue = 1f,
+                                    animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
+                                ) {
+                                    scale = startScale + (targetScale - startScale) * value
+                                    offsetX = startX + (targetOffsetX - startX) * value
+                                    offsetY = startY + (targetOffsetY - startY) * value
+                                }
                             }
                         }
-                    }
-                }) { Text("+") }
-                Button(onClick = {
-                    val factor = 0.80f
-                    val oldTarget = targetScale
-                    val newTarget = (targetScale * factor).coerceIn(MIN_MAP_ZOOM, MAX_MAP_ZOOM)
-                    if (newTarget != oldTarget) {
-                        val actualZoom = newTarget / oldTarget
-                        val newTargetX = targetOffsetX * actualZoom
-                        val newTargetY = targetOffsetY * actualZoom
+                    }) { Text("+") }
+                    Button(onClick = {
+                        val factor = 0.80f
+                        val oldTarget = targetScale
+                        val newTarget = (targetScale * factor).coerceIn(MIN_MAP_ZOOM, MAX_MAP_ZOOM)
+                        if (newTarget != oldTarget) {
+                            val actualZoom = newTarget / oldTarget
+                            val newTargetX = targetOffsetX * actualZoom
+                            val newTargetY = targetOffsetY * actualZoom
 
-                        targetScale = newTarget
-                        targetOffsetX = newTargetX
-                        targetOffsetY = newTargetY
+                            targetScale = newTarget
+                            targetOffsetX = newTargetX
+                            targetOffsetY = newTargetY
 
-                        zoomJob?.cancel()
-                        zoomJob = coroutineScope.launch {
-                            val startScale = scale
-                            val startX = offsetX
-                            val startY = offsetY
-                            val anim = Animatable(0f)
-                            anim.animateTo(
-                                targetValue = 1f,
-                                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
-                            ) {
-                                scale = startScale + (targetScale - startScale) * value
-                                offsetX = startX + (targetOffsetX - startX) * value
-                                offsetY = startY + (targetOffsetY - startY) * value
+                            zoomJob?.cancel()
+                            zoomJob = coroutineScope.launch {
+                                val startScale = scale
+                                val startX = offsetX
+                                val startY = offsetY
+                                val anim = Animatable(0f)
+                                anim.animateTo(
+                                    targetValue = 1f,
+                                    animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
+                                ) {
+                                    scale = startScale + (targetScale - startScale) * value
+                                    offsetX = startX + (targetOffsetX - startX) * value
+                                    offsetY = startY + (targetOffsetY - startY) * value
+                                }
                             }
                         }
+                    }) { Text("-") }
+                    Button(
+                        onClick = {
+                            addPinMode = !addPinMode
+                            if (addPinMode) {
+                                hoveredMarkerData = null
+                                fogTool = null
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (addPinMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                        )
+                    ) {
+                        Text(if (addPinMode) "Click Map to Place" else "Add Pin")
                     }
-                }) { Text("-") }
-                Button(
-                    onClick = {
-                        addPinMode = !addPinMode
-                        if (addPinMode) hoveredMarkerData = null
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (addPinMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { toggleFog() },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isFogEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                        )
+                    ) { Text(if (isFogEnabled) "Fog: On" else "Fog: Off") }
+                    Button(
+                        onClick = { startPlayerPreview() },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+                    ) { Text("Preview as player") }
+                }
+                if (isFogEnabled) {
+                    MapFogToolRow(
+                        activeTool = fogTool,
+                        onToolChange = { selectFogTool(it) },
+                        shape = fogShape,
+                        onShapeChange = { fogShape = it },
+                        brushRadiusDp = fogBrushRadiusDp,
+                        onBrushRadiusChange = { fogBrushRadiusDp = it },
+                        canUndo = fogHistory.canUndo,
+                        onUndo = { undoFog() },
+                        canRedo = fogHistory.canRedo,
+                        onRedo = { redoFog() },
+                        onFillAll = { isCovered -> paintFog(FogMask.filled(imgW, imgH, isCovered)) }
                     )
-                ) {
-                    Text(if (addPinMode) "Click Map to Place" else "Add Pin")
                 }
             }
         }
 
+        // Marker information for players
+        val playerCardMarker = if (!isPlayerPreview || playerCardMarkerId == null) null else {
+            playerVisibleMarkers(visibleMarkers, isFogEnabled, fogMask).find { it.id == playerCardMarkerId }
+        }
+        if (playerCardMarker != null) {
+            // Opens on the side away from the marker and stays there while the map is moved
+            val isOnLeft = remember(playerCardMarker.id) {
+                offsetX + (playerCardMarker.x - 0.5f) * baseMapWidth * scale > 0f
+            }
+            PlayerMarkerCard(
+                marker = playerCardMarker,
+                projectEntities = projectEnts,
+                globalEntities = globalEnts,
+                projectPath = projectPath,
+                onClose = { playerCardMarkerId = null },
+                modifier = Modifier
+                    .align(if (isOnLeft) Alignment.CenterStart else Alignment.CenterEnd)
+                    // Leaves room for the button that ends the preview
+                    .padding(start = 16.dp, end = 16.dp, top = 80.dp, bottom = 16.dp)
+            )
+        }
+
         // 4. Viewport-level Rich Hover Card for Map Markers (Always 1.0x UI scale)
         val activeHoverMarker = hoveredMarkerData
-        if (activeHoverMarker != null && showMarkerDialog == null && !addPinMode && viewportSize.width > 0 && viewportSize.height > 0) {
+        if (activeHoverMarker != null && showMarkerDialog == null && !addPinMode && fogTool == null && !isPlayerPreview && viewportSize.width > 0 && viewportSize.height > 0) {
             val cardWidthDp = 220.dp
             val cardWidthPx = with(density) { cardWidthDp.toPx() }
             var cardMeasuredHeightPx by remember { mutableStateOf(0) }

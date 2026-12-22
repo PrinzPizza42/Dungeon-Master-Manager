@@ -88,6 +88,8 @@ fun MapMarkersCanvas(
     projectPath: String = "",
     onHoverMarker: ((MarkerRenderData?) -> Unit)? = null,
     highlightedMarkerId: String? = null,
+    /** If set, markers can only be looked at: a click calls this and nothing can be edited. */
+    onViewMarker: ((MapMarker) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -213,6 +215,16 @@ fun MapMarkersCanvas(
     var ghostCursorPos by remember { mutableStateOf<Offset?>(null) }
     var dropAnimation by remember { mutableStateOf<DropAnimState?>(null) }
 
+    val isReadOnly = onViewMarker != null
+    val currentOnViewMarker by rememberUpdatedState(onViewMarker)
+    LaunchedEffect(isReadOnly) {
+        if (isReadOnly) {
+            hoveredMarker = null
+            contextMenuMarker = null
+            emptySpaceContextMenuPos = null
+        }
+    }
+
     LaunchedEffect(addPinMode) {
         if (!addPinMode) {
             ghostCursorPos = null
@@ -221,13 +233,15 @@ fun MapMarkersCanvas(
 
     val cursorModifier = if (addPinMode) {
         Modifier.pointerHoverIcon(PointerIcon(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR)))
+    } else if (isReadOnly && hoveredMarker != null) {
+        Modifier.pointerHoverIcon(PointerIcon.Hand)
     } else Modifier
 
     Box(modifier = modifier.then(cursorModifier)) {
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(renderDataList, mapWidthPx, mapHeightPx, addPinMode, dropAnimation != null) {
+                .pointerInput(renderDataList, mapWidthPx, mapHeightPx, addPinMode, dropAnimation != null, isReadOnly) {
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
@@ -253,6 +267,16 @@ fun MapMarkersCanvas(
                                     if (dist <= radius) return r
                                 }
                                 return null
+                            }
+
+                            if (isReadOnly) {
+                                hoveredMarker = if (event.type == PointerEventType.Exit) null else findMarkerAt(pos)
+                                val clicked = hoveredMarker
+                                if (event.type == PointerEventType.Press && event.buttons.isPrimaryPressed && clicked != null) {
+                                    currentOnViewMarker?.invoke(clicked.marker)
+                                    event.changes.forEach { it.consume() }
+                                }
+                                continue
                             }
 
                             when (event.type) {
