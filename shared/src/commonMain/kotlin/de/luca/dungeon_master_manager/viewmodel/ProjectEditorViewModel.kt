@@ -8,7 +8,9 @@ import de.luca.dungeon_master_manager.data.FileExtensions
 import de.luca.dungeon_master_manager.data.FileNode
 import de.luca.dungeon_master_manager.data.FileService
 import de.luca.dungeon_master_manager.data.MapData
+import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.ProjectInfo
+import de.luca.dungeon_master_manager.data.quotedNames
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -33,11 +35,6 @@ data class FileConflictPrompt(
     val remainingFilesCount: Int,
     val onDecision: (ConflictDecision) -> Unit,
     val onCancelBatch: () -> Unit,
-)
-
-data class ExplorerDropNotice(
-    val message: String,
-    val isWarning: Boolean = true,
 )
 
 /** The document shown in the main editor. Path and content change together, so they can never be mixed up. */
@@ -78,12 +75,9 @@ class ProjectEditorViewModel(
     private val _entityColors = MutableStateFlow<Map<String, String>>(emptyMap())
     val entityColors: StateFlow<Map<String, String>> = _entityColors
 
-    // Conflict & Drop notices
+    // Conflicts
     private val _pendingConflict = MutableStateFlow<FileConflictPrompt?>(null)
     val pendingConflict: StateFlow<FileConflictPrompt?> = _pendingConflict
-
-    private val _dropNotice = MutableStateFlow<ExplorerDropNotice?>(null)
-    val dropNotice: StateFlow<ExplorerDropNotice?> = _dropNotice
 
     val searchService = de.luca.dungeon_master_manager.data.UniversalSearchService(project.path)
     private val _isFileSearchOpen = MutableStateFlow(false)
@@ -91,8 +85,6 @@ class ProjectEditorViewModel(
 
     private val _targetMapMarkerId = MutableStateFlow<String?>(null)
     val targetMapMarkerId: StateFlow<String?> = _targetMapMarkerId
-
-    private var noticeDismissJob: Job? = null
 
     init {
         loadFileTree()
@@ -133,20 +125,6 @@ class ProjectEditorViewModel(
 
     fun clearTargetMapMarkerId() {
         _targetMapMarkerId.value = null
-    }
-
-    fun showDropNotice(message: String, isWarning: Boolean = true) {
-        noticeDismissJob?.cancel()
-        _dropNotice.value = ExplorerDropNotice(message, isWarning)
-        noticeDismissJob = viewModelScope.launch {
-            delay(4500)
-            _dropNotice.value = null
-        }
-    }
-
-    fun dismissDropNotice() {
-        noticeDismissJob?.cancel()
-        _dropNotice.value = null
     }
 
     fun expandTargetDir(targetDirPath: String) {
@@ -199,6 +177,11 @@ class ProjectEditorViewModel(
             val missingPopped = _poppedOutTabs.value.filterNot { File(it.tab.filePath).exists() }
             for (missing in missingPopped) {
                 closePoppedOutTab(missing.tab.filePath)
+            }
+            // Our own changes close their editors first, so these were removed by another program
+            val missingNames = missingTabs.map { it.fileName } + missingPopped.map { it.tab.fileName }
+            if (missingNames.isNotEmpty()) {
+                NotificationCenter.warning("Geschlossen, weil nicht mehr vorhanden: ${quotedNames(missingNames)}")
             }
         }
     }
@@ -439,7 +422,7 @@ class ProjectEditorViewModel(
                 val newFile = File(targetDir, safeName)
                 
                 if (newFile.exists()) {
-                    showDropNotice("Datei '$safeName' existiert bereits.")
+                    NotificationCenter.warning("Datei '$safeName' existiert bereits.")
                     return@launch
                 }
 
@@ -465,9 +448,9 @@ class ProjectEditorViewModel(
                     isDirectory = false
                 )
                 openFile(newNode)
-                showDropNotice("Datei '$safeName' erstellt.", isWarning = false)
+                NotificationCenter.success("Datei '$safeName' erstellt.")
             } catch (e: Exception) {
-                showDropNotice("Fehler beim Erstellen der Datei: ${e.message}")
+                NotificationCenter.error("Fehler beim Erstellen der Datei", e)
             }
         }
     }
@@ -487,37 +470,42 @@ class ProjectEditorViewModel(
 
                 val newDir = File(targetDir, cleanName)
                 if (newDir.exists()) {
-                    showDropNotice("Ordner '$cleanName' existiert bereits.")
+                    NotificationCenter.warning("Ordner '$cleanName' existiert bereits.")
                     return@launch
                 }
 
                 if (newDir.mkdirs()) {
                     loadFileTree()
                     expandTargetDir(newDir.absolutePath)
-                    showDropNotice("Ordner '$cleanName' erstellt.", isWarning = false)
+                    NotificationCenter.success("Ordner '$cleanName' erstellt.")
                 } else {
-                    showDropNotice("Konnte Ordner '$cleanName' nicht erstellen.")
+                    NotificationCenter.error("Konnte Ordner '$cleanName' nicht erstellen.")
                 }
             } catch (e: Exception) {
-                showDropNotice("Fehler beim Erstellen des Ordners: ${e.message}")
+                NotificationCenter.error("Fehler beim Erstellen des Ordners", e)
             }
         }
+    }
+
+    /** Closes the tabs and windows of a file, or of everything in a folder. */
+    private fun closeEditorsIn(path: String) {
+        _openTabs.value.filter { DocumentSaver.isSameOrInside(it.filePath, path) }
+            .forEach { closeTab(it.filePath) }
+        _poppedOutTabs.value.filter { DocumentSaver.isSameOrInside(it.tab.filePath, path) }
+            .forEach { closePoppedOutTab(it.tab.filePath) }
     }
 
     fun deleteFile(node: FileNode) {
         viewModelScope.launch {
             try {
                 // Close editors first so nothing can be typed into a file that is going away
-                _openTabs.value.filter { DocumentSaver.isSameOrInside(it.filePath, node.path) }
-                    .forEach { closeTab(it.filePath) }
-                _poppedOutTabs.value.filter { DocumentSaver.isSameOrInside(it.tab.filePath, node.path) }
-                    .forEach { closePoppedOutTab(it.tab.filePath) }
+                closeEditorsIn(node.path)
 
                 val file = File(node.path)
                 val deleted = DocumentSaver.replaceOnDisk(node.path) { file.deleteRecursively() }
-                if (!deleted) showDropNotice("'${node.name}' konnte nicht vollständig gelöscht werden.")
+                if (!deleted) NotificationCenter.error("'${node.name}' konnte nicht vollständig gelöscht werden.")
             } catch (e: Exception) {
-                showDropNotice("Fehler beim Löschen: ${e.message}")
+                NotificationCenter.error("Fehler beim Löschen", e)
             }
             loadFileTree()
         }
@@ -536,11 +524,11 @@ class ProjectEditorViewModel(
                     }
                     if (!oldFile.renameTo(newFile)) throw IOException("'${node.name}' konnte nicht umbenannt werden.")
                 }
-                closeTab(node.path)
+                closeEditorsIn(node.path)
                 DocumentSaver.retarget(oldFile.path, newFile.path)
                 loadFileTree()
             } catch (e: Exception) {
-                showDropNotice("Fehler beim Umbenennen: ${e.message}")
+                NotificationCenter.error("Fehler beim Umbenennen", e)
             }
         }
     }
@@ -642,8 +630,7 @@ class ProjectEditorViewModel(
                 loadFileTree()
                 expandTargetDir(targetDirPath)
             } catch (e: Exception) {
-                e.printStackTrace()
-                showDropNotice("Fehler beim Verschieben: ${e.message}")
+                NotificationCenter.error("Fehler beim Verschieben", e)
             }
         }
     }
@@ -655,13 +642,13 @@ class ProjectEditorViewModel(
 
             if (validation.validFiles.isEmpty()) {
                 if (validation.skippedDirectories > 0 && rawFiles.all { it.isDirectory }) {
-                    showDropNotice("Ordner können nicht per Drag & Drop importiert werden.")
+                    NotificationCenter.warning("Ordner können nicht per Drag & Drop importiert werden.")
                 } else if (validation.skippedDotFiles > 0 && rawFiles.all { it.name.startsWith(".") }) {
-                    showDropNotice("Versteckte Systemdateien können nicht importiert werden.")
+                    NotificationCenter.warning("Versteckte Systemdateien können nicht importiert werden.")
                 } else if (validation.skippedSameDirectory > 0) {
                     // Same directory no-op
                 } else {
-                    showDropNotice("Keine gültigen Dateien zum Importieren gefunden.")
+                    NotificationCenter.warning("Keine gültigen Dateien zum Importieren gefunden.")
                 }
                 return@launch
             }
@@ -674,6 +661,7 @@ class ProjectEditorViewModel(
 
             var applyToAllDecision: ConflictAction? = null
             val successfullyImported = mutableListOf<File>()
+            val failedNames = mutableListOf<String>()
 
             for ((index, sourceFile) in validation.validFiles.withIndex()) {
                 var destination = File(targetDir, sourceFile.name)
@@ -731,19 +719,30 @@ class ProjectEditorViewModel(
                     if (_activeTabPath.value == destination.absolutePath) {
                         loadFileContent(destination.absolutePath)
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     e.printStackTrace()
+                    failedNames.add(sourceFile.name)
                 }
+            }
+
+            if (failedNames.isNotEmpty()) {
+                NotificationCenter.error("Import fehlgeschlagen: ${quotedNames(failedNames)}")
             }
 
             if (successfullyImported.isNotEmpty()) {
                 loadFileTree()
                 expandTargetDir(targetDirPath)
 
-                if (validation.skippedDirectories > 0) {
-                    showDropNotice("${successfullyImported.size} Datei(en) importiert – ${validation.skippedDirectories} Ordner übersprungen.", isWarning = true)
-                } else if (validation.skippedDotFiles > 0) {
-                    showDropNotice("${successfullyImported.size} Datei(en) importiert – ${validation.skippedDotFiles} Systemdatei(en) übersprungen.", isWarning = true)
+                val skipped = listOfNotNull(
+                    "${validation.skippedDirectories} Ordner".takeIf { validation.skippedDirectories > 0 },
+                    "${validation.skippedDotFiles} Systemdatei(en)".takeIf { validation.skippedDotFiles > 0 }
+                )
+                if (skipped.isNotEmpty()) {
+                    NotificationCenter.warning("${successfullyImported.size} Datei(en) importiert – ${skipped.joinToString(" und ")} übersprungen.")
+                } else if (successfullyImported.size > 1) {
+                    NotificationCenter.success("${successfullyImported.size} Dateien importiert.")
                 }
 
                 // If exactly 1 file was imported, open it
@@ -752,7 +751,7 @@ class ProjectEditorViewModel(
                     openFile(FileNode(name = single.name, path = single.absolutePath, isDirectory = false))
                 }
             } else if (validation.skippedDirectories > 0) {
-                showDropNotice("Ordner können nicht per Drag & Drop importiert werden.")
+                NotificationCenter.warning("Ordner können nicht per Drag & Drop importiert werden.")
             }
         }
     }

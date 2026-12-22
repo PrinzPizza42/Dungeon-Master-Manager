@@ -60,6 +60,7 @@ import de.luca.dungeon_master_manager.random
 import de.luca.dungeon_master_manager.data.DefaultMarkerIcons
 import de.luca.dungeon_master_manager.ui.map.*
 import de.luca.dungeon_master_manager.ui.components.EntityImageLoader
+import de.luca.dungeon_master_manager.ui.components.openWithSystem
 import de.luca.dungeon_master_manager.ui.components.rememberEntityImage
 import de.luca.dungeon_master_manager.ui.components.rememberEntityViewModel
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
@@ -1137,24 +1138,7 @@ private fun pickAndImportMarkerIcon(onSuccess: (String) -> Unit) {
 private fun openMarkerIconsFolder() {
     val dir = MarkerIconCache.iconsDir
     dir.mkdirs()
-    try {
-        if (java.awt.Desktop.isDesktopSupported() && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.OPEN)) {
-            java.awt.Desktop.getDesktop().open(dir)
-        } else {
-            val os = System.getProperty("os.name").lowercase()
-            if (os.contains("win")) {
-                ProcessBuilder("explorer.exe", dir.absolutePath).start()
-            } else if (os.contains("mac")) {
-                ProcessBuilder("open", dir.absolutePath).start()
-            } else {
-                ProcessBuilder("xdg-open", dir.absolutePath).start()
-            }
-        }
-    } catch (_: Exception) {
-        try {
-            ProcessBuilder("explorer.exe", dir.absolutePath).start()
-        } catch (_: Exception) {}
-    }
+    openWithSystem(dir)
 }
 
 @Composable

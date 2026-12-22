@@ -48,6 +48,7 @@ import de.luca.dungeon_master_manager.data.EntityPopoutRequest
 import de.luca.dungeon_master_manager.data.FileExtensions
 import de.luca.dungeon_master_manager.data.KeybindingAction
 import de.luca.dungeon_master_manager.data.KeybindingRegistry
+import de.luca.dungeon_master_manager.data.NotificationCenter
 import kotlinx.coroutines.launch
 import de.luca.dungeon_master_manager.ui.components.EditorUnifiedTopBar
 import de.luca.dungeon_master_manager.ui.components.ExplorerDropPayload
@@ -56,6 +57,7 @@ import de.luca.dungeon_master_manager.ui.components.GrimoireTitleBar
 import de.luca.dungeon_master_manager.ui.components.GrimoireWindowFrame
 import de.luca.dungeon_master_manager.ui.components.extractExplorerPayload
 import de.luca.dungeon_master_manager.ui.components.isExplorerFileDrag
+import de.luca.dungeon_master_manager.ui.components.openWithSystem
 import de.luca.dungeon_master_manager.ui.components.rememberEntityViewModel
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
@@ -69,7 +71,6 @@ import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
 import de.luca.dungeon_master_manager.viewmodel.ConflictAction
 import de.luca.dungeon_master_manager.viewmodel.ConflictDecision
-import de.luca.dungeon_master_manager.viewmodel.ExplorerDropNotice
 import de.luca.dungeon_master_manager.viewmodel.ProjectEditorViewModel
 import java.awt.Cursor
 import java.awt.Window
@@ -96,7 +97,6 @@ fun ProjectEditorScreen(
     val activeTabPath by viewModel.activeTabPath.collectAsState()
     val activeDocument by viewModel.activeDocument.collectAsState()
     val pendingConflict by viewModel.pendingConflict.collectAsState()
-    val dropNotice by viewModel.dropNotice.collectAsState()
     val targetMapMarkerId by viewModel.targetMapMarkerId.collectAsState()
 
     val activeTab = openTabs.find { it.filePath == activeTabPath }
@@ -133,12 +133,7 @@ fun ProjectEditorScreen(
     }
 
     LaunchedEffect(viewModel) {
-        launch { DocumentSaver.saved.collect { viewModel.onFileSaved(it) } }
-        launch {
-            DocumentSaver.failures.collect { failure ->
-                viewModel.showDropNotice("'${File(failure.path).name}' konnte nicht gespeichert werden: ${failure.message}")
-            }
-        }
+        DocumentSaver.saved.collect { viewModel.onFileSaved(it) }
     }
 
     val settings by AppSettingsRepository.settings.collectAsState()
@@ -367,8 +362,6 @@ fun ProjectEditorScreen(
                         expandedPaths = expandedPaths,
                         activeFilePath = activeTabPath,
                         projectPath = viewModel.project.path,
-                        dropNotice = dropNotice,
-                        onDismissDropNotice = { viewModel.dismissDropNotice() },
                         onNodeClick = { viewModel.openFile(it) },
                         onCreateFile = { folder, file -> viewModel.createNewFile(folder, file) },
                         onCreateFolder = { parentFolder, folderName -> viewModel.createNewFolder(parentFolder, folderName) },
@@ -380,14 +373,7 @@ fun ProjectEditorScreen(
                         onInternalFileMoved = { sourcePath, targetDir -> viewModel.moveInternalFile(sourcePath, targetDir) },
                         onDragTransferCompleted = { filePath -> viewModel.onDragTransferCompleted(filePath) },
                         onOpenNativeExplorer = {
-                            try {
-                                val file = java.io.File(viewModel.project.path)
-                                if (java.awt.Desktop.isDesktopSupported()) {
-                                    java.awt.Desktop.getDesktop().open(file)
-                                }
-                            } catch (e: Exception) {
-                                e.printStackTrace()
-                            }
+                            openWithSystem(File(viewModel.project.path))
                         },
                         onManageEntities = { showEntityDialog = true },
                         onToggleCollapse = { toggleExplorer() },
@@ -527,12 +513,7 @@ fun ProjectEditorScreen(
                         "cmd_new_note" -> viewModel.createNewFile("Story", "New_Note.md")
                         "cmd_new_map" -> viewModel.createNewFile("Maps", "New_Map.map")
                         "cmd_open_explorer" -> {
-                            try {
-                                val file = java.io.File(viewModel.project.path)
-                                if (java.awt.Desktop.isDesktopSupported()) {
-                                    java.awt.Desktop.getDesktop().open(file)
-                                }
-                            } catch (_: Exception) {}
+                            openWithSystem(File(viewModel.project.path))
                         }
                         "cmd_open_settings" -> { showSettingsDialog = true }
                         "cmd_toggle_battery" -> {
@@ -543,7 +524,7 @@ fun ProjectEditorScreen(
                     }
                 },
                 onInsertLinkToActiveEditor = { title, relPath, _ ->
-                    viewModel.showDropNotice("Link kopiert: [$title]($relPath)", isWarning = false)
+                    NotificationCenter.info("Link kopiert: [$title]($relPath)")
                 },
                 modifier = Modifier.fillMaxSize()
             )
@@ -778,8 +759,6 @@ private fun EditorSidebar(
     expandedPaths: Set<String>,
     activeFilePath: String?,
     projectPath: String,
-    dropNotice: ExplorerDropNotice?,
-    onDismissDropNotice: () -> Unit,
     onNodeClick: (de.luca.dungeon_master_manager.data.FileNode) -> Unit,
     onCreateFile: (folderName: String, fileName: String) -> Unit,
     onCreateFolder: (parentFolderName: String, folderName: String) -> Unit,
@@ -990,35 +969,6 @@ private fun EditorSidebar(
             }
 
             Spacer(Modifier.height(4.dp))
-
-            // Drop Notice Banner (if any)
-            dropNotice?.let { notice ->
-                val containerColor = if (notice.isWarning) GrimoireColors.ErrorContainer.copy(alpha = 0.85f) else GrimoireColors.GoldContainer
-                val textColor = if (notice.isWarning) GrimoireColors.OnErrorContainer else GrimoireColors.GoldBright
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(containerColor)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = notice.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = textColor,
-                        fontSize = 12.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(
-                        onClick = onDismissDropNotice,
-                        contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
-                    ) {
-                        Text("✕", fontSize = 12.sp, color = textColor)
-                    }
-                }
-            }
 
             HorizontalDivider(color = GrimoireColors.BorderBronze)
 

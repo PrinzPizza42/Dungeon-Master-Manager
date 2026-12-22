@@ -17,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
+import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.ProjectInfo
 import de.luca.dungeon_master_manager.ui.ProjectEditorScreen
 import de.luca.dungeon_master_manager.ui.ProjectLauncherScreen
@@ -40,6 +41,8 @@ fun App(
     onOpenEntityPopout: (EntityPopoutRequest) -> Unit = {}
 ) {
     var currentScreen by remember { mutableStateOf<Screen>(Screen.Launcher) }
+
+    LaunchedEffect(Unit) { NotificationCenter.followSaves() }
 
     GrimoireTheme {
         Surface(

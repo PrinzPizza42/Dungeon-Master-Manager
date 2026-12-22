@@ -37,6 +37,7 @@ import androidx.compose.ui.window.DialogProperties
 import de.luca.dungeon_master_manager.colorElement
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
+import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.ui.components.rememberEntityImage
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
@@ -723,8 +724,9 @@ fun CreateEntityDialog(
                             onClick = {
                                 val file = pickExternalImageFile()
                                 if (file != null && file.exists()) {
-                                    val importedPath = viewModel.importEntityImage(file, isGlobal, name.ifBlank { "entity" })
-                                    imagePath = importedPath
+                                    NotificationCenter.reportingFailure("Bild konnte nicht importiert werden") {
+                                        imagePath = viewModel.importEntityImage(file, isGlobal, name.ifBlank { "entity" })
+                                    }
                                 }
                             },
                             border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
@@ -835,8 +837,9 @@ fun NotesFilePickerDialog(
                 Button(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
                     onClick = {
-                        val newPath = viewModel.createTemplateFile(isGlobal, entityName.ifBlank { "Unnamed" }, entityType)
-                        onFileSelected(newPath)
+                        NotificationCenter.reportingFailure("Notizdatei konnte nicht erstellt werden") {
+                            viewModel.createTemplateFile(isGlobal, entityName.ifBlank { "Unnamed" }, entityType)
+                        }?.let(onFileSelected)
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = GrimoireColors.GoldContainer,
@@ -852,8 +855,9 @@ fun NotesFilePickerDialog(
                     onClick = {
                         val file = pickExternalFile()
                         if (file != null && file.exists()) {
-                            val importedPath = viewModel.importExternalMdFile(file, isGlobal, entityType)
-                            onFileSelected(importedPath)
+                            NotificationCenter.reportingFailure("'${file.name}' konnte nicht importiert werden") {
+                                viewModel.importExternalMdFile(file, isGlobal, entityType)
+                            }?.let(onFileSelected)
                         }
                     },
                     border = BorderStroke(1.dp, GrimoireColors.BorderBronze),

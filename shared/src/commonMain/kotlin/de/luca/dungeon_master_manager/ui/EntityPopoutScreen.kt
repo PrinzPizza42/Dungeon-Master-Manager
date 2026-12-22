@@ -26,6 +26,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
 import de.luca.dungeon_master_manager.data.GlobalFileOpener
+import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.ProjectRepository
 import de.luca.dungeon_master_manager.ui.components.GrimoireTitleBar
 import de.luca.dungeon_master_manager.ui.components.rememberEntityImage
@@ -352,11 +353,13 @@ fun EntityPopoutScreen(
                                         Button(
                                             onClick = {
                                                 coroutineScope.launch {
-                                                    val newPath = viewModel.createTemplateFile(
-                                                        isGlobal = isGlobalEntity,
-                                                        entityName = entity.name,
-                                                        entityType = entity.type
-                                                    )
+                                                    val newPath = NotificationCenter.reportingFailure("Notizdatei konnte nicht erstellt werden") {
+                                                        viewModel.createTemplateFile(
+                                                            isGlobal = isGlobalEntity,
+                                                            entityName = entity.name,
+                                                            entityType = entity.type
+                                                        )
+                                                    } ?: return@launch
                                                     targetEntityId = entity.id
                                                     viewModel.updateEntity(
                                                         isGlobal = isGlobalEntity,
@@ -443,7 +446,9 @@ fun EntityPopoutScreen(
                                             onClick = {
                                                 val file = pickExternalImageFile()
                                                 if (file != null && file.exists()) {
-                                                    val importedPath = viewModel.importEntityImage(file, isGlobalEntity, entity.name)
+                                                    val importedPath = NotificationCenter.reportingFailure("Bild konnte nicht importiert werden") {
+                                                        viewModel.importEntityImage(file, isGlobalEntity, entity.name)
+                                                    } ?: return@OutlinedButton
                                                     targetEntityId = entity.id
                                                     viewModel.updateEntity(
                                                         isGlobal = isGlobalEntity,
@@ -496,7 +501,9 @@ fun EntityPopoutScreen(
                                         onClick = {
                                             val file = pickExternalImageFile()
                                             if (file != null && file.exists()) {
-                                                val importedPath = viewModel.importEntityImage(file, isGlobalEntity, entity.name)
+                                                val importedPath = NotificationCenter.reportingFailure("Bild konnte nicht importiert werden") {
+                                                    viewModel.importEntityImage(file, isGlobalEntity, entity.name)
+                                                } ?: return@Button
                                                 targetEntityId = entity.id
                                                 viewModel.updateEntity(
                                                     isGlobal = isGlobalEntity,

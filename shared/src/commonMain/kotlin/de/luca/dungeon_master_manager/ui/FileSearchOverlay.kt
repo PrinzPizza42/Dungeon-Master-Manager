@@ -39,11 +39,11 @@ import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.*
 import de.luca.dungeon_master_manager.ui.components.EntityImageLoader
 import de.luca.dungeon_master_manager.ui.components.GrimoireKeyBadge
+import de.luca.dungeon_master_manager.ui.components.openWithSystem
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import kotlinx.coroutines.delay
-import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
@@ -154,29 +154,13 @@ fun FileSearchOverlay(
     fun handleOpenInOsExplorer(item: SearchResultItem) {
         item.filePath?.let { path ->
             val file = File(path)
-            try {
-                if (Desktop.isDesktopSupported()) {
-                    val parent = file.parentFile ?: file
-                    Desktop.getDesktop().open(parent)
-                    onClose()
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
+            if (openWithSystem(file.parentFile ?: file)) onClose()
         }
     }
 
     fun handleOpenInOsDefaultApp(item: SearchResultItem) {
         item.filePath?.let { path ->
-            val file = File(path)
-            try {
-                if (Desktop.isDesktopSupported() && file.exists()) {
-                    Desktop.getDesktop().open(file)
-                    onClose()
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
+            if (openWithSystem(File(path))) onClose()
         }
     }
 
@@ -192,12 +176,11 @@ fun FileSearchOverlay(
 
     fun handleCopyPath(item: SearchResultItem) {
         val path = item.relativePath ?: item.filePath ?: return
-        try {
+        NotificationCenter.reportingFailure("Pfad konnte nicht kopiert werden") {
             val selection = StringSelection(path)
             Toolkit.getDefaultToolkit().systemClipboard.setContents(selection, selection)
+            NotificationCenter.info("Pfad kopiert: $path")
             onClose()
-        } catch (e: Exception) {
-            e.printStackTrace()
         }
     }
 
@@ -213,13 +196,11 @@ fun FileSearchOverlay(
             "[$title]($relPath)"
         }
 
-        try {
+        NotificationCenter.reportingFailure("Link konnte nicht kopiert werden") {
             val selection = StringSelection(linkText)
             Toolkit.getDefaultToolkit().systemClipboard.setContents(selection, selection)
             onInsertLinkToActiveEditor?.invoke(title, relPath, isImg)
             onClose()
-        } catch (e: Exception) {
-            e.printStackTrace()
         }
     }
 

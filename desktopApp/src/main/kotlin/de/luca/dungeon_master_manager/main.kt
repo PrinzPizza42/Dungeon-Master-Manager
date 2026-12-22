@@ -7,6 +7,8 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
+import de.luca.dungeon_master_manager.ui.components.ExitDialog
+import de.luca.dungeon_master_manager.ui.components.ExitGuard
 import de.luca.dungeon_master_manager.ui.components.GrimoireWindowFrame
 import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
 import java.io.File
@@ -40,8 +42,15 @@ fun main() {
 
     val appIcon = AppIconManager.rememberAppIconPainter()
 
+    val exitScope = rememberCoroutineScope()
+    val exitGuard = remember { ExitGuard(exitScope, ::exitApplication) }
+    LaunchedEffect(exitGuard.unsaved) {
+        // A minimized window does not draw, so its dialog would never appear
+        if (exitGuard.unsaved.isNotEmpty()) mainWindowState.isMinimized = false
+    }
+
     Window(
-        onCloseRequest = ::exitApplication,
+        onCloseRequest = exitGuard::requestExit,
         title = mainWindowTitle,
         state = mainWindowState,
         undecorated = true,
@@ -61,11 +70,12 @@ fun main() {
                 applicationScope = this@application,
                 window = window,
                 windowState = mainWindowState,
-                onCloseRequest = ::exitApplication,
+                onCloseRequest = exitGuard::requestExit,
                 onTitleChange = { mainWindowTitle = it },
                 onOpenEntityPopout = handleOpenEntityPopout
             )
         }
+        ExitDialog(exitGuard, window)
     }
 
     for (entry in openEntityWindows) {

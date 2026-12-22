@@ -9,37 +9,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import java.io.File
 
 object AppSettingsRepository {
-    private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
     private val mutex = Mutex()
+    private val settingsFile = AppSettingsFile(File(ProjectRepository.baseDir, "settings.json"))
 
-    private val settingsFile: File
-        get() {
-            val home = System.getProperty("user.home")
-            val baseDir = File(home, ".dungeon-master-manager").also { it.mkdirs() }
-            return File(baseDir, "settings.json")
-        }
-
-    private val _settings = MutableStateFlow(loadSettingsSync())
+    private val _settings = MutableStateFlow(settingsFile.read())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
-
-    private fun loadSettingsSync(): AppSettings {
-        return try {
-            val file = settingsFile
-            if (file.exists()) {
-                json.decodeFromString<AppSettings>(file.readText())
-            } else {
-                AppSettings()
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            AppSettings()
-        }
-    }
 
     const val DEFAULT_EXPLORER_SIDEBAR_WIDTH = 260
     const val MIN_EXPLORER_SIDEBAR_WIDTH = 180
@@ -117,9 +94,9 @@ object AppSettingsRepository {
             val updated = transform(current)
             _settings.value = updated
             try {
-                settingsFile.writeTextAtomically(json.encodeToString(updated))
+                settingsFile.write(updated)
             } catch (e: Exception) {
-                e.printStackTrace()
+                NotificationCenter.error("Einstellungen konnten nicht gespeichert werden", e)
             }
         }
     }

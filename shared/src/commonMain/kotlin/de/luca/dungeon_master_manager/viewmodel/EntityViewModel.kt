@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.luca.dungeon_master_manager.data.DatabaseHelper
 import de.luca.dungeon_master_manager.data.DocumentSaver
+import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.ProjectRepository
+import de.luca.dungeon_master_manager.data.quotedNames
 import de.luca.dungeon_master_manager.data.writeTextAtomically
 import de.luca.dungeonmastermanager.database.Entity
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +43,11 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
     private val _isLoaded = MutableStateFlow(false)
     val isLoaded: StateFlow<Boolean> = _isLoaded
 
+    /** Changes data in the background and tells the user if that fails. */
+    private fun launchWrite(problem: String, write: suspend () -> Unit) {
+        writeScope.launch { NotificationCenter.reportingFailure(problem) { write() } }
+    }
+
     /** Stops listening to the databases. Writes that were already started still finish. */
     fun dispose() {
         viewModelScope.cancel()
@@ -74,21 +81,15 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
     }
 
     fun addEntity(isGlobal: Boolean, name: String, type: String, color: String?, notesFilePath: String?, imageFilePath: String? = null) {
-        writeScope.launch {
-            try {
-                val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
-                db.entityQueries.insertEntity(UUID.randomUUID().toString(), name, type, color, notesFilePath, imageFilePath)
-                println("Entity inserted successfully: $name")
-            } catch (e: Exception) {
-                System.err.println("Failed to insert entity: ${e.message}")
-                e.printStackTrace()
-            }
+        launchWrite("Entity '$name' konnte nicht erstellt werden") {
+            val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
+            db.entityQueries.insertEntity(UUID.randomUUID().toString(), name, type, color, notesFilePath, imageFilePath)
             viewModel?.loadEntityColors()
         }
     }
 
     fun updateEntity(isGlobal: Boolean, id: String, name: String, type: String, color: String?, notesFilePath: String?, imageFilePath: String? = null) {
-        writeScope.launch {
+        launchWrite("Änderungen an '$name' konnten nicht gespeichert werden") {
             val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
             db.entityQueries.updateEntity(name, type, color, notesFilePath, imageFilePath, id)
             viewModel?.loadEntityColors()
@@ -96,7 +97,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
     }
 
     fun deleteEntity(isGlobal: Boolean, id: String) {
-        writeScope.launch {
+        launchWrite("Entity konnte nicht vollständig gelöscht werden") {
             val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
             db.entityQueries.deleteEntity(id)
             deleteMarkersForEntity(isGlobal, id)
@@ -123,6 +124,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
             }
         }
 
+        val failedMaps = mutableListOf<String>()
         for (dir in projectDirs) {
             if (!dir.exists()) continue
             val mapFiles = dir.walkTopDown()
@@ -141,8 +143,12 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()
+                    failedMaps.add(mapFile.name)
                 }
             }
+        }
+        if (failedMaps.isNotEmpty()) {
+            NotificationCenter.warning("Markierungen der gelöschten Entity konnten nicht entfernt werden aus: ${quotedNames(failedMaps)}")
         }
     }
 
@@ -168,7 +174,9 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
     }
 
     fun copyEntity(entity: Entity, toGlobal: Boolean) {
-        writeScope.launch {
+        launchWrite("'${entity.name}' konnte nicht kopiert werden") {
+            // Copy what the user sees, not what the last autosave wrote
+            DocumentSaver.flushAll()
             var targetNotesPath = entity.notesFilePath
             if (!entity.notesFilePath.isNullOrBlank()) {
                 val sourceRootDir = if (toGlobal) {
@@ -225,6 +233,8 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
 
             val destDb = if (toGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
             destDb.entityQueries.insertEntity(UUID.randomUUID().toString(), entity.name, entity.type, entity.color, targetNotesPath, targetImagePath)
+            // The copy is on the other tab, so nothing else shows that it worked
+            NotificationCenter.success("'${entity.name}' in ${if (toGlobal) "die globalen Entities" else "die Kampagne"} kopiert.")
 
             if (!toGlobal) {
                 viewModel?.loadFileTree()

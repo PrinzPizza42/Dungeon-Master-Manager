@@ -79,7 +79,9 @@ class ProjectRepository {
                     try {
                         val config = json.decodeFromString<ProjectConfig>(configFile.readText())
                         ProjectInfo(config, dir.absolutePath)
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        // Otherwise the campaign would just be missing from the list
+                        NotificationCenter.error("Kampagne '${dir.name}' konnte nicht gelesen werden", e)
                         null
                     }
                 } else null
@@ -108,7 +110,7 @@ class ProjectRepository {
         ProjectInfo(config, projectDir.absolutePath)
     }
 
-    /** Delete a project and all its contents. */
+    /** Delete a project and all its contents. Returns false if some files could not be deleted. */
     suspend fun deleteProject(projectInfo: ProjectInfo) = withContext(Dispatchers.IO) {
         DatabaseHelper.closeProjectDatabase(projectInfo.path)
         DocumentSaver.replaceOnDisk(projectInfo.path) { File(projectInfo.path).deleteRecursively() }

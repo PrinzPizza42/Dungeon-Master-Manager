@@ -2,6 +2,8 @@ package de.luca.dungeon_master_manager
 
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.FileNode
+import de.luca.dungeon_master_manager.data.NotificationCenter
+import de.luca.dungeon_master_manager.data.NotificationLevel
 import de.luca.dungeon_master_manager.data.ProjectConfig
 import de.luca.dungeon_master_manager.data.ProjectInfo
 import de.luca.dungeon_master_manager.viewmodel.ProjectEditorViewModel
@@ -120,7 +122,7 @@ class ProjectEditorViewModelTest {
         delay(500)
         assertEquals("A0", a.readText())
         assertEquals("B0", b.readText())
-        assertNotNull(viewModel.dropNotice.value)
+        assertTrue(NotificationCenter.notifications.value.any { it.level == NotificationLevel.ERROR && "b.md" in it.message })
     }
 
     @Test

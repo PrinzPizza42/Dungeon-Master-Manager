@@ -29,6 +29,8 @@ import java.awt.Window
  * - A hairline Grimoire bronze accent border around the window.
  * - 8 interactive edge/corner drag handles for resizing the window via mouse.
  *
+ * Also shows the app's notifications, see [NotificationHost].
+ *
  * When maximized, edge resizing and borders are disabled to touch screen edges cleanly.
  */
 @Composable
@@ -69,6 +71,7 @@ fun GrimoireWindowFrame(
     ) {
         // Window Content
         content()
+        NotificationHost()
 
         // 8 Resize Handles (Only active when not maximized)
         if (!isMaximized) {

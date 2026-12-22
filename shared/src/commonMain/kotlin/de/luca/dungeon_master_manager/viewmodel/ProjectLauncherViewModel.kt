@@ -51,7 +51,8 @@ class ProjectLauncherViewModel : ViewModel() {
     fun deleteProject(project: ProjectInfo) {
         viewModelScope.launch {
             try {
-                repository.deleteProject(project)
+                val isDeleted = repository.deleteProject(project)
+                if (!isDeleted) _error.value = "Some files of '${project.config.name}' could not be deleted"
                 loadProjects()
             } catch (e: Exception) {
                 _error.value = e.message

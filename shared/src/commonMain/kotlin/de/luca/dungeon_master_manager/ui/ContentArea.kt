@@ -19,8 +19,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.EditorTab
 import de.luca.dungeon_master_manager.data.FileExtensions
+import de.luca.dungeon_master_manager.ui.components.openWithSystem
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
-import java.awt.Desktop
 import java.io.File
 
 /**
@@ -217,13 +217,7 @@ fun ExternalFileContentView(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(
                         onClick = {
-                            try {
-                                if (Desktop.isDesktopSupported() && exists) {
-                                    Desktop.getDesktop().open(file)
-                                }
-                            } catch (e: Exception) {
-                                e.printStackTrace()
-                            }
+                            openWithSystem(file)
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = GrimoireColors.GoldPrimary,
@@ -236,14 +230,7 @@ fun ExternalFileContentView(
 
                     OutlinedButton(
                         onClick = {
-                            try {
-                                if (Desktop.isDesktopSupported()) {
-                                    val parent = file.parentFile ?: file
-                                    Desktop.getDesktop().open(parent)
-                                }
-                            } catch (e: Exception) {
-                                e.printStackTrace()
-                            }
+                            openWithSystem(file.parentFile ?: file)
                         },
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = GrimoireColors.ParchmentLight

@@ -76,13 +76,12 @@ object DocumentSaver {
 
     /** Saves a pending edit of [path] now. Returns false if it could not be written. */
     suspend fun flush(path: String): Boolean = withContext(Dispatchers.IO) {
-        diskLock.withLock { writePending(keyOf(path)) }
+        diskLock.withLock { writePending(keyOf(path)) == null }
     }
 
-    suspend fun flushAll() = withContext(Dispatchers.IO) {
-        diskLock.withLock {
-            pendingKeys().forEach { writePending(it) }
-        }
+    /** Saves all pending edits now. Returns those that could not be written. */
+    suspend fun flushAll(): List<SaveFailure> = withContext(Dispatchers.IO) {
+        diskLock.withLock { pendingKeys().mapNotNull { writePending(it) } }
     }
 
     /**
@@ -98,8 +97,8 @@ object DocumentSaver {
     /** Saves pending edits below [from], runs [move], and lets later edits follow the file to [to]. */
     suspend fun <T> relocate(from: String, to: String, move: suspend () -> T): T = withContext(Dispatchers.IO) {
         diskLock.withLock {
-            val allSaved = pendingKeys().filter { isSameOrInside(it, from) }.map { writePending(it) }.all { it }
-            if (!allSaved) throw IOException("Unsaved changes could not be written")
+            val failures = pendingKeys().filter { isSameOrInside(it, from) }.mapNotNull { writePending(it) }
+            if (failures.isNotEmpty()) throw IOException("Unsaved changes could not be written")
             move().also {
                 dropPending(to)
                 retarget(from, to)
@@ -138,20 +137,19 @@ object DocumentSaver {
         pendingKeys().filter { isSameOrInside(it, path) }.forEach { pending.remove(it)?.autosave?.cancel() }
     }
 
-    /** Requires [diskLock]. A failed edit stays pending so the next save or exit retries it. */
-    private fun writePending(key: String): Boolean {
-        val edit = synchronized(pending) { pending[key] } ?: return true
+    /** Requires [diskLock]. Returns null on success. A failed edit stays pending so the next save or exit retries it. */
+    private fun writePending(key: String): SaveFailure? {
+        val edit = synchronized(pending) { pending[key] } ?: return null
         try {
             File(key).writeTextAtomically(edit.content)
         } catch (e: Exception) {
             System.err.println("Failed to save $key: $e")
-            _failures.tryEmit(SaveFailure(key, e.message ?: e.toString()))
-            return false
+            return SaveFailure(key, e.reason()).also { _failures.tryEmit(it) }
         }
         synchronized(pending) {
             if (pending[key] === edit) pending.remove(key)
         }
         _saved.tryEmit(key)
-        return true
+        return null
     }
 }
