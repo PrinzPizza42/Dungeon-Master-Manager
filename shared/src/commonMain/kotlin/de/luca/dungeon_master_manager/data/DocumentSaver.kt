@@ -128,6 +128,11 @@ object DocumentSaver {
         }
     }
 
+    /** Current field values of the PDF at [path], including edits that have not reached the disk yet. */
+    suspend fun readPdfValues(path: String): Map<String, String> = openPdf(path).use { form ->
+        withContext(Dispatchers.Default) { form.currentValues() }
+    }
+
     /** Saves pending edits below [from], runs [move], and lets later edits follow the file to [to]. */
     suspend fun <T> relocate(from: String, to: String, move: suspend () -> T): T = withContext(Dispatchers.IO) {
         diskLock.withLock {

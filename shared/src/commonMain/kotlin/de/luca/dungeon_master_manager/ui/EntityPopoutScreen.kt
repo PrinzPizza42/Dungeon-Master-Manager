@@ -32,6 +32,7 @@ import de.luca.dungeon_master_manager.ui.components.GrimoireTitleBar
 import de.luca.dungeon_master_manager.ui.components.rememberEntityImage
 import de.luca.dungeon_master_manager.ui.components.rememberEntityViewModel
 import de.luca.dungeon_master_manager.ui.pdf.EntityPdfTab
+import de.luca.dungeon_master_manager.ui.pdf.SheetBar
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
@@ -259,6 +260,9 @@ fun EntityPopoutScreen(
                             }
                         }
                     }
+
+                    remember(entity.pdfFilePath, isGlobalEntity) { viewModel.entityPdfFile(entity.pdfFilePath, isGlobalEntity) }
+                        ?.let { SheetBar(it) }
 
                     PrimaryTabRow(
                         selectedTabIndex = selectedTabIndex,
