@@ -445,15 +445,14 @@ private fun LauncherFolioContent(
         modifier = modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Top bar with title + action buttons (Spacious and responsive)
-        Row(
+        // Top bar with title + action buttons, which move below the title if they do not fit beside it
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(
-                modifier = Modifier.weight(1f, fill = false).padding(end = 16.dp)
-            ) {
+            Column(modifier = Modifier.padding(end = 16.dp)) {
                 Text(
                     "Dungeon Master Manager",
                     style = MaterialTheme.typography.headlineMedium,
