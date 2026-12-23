@@ -278,6 +278,7 @@ object GermanStrings : Strings {
             "NPC" -> "NSC"
             "Place" -> "Ort"
             "Item" -> "Gegenstand"
+            "Fight" -> "Kampf"
             else -> type
         }
         override val entity = "Entity"

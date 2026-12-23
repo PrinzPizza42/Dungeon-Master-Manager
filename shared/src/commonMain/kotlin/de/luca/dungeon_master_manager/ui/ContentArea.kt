@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.EditorTab
 import de.luca.dungeon_master_manager.data.FightRequest
 import de.luca.dungeon_master_manager.data.FileExtensions
+import de.luca.dungeon_master_manager.data.FinishedFights
+import de.luca.dungeon_master_manager.data.PreparedEncounters
+import de.luca.dungeon_master_manager.data.toLinkEntity
 import de.luca.dungeon_master_manager.i18n.formatFileSize
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.openWithSystem
@@ -101,14 +104,48 @@ fun ContentArea(
                 ) { _ ->
                     when {
                         FileExtensions.isMarkdown(activeTab.extension) -> key(activeTab.filePath) {
+                            val encounters = remember(projectPath) {
+                                if (projectPath.isNotBlank()) PreparedEncounters.of(projectPath) else null
+                            }
+                            val finished = remember(projectPath) {
+                                if (projectPath.isNotBlank()) FinishedFights.of(projectPath) else null
+                            }
+                            LaunchedEffect(encounters) { encounters?.load() }
+                            LaunchedEffect(finished) { finished?.load() }
+
+                            val encounterList = encounters?.all.orEmpty()
+                            val finishedMap = finished?.all.orEmpty()
+                            val fightLinks = remember(encounterList, finishedMap) {
+                                val encounterIds = encounterList.mapTo(HashSet()) { it.id }
+                                val activeLinks = encounterList.map { it.toLinkEntity() to it.id }
+                                val deletedFinishedLinks = finishedMap.values
+                                    .filter { it.encounterId !in encounterIds }
+                                    .sortedBy { it.name.lowercase() }
+                                    .map { it.toLinkEntity() to it.encounterId }
+                                activeLinks + deletedFinishedLinks
+                            }
+                            val editorEntities = remember(entities, fightLinks) {
+                                entities + fightLinks.map { it.first }
+                            }
+                            val fightIdByLinkName = remember(fightLinks) {
+                                fightLinks.associate { (entity, fightId) -> entity.name to fightId }
+                            }
+
                             MarkdownEditor(
                                 content = fileContent ?: "",
                                 onContentChange = onContentChange,
                                 modifier = Modifier.fillMaxSize(),
-                                onOpenEntityPopout = onOpenEntityPopout,
+                                onOpenEntityPopout = { name ->
+                                    val fightId = fightIdByLinkName[name]
+                                    if (fightId != null) {
+                                        onOpenFight(FightRequest(fightId))
+                                    } else {
+                                        onOpenEntityPopout(name)
+                                    }
+                                },
                                 onOpenImageInTab = onOpenImageInTab,
                                 projectPath = projectPath,
-                                entities = entities,
+                                entities = editorEntities,
                                 onSave = onSave
                             )
                         }

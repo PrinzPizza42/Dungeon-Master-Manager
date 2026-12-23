@@ -288,7 +288,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh MapFightTest PlayerMarkerCardTest`
   - Commit: "Move map markers by dragging"
 
-- [ ] 9. Links to fights in notes, and the new names in the search
+- [x] 9. Links to fights in notes, and the new names in the search
   - New: in `data/FightMarkers.kt`: `fun PreparedEncounter.toLinkEntity(): Entity` with ID `"fight:$id"`, name `"⚔ $name"`, type `"Fight"`, `color = Color.Red.value.toString()`, the rest null. The editor then offers, draws and opens fights like entities, without changes in `MarkdownEditor.kt`. These objects must never reach the database or another screen.
   - Change: `ui/ContentArea.kt`, only the branch for Markdown: load `PreparedEncounters.of(projectPath)`, pass `entities + link entities` (in a `remember`), and in `onOpenEntityPopout` check first if the name belongs to a link entity. If so, call `onOpenFight(FightRequest(id))`. Finished fights of deleted encounters come from `FinishedFights` with their stored name.
   - Change: `i18n/GermanStrings.kt`, `typeName`: `"Fight" -> "Kampf"`.
