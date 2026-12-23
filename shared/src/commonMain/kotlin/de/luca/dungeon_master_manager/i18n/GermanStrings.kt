@@ -511,6 +511,8 @@ object GermanStrings : Strings {
         override fun outcomesMissing(names: String) = "Für diese Entities wurde das Ergebnis nicht gespeichert, weil es sie nicht mehr gibt: $names"
         override fun campaignMissing(name: String) = "Es wurde kein Protokoll geschrieben, weil es die Kampagne '$name' nicht mehr gibt."
         override fun startedDead(names: String) = "Als tot markiert, aber mit vollen TP in diesem Kampf: $names"
+        override val encounterGone = "Diesen Kampf gibt es nicht mehr."
+        override val rename = "Umbenennen"
     }
 
     override val pdf = object : PdfStrings {

@@ -45,10 +45,13 @@ import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.CreatableFileType
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
+import de.luca.dungeon_master_manager.data.FightMarker
+import de.luca.dungeon_master_manager.data.FightRequest
 import de.luca.dungeon_master_manager.data.FileExtensions
 import de.luca.dungeon_master_manager.data.KeybindingAction
 import de.luca.dungeon_master_manager.data.KeybindingRegistry
 import de.luca.dungeon_master_manager.data.NotificationCenter
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import de.luca.dungeon_master_manager.ui.components.EditorUnifiedTopBar
 import de.luca.dungeon_master_manager.ui.components.ExplorerDropPayload
@@ -74,7 +77,9 @@ import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
 import de.luca.dungeon_master_manager.viewmodel.ConflictAction
 import de.luca.dungeon_master_manager.viewmodel.ConflictDecision
+import de.luca.dungeon_master_manager.viewmodel.EntityViewModel
 import de.luca.dungeon_master_manager.viewmodel.ProjectEditorViewModel
+import de.luca.dungeonmastermanager.database.Entity
 import java.awt.Cursor
 import java.awt.Window
 import java.io.File
@@ -170,7 +175,7 @@ fun ProjectEditorScreen(
     var triggerNewFileDialog by remember { mutableStateOf(0) }
     var showEntityDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
-    var showFightDialog by remember { mutableStateOf(false) }
+    var fightRequest by remember { mutableStateOf<FightRequest?>(null) }
 
     if (window != null) {
         DisposableEffect(
@@ -381,7 +386,7 @@ fun ProjectEditorScreen(
                             openWithSystem(File(viewModel.project.path))
                         },
                         onManageEntities = { showEntityDialog = true },
-                        onStartFight = { showFightDialog = true },
+                        onStartFight = { fightRequest = FightRequest() },
                         onToggleCollapse = { toggleExplorer() },
                         onOpenSearch = { viewModel.openFileSearch() },
                         searchShortcut = searchShortcut,
@@ -524,7 +529,7 @@ fun ProjectEditorScreen(
                         "cmd_open_explorer" -> {
                             openWithSystem(File(viewModel.project.path))
                         }
-                        "cmd_start_fight" -> showFightDialog = true
+                        "cmd_start_fight" -> fightRequest = FightRequest()
                         "cmd_open_settings" -> { showSettingsDialog = true }
                         "cmd_toggle_battery" -> {
                             coroutineScope.launch {
@@ -555,22 +560,19 @@ fun ProjectEditorScreen(
         )
     }
 
-    if (showFightDialog) {
-        StartFightDialog(
+    fightRequest?.let { request ->
+        ProjectFightDialog(
             projectName = viewModel.project.config.name,
             projectPath = viewModel.project.path,
             projectEntities = projectEnts,
             globalEntities = globalEnts,
-            onDismiss = { showFightDialog = false },
-            onStart = { fight ->
-                showFightDialog = false
-                coroutineScope.launch {
-                    startFight(fight.withSheetValues { ref ->
-                        val isGlobal = ref.projectPath == null
-                        val entity = (if (isGlobal) globalEnts else projectEnts).find { it.id == ref.entityId }
-                        entityViewModel.entityPdfFile(entity?.pdfFilePath, isGlobal)
-                    })
-                }
+            entityViewModel = entityViewModel,
+            request = request,
+            scope = coroutineScope,
+            onDismiss = { fightRequest = null },
+            onShowMarker = { marker ->
+                fightRequest = null
+                viewModel.openMapAtMarker(marker.mapPath, marker.markerId)
             }
         )
     }
@@ -1778,4 +1780,37 @@ private fun EditorSidebar(
             }
         )
     }
+}
+
+@Composable
+private fun ProjectFightDialog(
+    projectName: String,
+    projectPath: String,
+    projectEntities: List<Entity>,
+    globalEntities: List<Entity>,
+    entityViewModel: EntityViewModel,
+    request: FightRequest,
+    scope: CoroutineScope,
+    onDismiss: () -> Unit,
+    onShowMarker: ((FightMarker) -> Unit)? = null
+) {
+    StartFightDialog(
+        projectName = projectName,
+        projectPath = projectPath,
+        projectEntities = projectEntities,
+        globalEntities = globalEntities,
+        onDismiss = onDismiss,
+        onStart = { fight ->
+            onDismiss()
+            scope.launch {
+                startFight(fight.withSheetValues { ref ->
+                    val isGlobal = ref.projectPath == null
+                    val entity = (if (isGlobal) globalEntities else projectEntities).find { it.id == ref.entityId }
+                    entityViewModel.entityPdfFile(entity?.pdfFilePath, isGlobal)
+                })
+            }
+        },
+        request = request,
+        onShowMarker = onShowMarker
+    )
 }

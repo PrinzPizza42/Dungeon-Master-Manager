@@ -8,6 +8,7 @@ import de.luca.dungeon_master_manager.ui.StartFightDialog
 import de.luca.dungeon_master_manager.ui.components.rememberEntityViewModel
 import de.luca.dungeonmastermanager.database.Entity
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.*
@@ -73,8 +74,14 @@ class StartFightTest {
 
     private val project = File(root, "project").also { it.mkdirs() }
 
-    private fun dialog(entities: List<Entity>, onStart: (Fight) -> Unit = {}, test: suspend UiDriver.() -> Unit) = UiDriver.run(900, 900, {
-        StartFightDialog("Test", project.path, entities, emptyList(), {}, onStart)
+    private fun dialog(
+        entities: List<Entity>,
+        onStart: (Fight) -> Unit = {},
+        request: FightRequest = FightRequest(),
+        onShowMarker: ((FightMarker) -> Unit)? = null,
+        test: suspend UiDriver.() -> Unit
+    ) = UiDriver.run(900, 900, {
+        StartFightDialog("Test", project.path, entities, emptyList(), {}, onStart, request, onShowMarker)
     }) { test() }
 
     private fun saved() = runBlocking { PreparedEncounters(project.path).apply { load() }.all!! }
@@ -291,5 +298,73 @@ class StartFightTest {
         NotificationCenter.dismiss(NotificationCenter.notifications.value.single().id)
         exchange.saveStartCommand(ExchangeApp.FIGHT_MANAGER, listOf("/does/not/exist"), null)
         assertEquals(strings.fight.waiting, send())
+    }
+
+    @Test
+    fun openingWithRequestLoadsTheEncounter() {
+        val encounters = PreparedEncounters.of(project.path)
+        runBlocking { encounters.load() }
+        val encounter = assertNotNull(encounters.save(PreparedEncounter("Ambush", listOf(PreparedMember("2", name = "Goblin", count = 3)))))
+        var started: Fight? = null
+        dialog(listOf(mira, goblin), { started = it }, request = FightRequest(encounter.id)) {
+            waitForText("4 fighters")
+            click("Start fight")
+        }
+        assertEquals("Ambush", started!!.name)
+        assertEquals(listOf("Mira" to 1, "Goblin" to 3), started!!.participants.map { it.name to it.count })
+    }
+
+    @Test
+    fun openingWithUnknownRequestWarnsAndStaysUsable() {
+        dialog(listOf(mira, goblin), request = FightRequest("unknown-id")) {
+            waitFor("warning") { NotificationCenter.notifications.value.any { it.message == strings.fight.encounterGone } }
+            waitForText("1 fighter")
+        }
+    }
+
+    @Test
+    fun clickingMapButtonOnPreparedEncounterCallsOnShowMarker() {
+        val encounters = PreparedEncounters.of(project.path)
+        runBlocking { encounters.load() }
+        val encounter = assertNotNull(encounters.save(PreparedEncounter("Ambush", listOf(PreparedMember("2", name = "Goblin", count = 1)))))
+        val mapFile = File(project, "cave.map")
+        mapFile.writeText(
+            Json.encodeToString(
+                MapData("cave.png", markers = listOf(MapMarker("marker-42", 0.5f, 0.5f, false, title = "Ambush", fightId = encounter.id)))
+            )
+        )
+        var shown: FightMarker? = null
+        dialog(listOf(mira, goblin), onShowMarker = { shown = it }) {
+            waitForText("📍 cave")
+            click("📍 cave")
+        }
+        assertEquals(FightMarker(encounter.id, mapFile.path, "marker-42"), shown)
+    }
+
+    @Test
+    fun renamingKeepsIdAndSavingForLaterCreatesCopy() {
+        val encounters = PreparedEncounters.of(project.path)
+        runBlocking { encounters.load() }
+        val original = assertNotNull(encounters.save(PreparedEncounter("Ambush", listOf(PreparedMember("2", name = "Goblin", count = 1)))))
+        dialog(listOf(mira, goblin)) {
+            waitForText("Ambush")
+            click("Load")
+            waitForText("2 fighters")
+            click("Name of the fight")
+            type("2")
+            waitForText("Rename")
+            click("Rename")
+            waitFor("renamed") { saved().singleOrNull()?.let { it.name != "Ambush" && "2" in it.name } == true }
+            val renamed = saved().single()
+            assertEquals(original.id, renamed.id)
+
+            click("Name of the fight")
+            type("3")
+            click("Save for later")
+            waitFor("copy saved") { saved().size == 2 }
+            val all = saved()
+            assertEquals(2, all.map { it.id }.toSet().size)
+            assertTrue(all.any { it.id == original.id && it.name == renamed.name })
+        }
     }
 }

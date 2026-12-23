@@ -8,6 +8,15 @@ import java.io.IOException
 
 data class FightMarker(val encounterId: String, val mapPath: String, val markerId: String)
 
+/** What the fight dialog opens with. */
+class FightRequest(
+    val encounterId: String? = null,
+    /** Opens the dialog even if the fight is finished. */
+    val isAgain: Boolean = false,
+    /** If set, saving calls this and closes the dialog. */
+    val onSaved: ((PreparedEncounter) -> Unit)? = null
+)
+
 private val mapJson = Json { ignoreUnknownKeys = true }
 
 suspend fun findFightMarkers(projectPath: String): List<FightMarker> = withContext(Dispatchers.IO) {

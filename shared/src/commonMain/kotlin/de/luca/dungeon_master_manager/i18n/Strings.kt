@@ -517,6 +517,8 @@ interface FightStrings {
     fun outcomesMissing(names: String): String
     fun campaignMissing(name: String): String
     fun startedDead(names: String): String
+    val encounterGone: String
+    val rename: String
 }
 
 interface PdfStrings {

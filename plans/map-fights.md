@@ -132,7 +132,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh FightMarkersTest MapFogTest StartFightTest`
   - Commit: "Prepare map markers for fights"
 
-- [ ] 2. The fight dialog opens with an encounter, shows its maps and renames
+- [x] 2. The fight dialog opens with an encounter, shows its maps and renames
   - New: in `data/FightMarkers.kt`
     ```kotlin
     /** What the fight dialog opens with. */

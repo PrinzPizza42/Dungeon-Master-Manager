@@ -31,11 +31,14 @@ import de.luca.dnd_exchange.Participant
 import de.luca.dnd_exchange.RollKind
 import de.luca.dungeon_master_manager.data.AmbushSide
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
+import de.luca.dungeon_master_manager.data.FightMarker
+import de.luca.dungeon_master_manager.data.FightRequest
 import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.PreparedEncounter
 import de.luca.dungeon_master_manager.data.PreparedEncounters
 import de.luca.dungeon_master_manager.data.PreparedMember
 import de.luca.dungeon_master_manager.data.PreparedRule
+import de.luca.dungeon_master_manager.data.findFightMarkers
 import de.luca.dungeon_master_manager.data.memberText
 import de.luca.dungeon_master_manager.data.quotedNames
 import de.luca.dungeon_master_manager.data.woundText
@@ -49,6 +52,7 @@ import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import de.luca.dungeon_master_manager.ui.theme.parseEntityColor
 import de.luca.dungeonmastermanager.database.Entity
 import kotlinx.coroutines.launch
+import java.io.File
 import java.time.LocalDate
 import java.util.UUID
 
@@ -154,7 +158,9 @@ fun StartFightDialog(
     projectEntities: List<Entity>,
     globalEntities: List<Entity>,
     onDismiss: () -> Unit,
-    onStart: (Fight) -> Unit
+    onStart: (Fight) -> Unit,
+    request: FightRequest = FightRequest(),
+    onShowMarker: ((FightMarker) -> Unit)? = null
 ) {
     val scope = rememberCoroutineScope()
     val candidates = remember(projectEntities, globalEntities, projectPath) {
@@ -167,8 +173,26 @@ fun StartFightDialog(
             candidates.filter { it.isPlayer && it.projectPath != null }.forEach { counts[it.ref] = 1 }
         }
     }
-    val prepared = remember(projectPath) { PreparedEncounters(projectPath) }
-    LaunchedEffect(prepared) { prepared.load() }
+    val prepared = remember(projectPath) { PreparedEncounters.of(projectPath) }
+    fun loadEncounter(encounter: PreparedEncounter) {
+        val missing = encounter.missing(candidates)
+        if (missing.isNotEmpty()) NotificationCenter.warning(strings.fight.missing(quotedNames(missing.map { it.name })))
+        draft.load(encounter, candidates)
+    }
+    LaunchedEffect(prepared) {
+        prepared.load()
+        val encounterId = request.encounterId ?: return@LaunchedEffect
+        val encounter = prepared.all.orEmpty().find { it.id == encounterId }
+        if (encounter != null) {
+            loadEncounter(encounter)
+        } else {
+            NotificationCenter.warning(strings.fight.encounterGone)
+        }
+    }
+    val markers by produceState<List<FightMarker>>(emptyList(), projectPath, onShowMarker != null) {
+        if (onShowMarker != null) value = findFightMarkers(projectPath)
+    }
+    val markersByEncounter = remember(markers) { markers.groupBy { it.encounterId } }
     var query by remember { mutableStateOf("") }
 
     fun matches(name: String) = name.contains(query.trim(), ignoreCase = true)
@@ -219,15 +243,13 @@ fun StartFightDialog(
                     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
                         if (shownEncounters.isNotEmpty()) {
                             item(key = "prepared") { SectionTitle(strings.fight.prepared) }
-                            items(shownEncounters, key = { "prepared/${it.name}" }) { encounter ->
+                            items(shownEncounters, key = { "prepared/${it.id}" }) { encounter ->
                                 EncounterRow(
                                     encounter = encounter,
                                     canStart = players.isNotEmpty() || encounter.found(candidates).isNotEmpty(),
-                                    onLoad = {
-                                        val missing = encounter.missing(candidates)
-                                        if (missing.isNotEmpty()) NotificationCenter.warning(strings.fight.missing(quotedNames(missing.map { it.name })))
-                                        draft.load(encounter, candidates)
-                                    },
+                                    markers = markersByEncounter[encounter.id].orEmpty(),
+                                    onShowMarker = onShowMarker,
+                                    onLoad = { loadEncounter(encounter) },
                                     onDelete = { prepared.delete(encounter.name) },
                                     onStart = { start(encounter) }
                                 )
@@ -260,16 +282,22 @@ fun StartFightDialog(
                     Text(strings.fight.selected(fighterCount), color = GrimoireColors.ParchmentMuted, modifier = Modifier.weight(1f))
                     val name = draft.name.trim()
                     if (name.isNotEmpty() && prepared.all != null && fighterCount > players.size) {
-                        fun save() {
-                            val saved = prepared.save(draft.toEncounter(candidates)) ?: return
+                        fun save(id: String? = null) {
+                            val encounter = draft.toEncounter(candidates).let { if (id != null) it.copy(id = id) else it }
+                            val saved = prepared.save(encounter) ?: return
                             draft.savedName = saved.name
                             draft.savedId = saved.id
                             NotificationCenter.success(strings.fight.encounterSaved(saved.name))
                         }
-                        if (name != draft.savedName && prepared.all.orEmpty().any { it.name == name }) {
-                            ConfirmButton(strings.fight.saveEncounter, strings.fight.overwriteQuestion, ::save)
+                        val nameExists = prepared.all.orEmpty().any { it.name == name }
+                        val savedId = draft.savedId
+                        if (draft.savedName != null && savedId != null && name != draft.savedName && !nameExists) {
+                            ToolbarButton(strings.fight.rename) { save(savedId) }
+                        }
+                        if (name != draft.savedName && nameExists) {
+                            ConfirmButton(strings.fight.saveEncounter, strings.fight.overwriteQuestion) { save() }
                         } else {
-                            ToolbarButton(strings.fight.saveEncounter, onClick = ::save)
+                            ToolbarButton(strings.fight.saveEncounter) { save() }
                         }
                     }
                     TextButton(onClick = onDismiss) { Text(strings.common.cancel, color = GrimoireColors.ParchmentMuted) }
@@ -318,8 +346,17 @@ private fun AmbushRow(draft: FightDraft, onBonusChosen: (Int) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EncounterRow(encounter: PreparedEncounter, canStart: Boolean, onLoad: () -> Unit, onDelete: () -> Unit, onStart: () -> Unit) {
+private fun EncounterRow(
+    encounter: PreparedEncounter,
+    canStart: Boolean,
+    markers: List<FightMarker>,
+    onShowMarker: ((FightMarker) -> Unit)?,
+    onLoad: () -> Unit,
+    onDelete: () -> Unit,
+    onStart: () -> Unit
+) {
     GrimoireCard(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
@@ -335,6 +372,17 @@ private fun EncounterRow(encounter: PreparedEncounter, canStart: Boolean, onLoad
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (markers.isNotEmpty() && onShowMarker != null) {
+                    FlowRow(
+                        modifier = Modifier.padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        markers.forEach { marker ->
+                            ToolbarButton("📍 ${File(marker.mapPath).nameWithoutExtension}") { onShowMarker(marker) }
+                        }
+                    }
+                }
             }
             ConfirmButton(strings.common.delete, strings.fight.deleteQuestion, onDelete)
             ToolbarButton(strings.fight.load, onClick = onLoad)

@@ -500,6 +500,8 @@ object EnglishStrings : Strings {
         override fun outcomesMissing(names: String) = "The result was not saved for these entities, because they no longer exist: $names"
         override fun campaignMissing(name: String) = "No log was written, because the campaign '$name' no longer exists."
         override fun startedDead(names: String) = "Marked as dead, but in this fight with full HP: $names"
+        override val encounterGone = "This fight no longer exists."
+        override val rename = "Rename"
     }
 
     override val pdf = object : PdfStrings {
