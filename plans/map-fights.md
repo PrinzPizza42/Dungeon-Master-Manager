@@ -215,7 +215,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh MapFightTest`
   - Commit: "Add planned fights to the marker dialog"
 
-- [ ] 5. Fights in the marker list
+- [x] 5. Fights in the marker list
   - Change: `ui/map/MapMarkerSidebar.kt`:
     - New parameters `encounters: List<PreparedEncounter>, onPlaceFight: (PreparedEncounter) -> Unit, onOpenFight: (FightRequest) -> Unit`.
     - `MarkerFilterCategory.FIGHTS` and a `FIGHTS_GROUP` like `PINS_GROUP`. Check every place that treats "not linked to an entity" as a pin: filter, count and grouping.

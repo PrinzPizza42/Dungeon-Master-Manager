@@ -386,6 +386,10 @@ interface MapStrings {
     val notesNotRead: String
     val filterAll: String
     val pins: String
+    val fights: String
+    val notOnThisMap: String
+    val place: String
+    val planFight: String
     val sortVisibleFirst: String
     val sortNameAscending: String
     val sortNameDescending: String

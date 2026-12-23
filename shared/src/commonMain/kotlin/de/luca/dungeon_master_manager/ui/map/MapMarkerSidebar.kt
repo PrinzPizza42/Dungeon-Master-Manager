@@ -40,11 +40,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dungeonmastermanager.database.Entity
+import de.luca.dungeon_master_manager.data.FightRequest
 import de.luca.dungeon_master_manager.data.MapMarker
+import de.luca.dungeon_master_manager.data.PreparedEncounter
+import de.luca.dungeon_master_manager.data.memberText
 import de.luca.dungeon_master_manager.i18n.I18n
 import de.luca.dungeon_master_manager.i18n.Strings
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.EntityImageLoader
+import de.luca.dungeon_master_manager.ui.pdf.ToolbarButton
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +60,8 @@ val MAP_MARKER_SIDEBAR_WIDTH = 350.dp
 enum class MarkerFilterCategory(private val text: (Strings) -> String) {
     ALL({ it.map.filterAll }),
     ENTITIES({ it.entities.entities }),
-    PINS({ it.map.pins });
+    PINS({ it.map.pins }),
+    FIGHTS({ it.map.fights });
 
     val label: String get() = text(strings)
 }
@@ -71,10 +76,12 @@ enum class MarkerSortOrder(private val text: (Strings) -> String) {
 
 // Identify groups of markers. Entities are grouped by their type.
 private const val PINS_GROUP = "Pins"
+private const val FIGHTS_GROUP = "Fights"
 private const val UNKNOWN_ENTITIES_GROUP = "Entity"
 
 private fun groupTitle(group: String): String = when (group) {
     PINS_GROUP -> strings.map.pins
+    FIGHTS_GROUP -> strings.map.fights
     UNKNOWN_ENTITIES_GROUP -> strings.entities.entity
     else -> strings.entities.typeName(group)
 }
@@ -89,9 +96,11 @@ data class SidebarMarkerItem(
     val tokenBitmap: ImageBitmap?,
     val linkedEntity: Entity?,
     val isEntityLinked: Boolean,
-    val isHidden: Boolean
+    val isHidden: Boolean,
+    val fight: PreparedEncounter? = null
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MapMarkerSidebar(
     markers: List<MapMarker>,
@@ -105,6 +114,9 @@ fun MapMarkerSidebar(
     onUpdateMarker: (MapMarker) -> Unit,
     onUpdateMarkers: (List<MapMarker>) -> Unit,
     onClose: () -> Unit,
+    encounters: List<PreparedEncounter> = emptyList(),
+    onPlaceFight: (PreparedEncounter) -> Unit = {},
+    onOpenFight: (FightRequest) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
@@ -119,6 +131,7 @@ fun MapMarkerSidebar(
         for (e in projectEntities) map[e.id] = e
         map
     }
+    val encountersById = remember(encounters) { encounters.associateBy { it.id } }
 
     var iconsLoadedTrigger by remember { mutableStateOf(0) }
 
@@ -149,11 +162,12 @@ fun MapMarkerSidebar(
     }
 
     // Build items with icons and colors
-    val allItems = remember(markers, entityById, iconsLoadedTrigger, projectPath, I18n.language) {
+    val allItems = remember(markers, entityById, encountersById, iconsLoadedTrigger, projectPath, I18n.language) {
         markers.map { marker ->
             var markerColor = Color.Red
             var linkedEnt: Entity? = null
             var entityName: String? = null
+            val fight = marker.fightId?.let { encountersById[it] }
 
             if (marker.isEntityLinked && marker.entityId != null) {
                 val ent = entityById[marker.entityId]
@@ -178,16 +192,16 @@ fun MapMarkerSidebar(
                 EntityImageLoader.getImageSync(imgFile, maxDimension = 128)
             } else null
 
-            val title = if (marker.isEntityLinked) {
-                entityName ?: strings.entities.unknownEntity
-            } else {
-                marker.title.takeUnless { it.isNullOrBlank() } ?: strings.map.customPin
+            val title = when {
+                marker.fightId != null -> fight?.name ?: marker.title.takeUnless { it.isNullOrBlank() } ?: strings.map.customPin
+                marker.isEntityLinked -> entityName ?: strings.entities.unknownEntity
+                else -> marker.title.takeUnless { it.isNullOrBlank() } ?: strings.map.customPin
             }
 
-            val subtitle = if (marker.isEntityLinked) {
-                linkedEnt?.let { strings.entities.typeName(it.type) }
-            } else {
-                marker.notes?.takeUnless { it.isBlank() }
+            val subtitle = when {
+                marker.fightId != null -> if (fight != null) fight.memberText.takeUnless { it.isBlank() } else strings.fight.encounterGone
+                marker.isEntityLinked -> linkedEnt?.let { strings.entities.typeName(it.type) }
+                else -> marker.notes?.takeUnless { it.isBlank() }
             }
 
             SidebarMarkerItem(
@@ -200,7 +214,8 @@ fun MapMarkerSidebar(
                 tokenBitmap = tokenBmp,
                 linkedEntity = linkedEnt,
                 isEntityLinked = marker.isEntityLinked,
-                isHidden = marker.isHidden
+                isHidden = marker.isHidden,
+                fight = fight
             )
         }
     }
@@ -212,7 +227,8 @@ fun MapMarkerSidebar(
             val matchesCategory = when (selectedCategory) {
                 MarkerFilterCategory.ALL -> true
                 MarkerFilterCategory.ENTITIES -> item.isEntityLinked
-                MarkerFilterCategory.PINS -> !item.isEntityLinked
+                MarkerFilterCategory.PINS -> !item.isEntityLinked && item.marker.fightId == null
+                MarkerFilterCategory.FIGHTS -> item.marker.fightId != null
             }
             if (!matchesCategory) return@filter false
 
@@ -229,10 +245,10 @@ fun MapMarkerSidebar(
     val groupedByCategory = remember(filteredItems, sortOrder) {
         val groups = LinkedHashMap<String, MutableList<SidebarMarkerItem>>()
         for (item in filteredItems) {
-            val categoryName = if (item.isEntityLinked) {
-                item.linkedEntity?.type?.takeUnless { it.isBlank() } ?: UNKNOWN_ENTITIES_GROUP
-            } else {
-                PINS_GROUP
+            val categoryName = when {
+                item.marker.fightId != null -> FIGHTS_GROUP
+                item.isEntityLinked -> item.linkedEntity?.type?.takeUnless { it.isBlank() } ?: UNKNOWN_ENTITIES_GROUP
+                else -> PINS_GROUP
             }
             groups.getOrPut(categoryName) { mutableListOf() }.add(item)
         }
@@ -245,6 +261,19 @@ fun MapMarkerSidebar(
                 MarkerSortOrder.NAME_ASC -> list.sortedBy { it.title.lowercase() }
                 MarkerSortOrder.NAME_DESC -> list.sortedByDescending { it.title.lowercase() }
             }
+        }
+    }
+
+    val showNotOnMapSection = selectedCategory == MarkerFilterCategory.ALL || selectedCategory == MarkerFilterCategory.FIGHTS
+    val placedFightIds = remember(markers) { markers.mapNotNull { it.fightId }.toSet() }
+    val unplacedEncounters = remember(encounters, placedFightIds, searchQuery) {
+        val query = searchQuery.trim().lowercase()
+        encounters.filter { encounter ->
+            encounter.id !in placedFightIds && (
+                query.isEmpty() ||
+                    encounter.name.lowercase().contains(query) ||
+                    encounter.memberText.lowercase().contains(query)
+            )
         }
     }
 
@@ -425,19 +454,21 @@ fun MapMarkerSidebar(
                 // Category Filter Chips + Sort Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
+                    FlowRow(
+                        modifier = Modifier.weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         MarkerFilterCategory.entries.forEach { cat ->
                             val isSelected = selectedCategory == cat
                             val count = when (cat) {
                                 MarkerFilterCategory.ALL -> allItems.size
                                 MarkerFilterCategory.ENTITIES -> allItems.count { it.isEntityLinked }
-                                MarkerFilterCategory.PINS -> allItems.count { !it.isEntityLinked }
+                                MarkerFilterCategory.PINS -> allItems.count { !it.isEntityLinked && it.marker.fightId == null }
+                                MarkerFilterCategory.FIGHTS -> allItems.count { it.marker.fightId != null }
                             }
                             FilterChip(
                                 selected = isSelected,
@@ -526,7 +557,7 @@ fun MapMarkerSidebar(
             GrimoireDivider(thickness = 1.dp)
 
             // Markers Accordion List
-            if (groupedByCategory.isEmpty()) {
+            if (groupedByCategory.isEmpty() && !showNotOnMapSection) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -795,7 +826,21 @@ fun MapMarkerSidebar(
                                             )
                                         }
 
-                                        if (item.isEntityLinked && item.linkedEntity != null && onOpenEntityPopout != null) {
+                                        if (item.marker.fightId != null) {
+                                            if (item.fight != null) {
+                                                IconButton(
+                                                    onClick = { onOpenFight(FightRequest(item.marker.fightId)) },
+                                                    modifier = Modifier.size(24.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.OpenInFull,
+                                                        contentDescription = strings.fight.open,
+                                                        tint = GrimoireColors.GoldPrimary,
+                                                        modifier = Modifier.size(13.dp)
+                                                    )
+                                                }
+                                            }
+                                        } else if (item.isEntityLinked && item.linkedEntity != null && onOpenEntityPopout != null) {
                                             IconButton(
                                                 onClick = { onOpenEntityPopout(item.linkedEntity.name) },
                                                 modifier = Modifier.size(24.dp)
@@ -822,6 +867,65 @@ fun MapMarkerSidebar(
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+
+                    if (showNotOnMapSection) {
+                        item(key = "header_not_on_this_map") {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                if (groupedByCategory.isNotEmpty()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    GrimoireDivider(thickness = 1.dp)
+                                    Spacer(Modifier.height(6.dp))
+                                }
+                                Text(
+                                    text = strings.map.notOnThisMap,
+                                    color = GrimoireColors.GoldPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+
+                        items(unplacedEncounters, key = { "unplaced_${it.id}" }) { encounter ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(GrimoireColors.SurfaceLow, RoundedCornerShape(6.dp))
+                                    .border(BorderStroke(1.dp, GrimoireColors.BorderBronzeSubtle), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = encounter.name,
+                                        color = GrimoireColors.ParchmentLight,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (encounter.memberText.isNotBlank()) {
+                                        Text(
+                                            text = encounter.memberText,
+                                            color = GrimoireColors.ParchmentDim,
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                ToolbarButton(strings.map.place) { onPlaceFight(encounter) }
+                            }
+                        }
+
+                        item(key = "plan_fight_button") {
+                            Box(modifier = Modifier.padding(top = 2.dp)) {
+                                ToolbarButton(strings.map.planFight) { onOpenFight(FightRequest()) }
                             }
                         }
                     }

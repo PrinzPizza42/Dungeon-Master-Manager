@@ -220,7 +220,18 @@ fun MapViewer(
     }.collectAsState()
 
     var addPinMode by remember { mutableStateOf(false) }
+    var fightToPlace by remember { mutableStateOf<PreparedEncounter?>(null) }
     var hoveredMarkerData by remember { mutableStateOf<MarkerRenderData?>(null) }
+
+    fun fightMarker(encounter: PreparedEncounter, x: Float, y: Float) = MapMarker(
+        id = UUID.randomUUID().toString(),
+        x = x,
+        y = y,
+        isEntityLinked = false,
+        title = encounter.name,
+        iconFileName = DefaultMarkerIcons.FIGHT_ICON,
+        fightId = encounter.id
+    )
     val appSettings by AppSettingsRepository.settings.collectAsState()
     val isEcoMode = appSettings.isBatterySaverMode
 
@@ -272,6 +283,7 @@ fun MapViewer(
     fun selectFogTool(tool: FogTool?) {
         fogTool = tool
         addPinMode = false
+        fightToPlace = null
         hoveredMarkerData = null
     }
 
@@ -700,14 +712,22 @@ fun MapViewer(
                         },
                         addPinMode = addPinMode,
                         onAddPin = { x, y ->
-                            val newMarker = MapMarker(
-                                id = UUID.randomUUID().toString(),
-                                x = x,
-                                y = y,
-                                isEntityLinked = false
-                            )
-                            showMarkerDialog = newMarker
-                            addPinMode = false
+                            val fight = if (addPinMode) fightToPlace else null
+                            if (fight != null) {
+                                mapData = mapData.copy(markers = mapData.markers + fightMarker(fight, x, y))
+                                saveMap()
+                                addPinMode = false
+                                fightToPlace = null
+                            } else {
+                                val newMarker = MapMarker(
+                                    id = UUID.randomUUID().toString(),
+                                    x = x,
+                                    y = y,
+                                    isEntityLinked = false
+                                )
+                                showMarkerDialog = newMarker
+                                addPinMode = false
+                            }
                         },
                         onHoverMarker = { hoveredMarkerData = it },
                         highlightedMarkerId = if (isPlayerPreview) playerCardMarkerId else highlightedMarkerId,
@@ -856,7 +876,15 @@ fun MapViewer(
                     mapData = mapData.copy(markers = newMarkers)
                     saveMap()
                 },
-                onClose = { isSidebarOpen = false }
+                onClose = { isSidebarOpen = false },
+                encounters = encounters.all.orEmpty(),
+                onPlaceFight = { encounter ->
+                    fightToPlace = encounter
+                    addPinMode = true
+                    hoveredMarkerData = null
+                    fogTool = null
+                },
+                onOpenFight = onOpenFight
             )
         }
 
@@ -937,6 +965,7 @@ fun MapViewer(
                     }) { Text("-") }
                     Button(
                         onClick = {
+                            fightToPlace = null
                             addPinMode = !addPinMode
                             if (addPinMode) {
                                 hoveredMarkerData = null

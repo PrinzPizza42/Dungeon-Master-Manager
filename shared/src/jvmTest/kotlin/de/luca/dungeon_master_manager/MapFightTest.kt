@@ -38,6 +38,7 @@ class MapFightTest {
     private lateinit var project: File
     private lateinit var scene: ImageComposeScene
     private lateinit var ambush: PreparedEncounter
+    private lateinit var boss: PreparedEncounter
     private var content by mutableStateOf("")
     private val openedFights = mutableListOf<FightRequest>()
     private var time = 0L
@@ -51,13 +52,19 @@ class MapFightTest {
         ImageIO.write(BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB), "png", File(project, "m.png"))
 
         val prepared = PreparedEncounters.of(project.path)
-        ambush = runBlocking {
+        runBlocking {
             prepared.load()
-            prepared.save(
+            ambush = prepared.save(
                 PreparedEncounter(
                     name = "Ambush",
                     members = listOf(PreparedMember("g1", name = "Goblin", count = 2)),
                     notes = "Trap"
+                )
+            )!!
+            boss = prepared.save(
+                PreparedEncounter(
+                    name = "Boss",
+                    members = listOf(PreparedMember("b1", name = "Dragon", count = 1))
                 )
             )!!
         }
@@ -258,5 +265,58 @@ class MapFightTest {
         assertNull(updated.fightId)
         assertNull(updated.iconFileName)
         assertFalse(updated.isEntityLinked)
+    }
+
+    private fun openSidebar() {
+        click("Markers (2)")
+        waitFor("Map Markers")
+        // Wait for the slide-in animation so sidebar buttons are at their final positions
+        settle(25)
+    }
+
+    @Test
+    fun placingFightFromSidebarAddsMarkerWithoutDialog() {
+        openSidebar()
+        waitFor("Not on this map")
+        assertTrue(isShown("Boss"))
+        click("Place")
+        waitFor("Click Map to Place")
+        click(Offset(800f, 500f))
+        waitFor("Add Pin")
+
+        assertFalse(isShown("Save Marker"))
+        val markers = Json.decodeFromString<MapData>(content).markers
+        assertEquals(3, markers.size)
+        val added = markers.last()
+        assertEquals(boss.id, added.fightId)
+        assertEquals("Boss", added.title)
+        assertEquals(DefaultMarkerIcons.FIGHT_ICON, added.iconFileName)
+        assertFalse(isShown("Place"))
+    }
+
+    @Test
+    fun cancellingPlaceFightRestoresNormalAddPinHere() {
+        openSidebar()
+        waitFor("Place")
+        click("Place")
+        waitFor("Click Map to Place")
+        click("Click Map to Place")
+        waitFor("Add Pin")
+        click(Offset(800f, 500f), PointerButton.Secondary)
+        waitFor("Add Pin here")
+        click("Add Pin here")
+        waitFor("Save Marker")
+        assertTrue(isShown("Marker Title"))
+    }
+
+    @Test
+    fun pinsFilterShowsNoFights() {
+        openSidebar()
+        waitFor("Fights (2)")
+        assertTrue(isShown("Ambush"))
+        click("Pins (0)")
+        assertFalse(isShown("Ambush"))
+        assertFalse(isShown("Not on this map"))
+        assertTrue(isShown("No markers match your search."))
     }
 }
