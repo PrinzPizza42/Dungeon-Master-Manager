@@ -82,18 +82,19 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
         }
     }
 
-    fun addEntity(isGlobal: Boolean, name: String, type: String, color: String?, notesFilePath: String?, imageFilePath: String? = null) {
+    fun addEntity(isGlobal: Boolean, name: String, type: String, color: String?, notesFilePath: String?, imageFilePath: String? = null, initiativeBonus: Int? = null) {
         launchWrite(strings.entities.notCreated(name)) {
             val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
-            db.entityQueries.insertEntity(UUID.randomUUID().toString(), name, type, color, notesFilePath, imageFilePath, null)
+            db.entityQueries.insertEntity(UUID.randomUUID().toString(), name, type, color, notesFilePath, imageFilePath, null, initiativeBonus?.toLong())
             viewModel?.loadEntityColors()
         }
     }
 
-    fun updateEntity(isGlobal: Boolean, id: String, name: String, type: String, color: String?, notesFilePath: String?, imageFilePath: String? = null) {
+    /** Keeps the initiative bonus if [initiativeBonus] is null. */
+    fun updateEntity(isGlobal: Boolean, id: String, name: String, type: String, color: String?, notesFilePath: String?, imageFilePath: String? = null, initiativeBonus: Int? = null) {
         launchWrite(strings.entities.changesNotSaved(name)) {
             val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
-            db.entityQueries.updateEntity(name, type, color, notesFilePath, imageFilePath, id)
+            db.entityQueries.updateEntity(name, type, color, notesFilePath, imageFilePath, initiativeBonus?.toLong(), id)
             viewModel?.loadEntityColors()
         }
     }
@@ -282,7 +283,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
             val targetPdfPath = sourcePdf?.let { importPdf(it, isGlobal = toGlobal) }
 
             val destDb = if (toGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
-            destDb.entityQueries.insertEntity(UUID.randomUUID().toString(), entity.name, entity.type, entity.color, targetNotesPath, targetImagePath, targetPdfPath)
+            destDb.entityQueries.insertEntity(UUID.randomUUID().toString(), entity.name, entity.type, entity.color, targetNotesPath, targetImagePath, targetPdfPath, entity.initiativeBonus)
             // The copy is on the other tab, so nothing else shows that it worked
             NotificationCenter.success(
                 if (toGlobal) strings.entities.copiedToGlobal(entity.name) else strings.entities.copiedToCampaign(entity.name)

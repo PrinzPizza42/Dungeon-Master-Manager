@@ -20,10 +20,54 @@ import java.util.UUID
 /** Points to an entity of the Dungeon Master Manager. [projectPath] is null for global entities. */
 data class EntityRef(val entityId: String, val projectPath: String?)
 
-/** [type] is the entity type, such as "PC", "NPC" or "Monster". [color] looks like "#RRGGBB". */
-data class Participant(val entity: EntityRef, val name: String, val type: String, val color: String?, val count: Int = 1)
+enum class InitiativeMode { MANUAL, ROLL_EACH, ROLL_ONCE, FIXED }
 
-data class Fight(val name: String, val participants: List<Participant>)
+enum class RollKind { NORMAL, ADVANTAGE, DISADVANTAGE }
+
+/**
+ * How a group gets its initiative. [modifier] and [alwaysFirst] count for every [mode], also for values typed by hand.
+ * Nothing is rolled before the user asks for it.
+ */
+data class InitiativeRule(
+    val mode: InitiativeMode = InitiativeMode.MANUAL,
+    val fixedValue: Int = 20,
+    val roll: RollKind = RollKind.NORMAL,
+    val modifier: Int = 0,
+    val alwaysFirst: Boolean = false
+) {
+    fun toText() = listOf(mode, fixedValue, roll, modifier, alwaysFirst).joinToString(",")
+
+    companion object {
+        /** Anything unreadable gets its default. */
+        fun fromText(text: String?): InitiativeRule {
+            val parts = text.orEmpty().split(",")
+            val default = InitiativeRule()
+            return InitiativeRule(
+                mode = InitiativeMode.entries.find { it.name == parts[0] } ?: default.mode,
+                fixedValue = parts.getOrNull(1)?.toIntOrNull() ?: default.fixedValue,
+                roll = RollKind.entries.find { it.name == parts.getOrNull(2) } ?: default.roll,
+                modifier = parts.getOrNull(3)?.toIntOrNull() ?: default.modifier,
+                alwaysFirst = parts.getOrNull(4) == "true"
+            )
+        }
+    }
+}
+
+/**
+ * [type] is the entity type, such as "PC", "NPC" or "Monster". [color] looks like "#RRGGBB".
+ * [initiativeBonus] belongs to the creature and is added to its rolls. All players have the same [rule].
+ */
+data class Participant(
+    val entity: EntityRef,
+    val name: String,
+    val type: String,
+    val color: String?,
+    val count: Int = 1,
+    val initiativeBonus: Int = 0,
+    val rule: InitiativeRule = InitiativeRule()
+)
+
+data class Fight(val name: String, val participants: List<Participant>, val notes: String = "")
 
 /** A fight that waits in the folder. [fight] is a failure if the file cannot be used. */
 class ReceivedFight(val fileName: String, val fight: Result<Fight>)
@@ -39,6 +83,7 @@ fun Fight.toProperties(): Properties {
     }
     put("formatVersion", FORMAT_VERSION)
     put("name", name)
+    put("notes", notes)
     put("participants", participants.size)
     participants.forEachIndexed { index, participant ->
         put("participant.$index.entityId", participant.entity.entityId)
@@ -47,6 +92,8 @@ fun Fight.toProperties(): Properties {
         put("participant.$index.type", participant.type)
         put("participant.$index.color", participant.color)
         put("participant.$index.count", participant.count)
+        put("participant.$index.initiativeBonus", participant.initiativeBonus)
+        put("participant.$index.initiative", participant.rule.toText())
     }
     return properties
 }
@@ -64,9 +111,12 @@ fun Properties.toFight(): Fight {
                 name = text("participant.$index.name"),
                 type = text("participant.$index.type"),
                 color = getProperty("participant.$index.color"),
-                count = number("participant.$index.count")
+                count = number("participant.$index.count"),
+                initiativeBonus = getProperty("participant.$index.initiativeBonus")?.toIntOrNull() ?: 0,
+                rule = InitiativeRule.fromText(getProperty("participant.$index.initiative"))
             )
-        }
+        },
+        notes = getProperty("notes").orEmpty()
     )
 }
 

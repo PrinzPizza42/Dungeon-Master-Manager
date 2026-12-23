@@ -137,7 +137,7 @@ class PdfToolsUiTest {
             val file = File(project.path, "PDFs/held.pdf").also { it.parentFile.mkdirs() }
             TestPdf.writeSheet(file)
             PdfForm.update(file, mapOf("Notes" to "Amulett von Tante Gerda"))
-            DatabaseHelper.getProjectDatabase(project.path).entityQueries.insertEntity("1", "Liufre", "PC", null, null, null, "PDFs/held.pdf")
+            DatabaseHelper.getProjectDatabase(project.path).entityQueries.insertEntity("1", "Liufre", "PC", null, null, null, "PDFs/held.pdf", null)
             val service = UniversalSearchService(project.path)
             val before = PdfTextIndex.revision.value
             service.search("Amulett")

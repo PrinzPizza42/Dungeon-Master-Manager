@@ -310,11 +310,11 @@ fun EntityManagerDialog(
                 showCreateDialog = false
                 entityToEdit = null 
             },
-            onCreate = { name, type, color, notesPath, imagePath ->
+            onCreate = { name, type, color, notesPath, imagePath, initiativeBonus ->
                 if (entityToEdit != null) {
-                    viewModel.updateEntity(selectedTab == 1, entityToEdit!!.id, name, type, color, notesPath, imagePath)
+                    viewModel.updateEntity(selectedTab == 1, entityToEdit!!.id, name, type, color, notesPath, imagePath, initiativeBonus)
                 } else {
-                    viewModel.addEntity(selectedTab == 1, name, type, color, notesPath, imagePath)
+                    viewModel.addEntity(selectedTab == 1, name, type, color, notesPath, imagePath, initiativeBonus)
                 }
                 showCreateDialog = false
                 entityToEdit = null
@@ -613,13 +613,14 @@ fun CreateEntityDialog(
     viewModel: EntityViewModel,
     initialEntity: Entity? = null,
     onDismiss: () -> Unit,
-    onCreate: (name: String, type: String, color: String, notesPath: String, imagePath: String?) -> Unit
+    onCreate: (name: String, type: String, color: String, notesPath: String, imagePath: String?, initiativeBonus: Int) -> Unit
 ) {
     var name by remember { mutableStateOf(initialEntity?.name ?: "") }
     var type by remember { mutableStateOf(initialEntity?.type ?: "NPC") }
     var color by remember { mutableStateOf(initialEntity?.color ?: Color.Red.value.toString()) }
     var notesPath by remember { mutableStateOf(initialEntity?.notesFilePath ?: "") }
     var imagePath by remember { mutableStateOf<String?>(initialEntity?.imageFilePath) }
+    var initiativeBonus by remember { mutableStateOf(initialEntity?.initiativeBonus?.toString().orEmpty()) }
     var showFileSelector by remember { mutableStateOf(false) }
     val showColorPicker = remember { mutableStateOf(false) }
 
@@ -641,19 +642,36 @@ fun CreateEntityDialog(
         shape = RoundedCornerShape(8.dp),
         text = {
             Column(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(strings.common.name, color = GrimoireColors.ParchmentMuted) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = GrimoireColors.GoldPrimary,
-                        unfocusedBorderColor = GrimoireColors.BorderBronze,
-                        focusedTextColor = GrimoireColors.ParchmentLight,
-                        unfocusedTextColor = GrimoireColors.ParchmentLight,
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(strings.common.name, color = GrimoireColors.ParchmentMuted) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = GrimoireColors.GoldPrimary,
+                            unfocusedBorderColor = GrimoireColors.BorderBronze,
+                            focusedTextColor = GrimoireColors.ParchmentLight,
+                            unfocusedTextColor = GrimoireColors.ParchmentLight,
+                        )
                     )
-                )
+                    if (type in FIGHTER_TYPES) {
+                        OutlinedTextField(
+                            value = initiativeBonus,
+                            onValueChange = { initiativeBonus = numberInput(it) },
+                            label = { Text(strings.fight.initiativeBonus, color = GrimoireColors.ParchmentMuted, maxLines = 1) },
+                            singleLine = true,
+                            modifier = Modifier.width(150.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = GrimoireColors.GoldPrimary,
+                                unfocusedBorderColor = GrimoireColors.BorderBronze,
+                                focusedTextColor = GrimoireColors.ParchmentLight,
+                                unfocusedTextColor = GrimoireColors.ParchmentLight,
+                            )
+                        )
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
                 Text(strings.entities.type, style = MaterialTheme.typography.labelMedium, color = GrimoireColors.ParchmentMuted)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 4.dp)) {
@@ -777,7 +795,7 @@ fun CreateEntityDialog(
             Button(
                 onClick = {
                     if (name.isNotBlank()) {
-                        onCreate(name, type, color, notesPath, imagePath)
+                        onCreate(name, type, color, notesPath, imagePath, initiativeBonus.toIntOrNull() ?: 0)
                     }
                 },
                 colors = ButtonDefaults.buttonColors(

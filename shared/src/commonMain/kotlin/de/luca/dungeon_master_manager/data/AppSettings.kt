@@ -14,5 +14,7 @@ data class AppSettings(
     val explorerSidebarWidth: Int = 260,
     /** Program for opening PDFs outside the app, or null for the default of the system. */
     val pdfProgramPath: String? = null,
+    /** Suggested initiative bonus for the side that ambushes the other. */
+    val ambushBonus: Int = 5,
     val shortcuts: Map<String, String> = KeybindingRegistry.defaultShortcuts()
 )

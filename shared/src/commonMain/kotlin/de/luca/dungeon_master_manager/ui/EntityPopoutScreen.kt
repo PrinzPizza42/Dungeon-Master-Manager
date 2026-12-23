@@ -562,9 +562,9 @@ fun EntityPopoutScreen(
                 viewModel = viewModel,
                 initialEntity = entity,
                 onDismiss = { showEditDialog = false },
-                onCreate = { name, type, color, notesPath, imagePath ->
+                onCreate = { name, type, color, notesPath, imagePath, initiativeBonus ->
                     targetEntityId = entity.id
-                    viewModel.updateEntity(isGlobalEntity, entity.id, name, type, color, notesPath, imagePath)
+                    viewModel.updateEntity(isGlobalEntity, entity.id, name, type, color, notesPath, imagePath, initiativeBonus)
                     showEditDialog = false
                 }
             )

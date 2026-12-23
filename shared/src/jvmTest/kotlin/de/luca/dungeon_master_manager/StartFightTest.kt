@@ -3,7 +3,9 @@ package de.luca.dungeon_master_manager
 import de.luca.dnd_exchange.*
 import de.luca.dungeon_master_manager.data.*
 import de.luca.dungeon_master_manager.i18n.strings
+import de.luca.dungeon_master_manager.ui.EntityManagerDialog
 import de.luca.dungeon_master_manager.ui.StartFightDialog
+import de.luca.dungeon_master_manager.ui.components.rememberEntityViewModel
 import de.luca.dungeonmastermanager.database.Entity
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -20,7 +22,7 @@ class StartFightTest {
         root.deleteRecursively()
     }
 
-    private fun entity(id: String, name: String, type: String, color: String? = null) = Entity(id, name, type, color, null, null, null)
+    private fun entity(id: String, name: String, type: String, color: String? = null) = Entity(id, name, type, color, null, null, null, null)
 
     private val red = androidx.compose.ui.graphics.Color.Red.value.toString()
 
@@ -66,6 +68,141 @@ class StartFightTest {
             waitFor("filtering") { !isShown("Liufre") }
             click("More")
             waitForText("2 fighters")
+        }
+    }
+
+    private val project = File(root, "project").also { it.mkdirs() }
+
+    private fun dialog(entities: List<Entity>, onStart: (Fight) -> Unit = {}, test: suspend UiDriver.() -> Unit) = UiDriver.run(900, 900, {
+        StartFightDialog("Test", project.path, entities, emptyList(), {}, onStart)
+    }) { test() }
+
+    private fun saved() = runBlocking { PreparedEncounters(project.path).apply { load() }.all!! }
+
+    private val mira = entity("1", "Mira", "PC")
+    private val goblin = entity("2", "Goblin", "Monster").copy(initiativeBonus = 2)
+    private val boss = entity("3", "Boss", "Monster")
+
+    @Test
+    fun aPreparedEncounterStartsWithItsSettingsAndTodaysCharacters() {
+        dialog(listOf(mira, goblin, boss)) {
+            click("More", 2) // Order: Mira, Boss, Goblin
+            click("More", 2)
+            click("Everyone else")
+            click("Initiative: Enter myself ▾", 1)
+            click("Roll each")
+            click("Advantage")
+            click("Notes for the Fight Manager")
+            type("Trap")
+            System.getenv("SHOTS")?.let { screenshot(File(it, "rules.png")) }
+            click("Save for later")
+            waitForText("2 × Goblin")
+        }
+        val encounter = saved().single()
+        assertEquals(listOf("Goblin" to 2), encounter.members.map { it.name to it.count })
+
+        var started: Fight? = null
+        val liufre = entity("4", "Liufre", "PC")
+        dialog(listOf(mira, liufre, goblin, boss), { started = it }) {
+            waitForText("2 × Goblin")
+            System.getenv("SHOTS")?.let { screenshot(File(it, "prepared.png")) }
+            click("⚔ Start fight")
+        }
+        val fight = started!!
+        assertEquals("Trap", fight.notes)
+        assertEquals(encounter.name, fight.name)
+        assertEquals(listOf("Liufre", "Mira", "Goblin"), fight.participants.map { it.name })
+        assertEquals(InitiativeRule(), fight.participants[0].rule)
+        assertEquals(InitiativeRule(InitiativeMode.ROLL_EACH, roll = RollKind.ADVANTAGE, modifier = 5), fight.participants[2].rule)
+        assertEquals(2, fight.participants[2].initiativeBonus)
+    }
+
+    @Test
+    fun loadingKeepsTheCharactersAndReportsDeletedEntities() {
+        val encounters = PreparedEncounters(project.path)
+        runBlocking { encounters.load() }
+        encounters.save(PreparedEncounter("Ambush", listOf(PreparedMember("2", name = "Goblin", count = 3), PreparedMember("9", name = "Dragon"))))
+        var started: Fight? = null
+        dialog(listOf(mira, goblin, boss), { started = it }) {
+            waitForText("Ambush")
+            click("Fewer", 0)
+            click("More", 1)
+            waitForText("1 fighter")
+            click("Load")
+            waitForText("3 fighters")
+            click("Start fight")
+        }
+        assertEquals(listOf("Goblin" to 3), started!!.participants.map { it.name to it.count })
+        assertTrue(NotificationCenter.notifications.value.any { "Dragon" in it.message })
+    }
+
+    @Test
+    fun savingOverAnotherEncounterAsksFirstAndDeletingToo() {
+        val encounters = PreparedEncounters(project.path)
+        runBlocking { encounters.load() }
+        encounters.save(PreparedEncounter("Test ${java.time.LocalDate.now()}", listOf(PreparedMember("3", name = "Boss"))))
+        dialog(listOf(goblin, boss)) {
+            waitForText("Prepared encounters".uppercase())
+            click("More", 1)
+            click("Save for later")
+            assertEquals("Boss", saved().single().members.single().name)
+            click("Overwrite?")
+            waitFor("saving") { saved().single().members.single().name == "Goblin" }
+            click("Delete")
+            assertEquals(1, saved().size)
+            click("Really delete?")
+            waitFor("deleting") { saved().isEmpty() }
+        }
+    }
+
+    @Test
+    fun aDamagedFileIsKeptAsBackup() {
+        val file = File(project, ".encounters.json").also { it.writeText("damaged") }
+        val encounters = PreparedEncounters(project.path)
+        runBlocking { encounters.load() }
+        assertEquals(1, NotificationCenter.notifications.value.size)
+        encounters.save(PreparedEncounter("New", emptyList()))
+        assertEquals("New", saved().single().name)
+        assertEquals("damaged", File(project, ".encounters.json.bak").readText())
+        assertTrue("New" in file.readText())
+    }
+
+    @Test
+    fun olderDatabasesGetTheBonusAndOtherEditsKeepIt() {
+        java.sql.DriverManager.getConnection("jdbc:sqlite:${File(project, ".entities.db").path}").use {
+            it.createStatement().execute("CREATE TABLE Entity (id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, color TEXT, notesFilePath TEXT, imageFilePath TEXT, pdfFilePath TEXT)")
+            it.createStatement().execute("INSERT INTO Entity(id, name, type) VALUES ('1', 'Goblin', 'Monster')")
+        }
+        try {
+            val queries = DatabaseHelper.getProjectDatabase(project.path).entityQueries
+            assertNull(queries.selectById("1").executeAsOne().initiativeBonus)
+            queries.updateEntity("Goblin", "Monster", null, null, null, 3, "1")
+            queries.updateEntity("Grom", "Monster", null, null, null, null, "1")
+            assertEquals("Grom" to 3L, queries.selectById("1").executeAsOne().let { it.name to it.initiativeBonus })
+        } finally {
+            DatabaseHelper.closeProjectDatabase(project.path)
+        }
+    }
+
+    @Test
+    fun theBonusIsEditedWithTheEntity() {
+        val database = DatabaseHelper.getProjectDatabase(project.path)
+        try {
+            database.entityQueries.insertEntity("2", "Goblin", "Monster", red, null, null, null, 2)
+            UiDriver.run(1000, 900, {
+                EntityManagerDialog(rememberEntityViewModel(project.path), onDismiss = {}, projectPath = project.path)
+            }) {
+                click("Edit")
+                waitForText("Initiative bonus")
+                System.getenv("SHOTS")?.let { screenshot(File(it, "editor.png")) }
+                clickAt(androidx.compose.ui.geometry.Offset(690f, 263f)) // Inside the field, its text has no label
+                press(androidx.compose.ui.input.key.Key.MoveEnd)
+                type("1")
+                click("Save")
+                waitFor("saving") { database.entityQueries.selectById("2").executeAsOne().initiativeBonus == 21L }
+            }
+        } finally {
+            DatabaseHelper.closeProjectDatabase(project.path)
         }
     }
 

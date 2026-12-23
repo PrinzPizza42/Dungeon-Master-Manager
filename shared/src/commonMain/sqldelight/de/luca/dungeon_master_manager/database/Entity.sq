@@ -5,7 +5,8 @@ CREATE TABLE IF NOT EXISTS Entity (
     color TEXT,
     notesFilePath TEXT,
     imageFilePath TEXT,
-    pdfFilePath TEXT
+    pdfFilePath TEXT,
+    initiativeBonus INTEGER
 );
 
 selectAll:
@@ -18,12 +19,13 @@ selectByType:
 SELECT * FROM Entity WHERE type = ?;
 
 insertEntity:
-INSERT INTO Entity(id, name, type, color, notesFilePath, imageFilePath, pdfFilePath)
-VALUES (?, ?, ?, ?, ?, ?, ?);
+INSERT INTO Entity(id, name, type, color, notesFilePath, imageFilePath, pdfFilePath, initiativeBonus)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
 updateEntity:
 UPDATE Entity
-SET name = ?, type = ?, color = ?, notesFilePath = ?, imageFilePath = ?
+SET name = ?, type = ?, color = ?, notesFilePath = ?, imageFilePath = ?,
+    initiativeBonus = coalesce(:newInitiativeBonus, initiativeBonus)
 WHERE id = ?;
 
 updateEntityPdf:
