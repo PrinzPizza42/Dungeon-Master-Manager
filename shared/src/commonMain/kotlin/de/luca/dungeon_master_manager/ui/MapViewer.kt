@@ -71,6 +71,7 @@ import de.luca.dungeon_master_manager.data.FightRequest
 import de.luca.dungeon_master_manager.data.MapData
 import de.luca.dungeon_master_manager.data.MapFog
 import de.luca.dungeon_master_manager.data.MapMarker
+import de.luca.dungeon_master_manager.data.PreparedEncounter
 import de.luca.dungeon_master_manager.data.PreparedEncounters
 import de.luca.dungeon_master_manager.data.memberText
 import de.luca.dungeon_master_manager.random
@@ -745,6 +746,7 @@ fun MapViewer(
                 initialMarker = showMarkerDialog!!,
                 projectEntities = projectEnts,
                 globalEntities = globalEnts,
+                encounters = encounters.all.orEmpty(),
                 onDismiss = { showMarkerDialog = null },
                 onSave = { updatedMarker ->
                     val existingIndex = mapData.markers.indexOfFirst { it.id == updatedMarker.id }
@@ -1443,25 +1445,31 @@ private fun openMarkerIconsFolder() {
     openWithSystem(dir)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MapMarkerDialog(
     initialMarker: MapMarker,
     projectEntities: List<de.luca.dungeonmastermanager.database.Entity>,
     globalEntities: List<de.luca.dungeonmastermanager.database.Entity>,
+    encounters: List<PreparedEncounter> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (MapMarker) -> Unit,
     onDelete: (MapMarker) -> Unit
 ) {
     var isEntityLinked by remember { mutableStateOf(initialMarker.isEntityLinked) }
+    var isPlannedFight by remember { mutableStateOf(initialMarker.fightId != null) }
     var isHidden by remember { mutableStateOf(initialMarker.isHidden) }
 
     // Find initial entity to display its name
     val initEnt = if (initialMarker.entityId != null) {
         projectEntities.find { it.id == initialMarker.entityId } ?: globalEntities.find { it.id == initialMarker.entityId }
     } else null
+    val initFight = initialMarker.fightId?.let { id -> encounters.find { it.id == id } }
 
     var entitySearch by remember { mutableStateOf(initEnt?.name ?: "") }
     var selectedEntityId by remember { mutableStateOf(initialMarker.entityId) }
+    var fightSearch by remember { mutableStateOf(initFight?.name ?: if (initialMarker.fightId != null) initialMarker.title.orEmpty() else "") }
+    var selectedFightId by remember { mutableStateOf(initialMarker.fightId) }
     var title by remember { mutableStateOf(initialMarker.title ?: "") }
     var notes by remember { mutableStateOf(initialMarker.notes ?: "") }
     var iconFileName by remember { mutableStateOf(initialMarker.iconFileName) }
@@ -1470,17 +1478,55 @@ fun MapMarkerDialog(
         )
     }
 
+    fun setPlannedFight(checked: Boolean) {
+        isPlannedFight = checked
+        if (checked) {
+            isEntityLinked = false
+            if (iconFileName == null) {
+                iconFileName = DefaultMarkerIcons.FIGHT_ICON
+            }
+        } else if (iconFileName == DefaultMarkerIcons.FIGHT_ICON) {
+            iconFileName = null
+        }
+    }
+
+    fun setEntityLinked(checked: Boolean) {
+        isEntityLinked = checked
+        if (checked && isPlannedFight) {
+            setPlannedFight(false)
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismissRequest@{ onDismiss() },
-        title = { Text(if (initialMarker.title.isNullOrBlank() && initialMarker.entityId.isNullOrBlank()) strings.map.newMarker else strings.map.editMarker) },
+        title = { Text(if (initialMarker.title.isNullOrBlank() && initialMarker.entityId.isNullOrBlank() && initialMarker.fightId.isNullOrBlank()) strings.map.newMarker else strings.map.editMarker) },
         text = {
             Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = isEntityLinked, onCheckedChange = { isEntityLinked = it })
-                    Text(strings.map.linkToEntity)
-                    Spacer(Modifier.width(16.dp))
-                    Checkbox(checked = isHidden, onCheckedChange = { isHidden = it })
-                    Text(strings.map.hidden)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable { setEntityLinked(!isEntityLinked) }
+                    ) {
+                        Checkbox(checked = isEntityLinked, onCheckedChange = ::setEntityLinked)
+                        Text(strings.map.linkToEntity)
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable { setPlannedFight(!isPlannedFight) }
+                    ) {
+                        Checkbox(checked = isPlannedFight, onCheckedChange = ::setPlannedFight)
+                        Text(strings.map.plannedFight)
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable { isHidden = !isHidden }
+                    ) {
+                        Checkbox(checked = isHidden, onCheckedChange = { isHidden = it })
+                        Text(strings.map.hidden)
+                    }
                 }
 
                 if (isEntityLinked) {
@@ -1520,6 +1566,48 @@ fun MapMarkerDialog(
                                     onClick = {
                                         entitySearch = ent.name
                                         selectedEntityId = ent.id
+                                        expanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                } else if (isPlannedFight) {
+                    var expanded by remember { mutableStateOf(false) }
+                    val filteredFights = remember(fightSearch, encounters) {
+                        if (fightSearch.isBlank()) encounters
+                        else encounters.filter { it.name.contains(fightSearch, ignoreCase = true) }
+                    }
+
+                    Box {
+                        OutlinedTextField(
+                            value = fightSearch,
+                            onValueChange = {
+                                fightSearch = it
+                                expanded = true
+                                val perfectMatch = encounters.find { e -> e.name.equals(it, ignoreCase = true) }
+                                selectedFightId = perfectMatch?.id
+                            },
+                            label = { Text(strings.map.searchFight) },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { focusState ->
+                                    if (focusState.isFocused) expanded = true
+                                }
+                        )
+                        DropdownMenu(
+                            expanded = expanded && filteredFights.isNotEmpty(),
+                            onDismissRequest = { expanded = false },
+                            properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+                            modifier = Modifier.fillMaxWidth(0.5f)
+                        ) {
+                            filteredFights.take(5).forEach { encounter ->
+                                DropdownMenuItem(
+                                    text = { Text(encounter.name) },
+                                    onClick = {
+                                        fightSearch = encounter.name
+                                        selectedFightId = encounter.id
                                         expanded = false
                                     }
                                 )
@@ -1575,7 +1663,7 @@ fun MapMarkerDialog(
                 val showColorPicker = remember { mutableStateOf(false) }
 
                 // 1. Color Picker Row (Only for standalone markers)
-                if (!isEntityLinked) {
+                if (!isEntityLinked && !isPlannedFight) {
                     Spacer(Modifier.height(14.dp))
                     Text(strings.map.markerColor, style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(6.dp))
@@ -1701,17 +1789,29 @@ fun MapMarkerDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    val savedFightName = if (isPlannedFight) {
+                        encounters.find { it.id == selectedFightId }?.name ?: fightSearch.ifBlank { initialMarker.title }
+                    } else null
                     onSave(initialMarker.copy(
-                        isEntityLinked = isEntityLinked,
-                        entityId = if (isEntityLinked) selectedEntityId else null,
-                        title = if (!isEntityLinked) title else null,
-                        notes = if (!isEntityLinked) notes else null,
+                        isEntityLinked = isEntityLinked && !isPlannedFight,
+                        entityId = if (isEntityLinked && !isPlannedFight) selectedEntityId else null,
+                        fightId = if (isPlannedFight) selectedFightId else null,
+                        title = when {
+                            isPlannedFight -> savedFightName
+                            isEntityLinked -> null
+                            else -> title
+                        },
+                        notes = if (!isEntityLinked && !isPlannedFight) notes else null,
                         iconFileName = iconFileName,
                         colorULong = color,
                         isHidden = isHidden
                     ))
                 },
-                enabled = if (isEntityLinked) selectedEntityId != null else true
+                enabled = when {
+                    isPlannedFight -> selectedFightId != null
+                    isEntityLinked -> selectedEntityId != null
+                    else -> true
+                }
             ) {
                 Text(strings.map.saveMarker)
             }

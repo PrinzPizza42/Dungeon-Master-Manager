@@ -368,8 +368,10 @@ interface MapStrings {
     val editMarker: String
     val saveMarker: String
     val linkToEntity: String
+    val plannedFight: String
     val hidden: String
     val searchEntity: String
+    val searchFight: String
     val markerTitle: String
     val notesOptional: String
     val markerColor: String

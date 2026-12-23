@@ -202,7 +202,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh MapFightTest MarkerIconCacheTest PlayerMarkerCardTest`
   - Commit: "Open planned fights from the map"
 
-- [ ] 4. Choose a planned fight in the marker dialog
+- [x] 4. Choose a planned fight in the marker dialog
   - Change: `ui/MapViewer.kt`, `MapMarkerDialog`: new parameter `encounters: List<PreparedEncounter>`.
     - Checkbox `strings.map.plannedFight` after "Link to Entity". Ticking one unticks the other. Use a `FlowRow` for the checkboxes, each together with its text in a `Row`, because three do not fit in one line in German.
     - Ticked: a text field with a dropdown in place of title and notes. Copy the block for `entitySearch`, with `strings.map.searchFight`. An existing marker starts with its fight selected, even if that is gone. No color selection. "Hidden" stays, it matters once the fight is finished.

@@ -205,4 +205,58 @@ class MapFightTest {
         assertFalse(isShown("Save Marker"))
         assertEquals(before, content)
     }
+
+    @Test
+    fun markerDialogCanAddPlannedFight() {
+        click(Offset(800f, 500f), PointerButton.Secondary)
+        waitFor("Add Pin here")
+        click("Add Pin here")
+        waitFor("Planned fight")
+        click("Planned fight")
+        waitFor("Search fight...")
+        click("Search fight...")
+        waitFor("Ambush")
+        click("Ambush")
+        click("Save Marker")
+
+        val markers = Json.decodeFromString<MapData>(content).markers
+        assertEquals(3, markers.size)
+        val added = markers.last()
+        assertEquals(ambush.id, added.fightId)
+        assertEquals("Ambush", added.title)
+        assertEquals(DefaultMarkerIcons.FIGHT_ICON, added.iconFileName)
+        assertFalse(added.isEntityLinked)
+        assertNull(added.entityId)
+        assertNull(added.notes)
+    }
+
+    @Test
+    fun markerDialogDoesNotSavePlannedFightWithoutSelection() {
+        val before = content
+        click(Offset(800f, 500f), PointerButton.Secondary)
+        waitFor("Add Pin here")
+        click("Add Pin here")
+        waitFor("Planned fight")
+        click("Planned fight")
+        waitFor("Save Marker")
+        click("Save Marker")
+
+        assertEquals(before, content)
+        assertTrue(isShown("Save Marker"))
+    }
+
+    @Test
+    fun untickingPlannedFightOnExistingMarkerSavesNormalPinWithoutIcon() {
+        click(ambushMarker, PointerButton.Secondary)
+        waitFor("Edit")
+        click("Edit")
+        waitFor("Planned fight")
+        click("Planned fight")
+        click("Save Marker")
+
+        val updated = Json.decodeFromString<MapData>(content).markers.first { it.id == "ambush" }
+        assertNull(updated.fightId)
+        assertNull(updated.iconFileName)
+        assertFalse(updated.isEntityLinked)
+    }
 }
