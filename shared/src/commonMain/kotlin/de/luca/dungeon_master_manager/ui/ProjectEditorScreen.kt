@@ -63,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import de.luca.dungeon_master_manager.data.NewItemMode
+import de.luca.dungeon_master_manager.data.startFight
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.ExplorerResizeHandle
 import de.luca.dungeon_master_manager.ui.components.collectAllFolderOptions
@@ -168,6 +169,7 @@ fun ProjectEditorScreen(
     var triggerNewFileDialog by remember { mutableStateOf(0) }
     var showEntityDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var showFightDialog by remember { mutableStateOf(false) }
 
     if (window != null) {
         DisposableEffect(
@@ -378,6 +380,7 @@ fun ProjectEditorScreen(
                             openWithSystem(File(viewModel.project.path))
                         },
                         onManageEntities = { showEntityDialog = true },
+                        onStartFight = { showFightDialog = true },
                         onToggleCollapse = { toggleExplorer() },
                         onOpenSearch = { viewModel.openFileSearch() },
                         searchShortcut = searchShortcut,
@@ -520,6 +523,7 @@ fun ProjectEditorScreen(
                         "cmd_open_explorer" -> {
                             openWithSystem(File(viewModel.project.path))
                         }
+                        "cmd_start_fight" -> showFightDialog = true
                         "cmd_open_settings" -> { showSettingsDialog = true }
                         "cmd_toggle_battery" -> {
                             coroutineScope.launch {
@@ -547,6 +551,20 @@ fun ProjectEditorScreen(
             onDismiss = { showEntityDialog = false },
             projectPath = viewModel.project.path,
             onOpenEntityPopout = onOpenEntityPopout
+        )
+    }
+
+    if (showFightDialog) {
+        StartFightDialog(
+            projectName = viewModel.project.config.name,
+            projectPath = viewModel.project.path,
+            projectEntities = projectEnts,
+            globalEntities = globalEnts,
+            onDismiss = { showFightDialog = false },
+            onStart = { fight ->
+                showFightDialog = false
+                coroutineScope.launch { startFight(fight) }
+            }
         )
     }
 
@@ -805,6 +823,7 @@ private fun EditorSidebar(
     onDragTransferCompleted: (String) -> Unit = {},
     onOpenNativeExplorer: () -> Unit,
     onManageEntities: () -> Unit,
+    onStartFight: () -> Unit,
     onToggleCollapse: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
     searchShortcut: String = "Ctrl+F",
@@ -1121,6 +1140,7 @@ private fun EditorSidebar(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SidebarButton("❖ ${strings.entities.entities}", onManageEntities, Modifier.weight(1f))
+                    SidebarButton("⚔ ${strings.fight.start}", onStartFight, Modifier.weight(1f))
                 }
             }
         }

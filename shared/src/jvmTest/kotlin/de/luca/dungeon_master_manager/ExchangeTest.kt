@@ -1,0 +1,94 @@
+package de.luca.dungeon_master_manager
+
+import de.luca.dnd_exchange.*
+import java.io.File
+import java.io.StringReader
+import java.nio.file.Files
+import java.util.Properties
+import kotlin.test.*
+
+/** Identical in both projects except for the package. The sample keeps the two copies compatible. */
+class ExchangeTest {
+    private val root: File = Files.createTempDirectory("exchange").toFile()
+    private val folder = ExchangeFolder(root)
+
+    @AfterTest
+    fun tearDown() {
+        root.deleteRecursively()
+    }
+
+    private val fight = Fight(
+        "Überfall; am = Fluss: #1",
+        listOf(
+            Participant(EntityRef("1", "/home/dm/Größe \\ Äpfel"), "Liufre", "PC", "#FF8000"),
+            Participant(EntityRef("2", null), "Goblin;;x", "Monster", null, 6)
+        )
+    )
+
+    private val sample = """
+        formatVersion=1
+        name=Ambush
+        participants=1
+        participant.0.entityId=7
+        participant.0.name=Goblin
+        participant.0.type=Monster
+        participant.0.color=\#00FF00
+        participant.0.count=6
+        somethingNew=ignored
+    """.trimIndent()
+
+    @Test
+    fun aFightArrivesUnchanged() {
+        assertNull(folder.newestFight())
+        folder.send(fight)
+        assertEquals(fight, folder.newestFight()!!.fight.getOrThrow())
+    }
+
+    @Test
+    fun sampleFileStaysReadable() {
+        val read = Properties().apply { load(StringReader(sample)) }.toFight()
+        assertEquals(Fight("Ambush", listOf(Participant(EntityRef("7", null), "Goblin", "Monster", "#00FF00", 6))), read)
+    }
+
+    @Test
+    fun theNewestFightCountsAndDiscardingKeepsLaterOnes() {
+        folder.send(fight.copy(name = "old"))
+        Thread.sleep(5)
+        folder.send(fight.copy(name = "new"))
+        val received = folder.newestFight()!!
+        assertEquals("new", received.fight.getOrThrow().name)
+        Thread.sleep(5)
+        folder.send(fight.copy(name = "later"))
+        folder.discard(received)
+        assertEquals("later", folder.newestFight()!!.fight.getOrThrow().name)
+        folder.discard(folder.newestFight()!!)
+        assertNull(folder.newestFight())
+    }
+
+    @Test
+    fun damagedAndNewerFilesAreReported() {
+        val file = File(root, "fights/1.properties").also { it.parentFile.mkdirs() }
+        file.writeText("formatVersion=1\nname=x\nparticipants=1")
+        assertTrue(folder.newestFight()!!.fight.isFailure)
+        file.writeText("formatVersion=99")
+        assertIs<NewerFormatException>(folder.newestFight()!!.fight.exceptionOrNull())
+    }
+
+    @Test
+    fun runningIsKnownWhileTheMarkIsHeld() {
+        assertFalse(folder.isFightManagerRunning())
+        val mark = assertNotNull(folder.markRunning())
+        assertTrue(folder.isFightManagerRunning())
+        assertNull(folder.markRunning())
+        mark.close()
+        assertFalse(folder.isFightManagerRunning())
+    }
+
+    @Test
+    fun theSavedCommandIsStarted() {
+        assertNull(folder.startFightManager())
+        val java = File(System.getProperty("java.home"), "bin/java").path
+        folder.saveStartCommand(listOf(java, "-version"), System.getenv("LD_LIBRARY_PATH"))
+        assertEquals(0, folder.startFightManager()!!.waitFor())
+    }
+}

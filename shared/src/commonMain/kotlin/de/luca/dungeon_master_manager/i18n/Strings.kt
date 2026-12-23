@@ -26,6 +26,7 @@ interface Strings {
     val entities: EntityStrings
     val map: MapStrings
     val finder: SearchStrings
+    val fight: FightStrings
     val pdf: PdfStrings
 }
 
@@ -454,9 +455,26 @@ interface SearchStrings {
     val createNoteHint: String
     val commandNewNote: LabeledText
     val commandNewMap: LabeledText
+    val commandStartFight: LabeledText
     val commandFileManager: LabeledText
     val commandSettings: LabeledText
     val commandBatterySaver: LabeledText
+}
+
+interface FightStrings {
+    val start: String
+    val dialogTitle: String
+    val name: String
+    val search: String
+    val global: String
+    val noEntities: String
+    val noMatches: String
+    val fewer: String
+    val more: String
+    fun selected(count: Int): String
+    val sent: String
+    val notSent: String
+    val waiting: String
 }
 
 interface PdfStrings {

@@ -620,6 +620,7 @@ class UniversalSearchService(
         val commands = listOf(
             "cmd_new_note" to strings.finder.commandNewNote,
             "cmd_new_map" to strings.finder.commandNewMap,
+            "cmd_start_fight" to strings.finder.commandStartFight,
             "cmd_open_explorer" to strings.finder.commandFileManager,
             "cmd_open_settings" to strings.finder.commandSettings,
             "cmd_toggle_battery" to strings.finder.commandBatterySaver

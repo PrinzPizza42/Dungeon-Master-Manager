@@ -449,9 +449,26 @@ object GermanStrings : Strings {
         override val createNoteHint = "Im Projekt erstellen und in einem Tab öffnen"
         override val commandNewNote = LabeledText("Neue Markdown-Notiz erstellen", "Erstellt eine leere .md-Datei")
         override val commandNewMap = LabeledText("Neue interaktive Karte erstellen", "Erstellt eine neue .map-Datei")
+        override val commandStartFight = LabeledText("Kampf starten", "Schickt Entities an den DnD Fight Manager")
         override val commandFileManager = LabeledText("Projekt im Dateimanager anzeigen", "Öffnet den Dateimanager des Systems")
         override val commandSettings = LabeledText("Einstellungen öffnen", "Öffnet die Einstellungen der App")
         override val commandBatterySaver = LabeledText("Energiespar- / Leistungsmodus umschalten", "Schaltet Animationen und Atmosphäre-Effekte um")
+    }
+
+    override val fight = object : FightStrings {
+        override val start = "Kampf starten"
+        override val dialogTitle = "Kampf im Fight Manager starten"
+        override val name = "Name des Kampfes"
+        override val search = "Entities suchen..."
+        override val global = "global"
+        override val noEntities = "Diese Kampagne hat noch keine Charaktere, NSCs oder Monster."
+        override val noMatches = "Keine passenden Entities."
+        override val fewer = "Weniger"
+        override val more = "Mehr"
+        override fun selected(count: Int) = "$count Kämpfer"
+        override val sent = "Der Kampf wurde an den Fight Manager geschickt."
+        override val notSent = "Der Kampf konnte nicht geschickt werden"
+        override val waiting = "Der Kampf wartet, aber der Fight Manager ließ sich von hier nicht öffnen. Öffne ihn selbst, um den Kampf zu laden."
     }
 
     override val pdf = object : PdfStrings {
