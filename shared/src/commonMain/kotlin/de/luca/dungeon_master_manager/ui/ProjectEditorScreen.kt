@@ -47,6 +47,7 @@ import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
 import de.luca.dungeon_master_manager.data.FightMarker
 import de.luca.dungeon_master_manager.data.FightRequest
+import de.luca.dungeon_master_manager.data.FinishedFights
 import de.luca.dungeon_master_manager.data.FileExtensions
 import de.luca.dungeon_master_manager.data.KeybindingAction
 import de.luca.dungeon_master_manager.data.KeybindingRegistry
@@ -448,7 +449,22 @@ fun ProjectEditorScreen(
                             pdfTarget = pdfTarget,
                             onPdfTargetShown = { viewModel.clearPdfTarget() },
                             onSave = { viewModel.saveActiveFileImmediately() },
-                            onOpenFight = { fightRequest = it }
+                            onOpenFight = { request ->
+                                handleFightRequest(
+                                    projectPath = viewModel.project.path,
+                                    request = request,
+                                    openLog = { file ->
+                                        viewModel.openFile(
+                                            de.luca.dungeon_master_manager.data.FileNode(
+                                                name = file.name,
+                                                path = file.absolutePath,
+                                                isDirectory = false
+                                            )
+                                        )
+                                    },
+                                    openDialog = { fightRequest = it }
+                                )
+                            }
                         )
                     }
                 } else {
@@ -805,13 +821,30 @@ fun StandaloneFileEditorWindow(
             projectPath = projectPath,
             pdfTarget = pdfTarget,
             onPdfTargetShown = onPdfTargetShown,
-            onOpenFight = { fightRequest = it }
+            onOpenFight = { request ->
+                handleFightRequest(
+                    projectPath = projectPath,
+                    request = request,
+                    openLog = { file -> de.luca.dungeon_master_manager.data.GlobalFileOpener.openFile(file) },
+                    openDialog = { fightRequest = it }
+                )
+            }
         )
     }
 
     fightRequest?.let { request ->
         fightDialog(request) { fightRequest = null }
     }
+}
+
+private fun handleFightRequest(
+    projectPath: String,
+    request: FightRequest,
+    openLog: (File) -> Unit,
+    openDialog: (FightRequest) -> Unit
+) {
+    val log = request.encounterId?.takeUnless { request.isAgain }?.let { FinishedFights.of(projectPath).logFile(it) }
+    if (log != null) openLog(log) else openDialog(request)
 }
 
 @Composable

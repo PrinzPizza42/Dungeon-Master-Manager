@@ -359,6 +359,7 @@ interface MapStrings {
     val clickMapToPlace: String
     val addPin: String
     val addPinHere: String
+    val planFightHere: String
     val fogOn: String
     val fogOff: String
     val previewAsPlayer: String
@@ -526,6 +527,11 @@ interface FightStrings {
     val encounterGone: String
     val rename: String
     val open: String
+    val saveAndPlace: String
+    fun foughtOn(date: String): String
+    val again: String
+    val markPlanned: String
+    val finishedNotSaved: String
 }
 
 interface PdfStrings {

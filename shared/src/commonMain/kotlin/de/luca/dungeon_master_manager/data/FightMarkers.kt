@@ -1,5 +1,7 @@
 package de.luca.dungeon_master_manager.data
 
+import androidx.compose.ui.graphics.Color
+import de.luca.dungeonmastermanager.database.Entity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -15,6 +17,26 @@ class FightRequest(
     val isAgain: Boolean = false,
     /** If set, saving calls this and closes the dialog. */
     val onSaved: ((PreparedEncounter) -> Unit)? = null
+)
+
+/** Virtual entity so MarkdownEditor offers, draws and opens fights like entities without touching the database. */
+fun PreparedEncounter.toLinkEntity(): Entity = fightLinkEntity(id, name)
+
+fun FinishedFight.toLinkEntity(): Entity = fightLinkEntity(encounterId, name)
+
+private fun fightLinkEntity(id: String, name: String): Entity = Entity(
+    id = "fight:$id",
+    name = "⚔ $name",
+    type = "Fight",
+    color = Color.Red.value.toString(),
+    notesFilePath = null,
+    imageFilePath = null,
+    pdfFilePath = null,
+    initiativeBonus = null,
+    maxHp = null,
+    armorClass = null,
+    hp = null,
+    isDead = null
 )
 
 private val mapJson = Json { ignoreUnknownKeys = true }

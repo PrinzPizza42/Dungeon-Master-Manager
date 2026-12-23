@@ -83,12 +83,20 @@ class MapFogTest {
             MapMarker("open", 0.5f, 0.5f, false),
             MapMarker("hidden", 0.5f, 0.5f, false, isHidden = true),
             MapMarker("fogged", 0.9f, 0.9f, false),
-            MapMarker("fight", 0.5f, 0.5f, false, fightId = "1")
+            MapMarker("fight", 0.5f, 0.5f, false, fightId = "1"),
+            MapMarker("hiddenFight", 0.5f, 0.5f, false, isHidden = true, fightId = "1"),
+            MapMarker("foggedFight", 0.9f, 0.9f, false, fightId = "1")
         )
         val mask = covered().withEdit(dot(0.5f, 0.5f))
         assertEquals(listOf("open"), playerVisibleMarkers(markers, true, mask).map { it.id })
         assertEquals(emptyList(), playerVisibleMarkers(markers, true, null))
         assertEquals(listOf("open", "fogged"), playerVisibleMarkers(markers, false, null).map { it.id })
+        assertEquals(listOf("open", "fight"), playerVisibleMarkers(markers, true, mask, finishedFights = setOf("1")).map { it.id })
+        assertEquals(emptyList(), playerVisibleMarkers(markers, true, null, finishedFights = setOf("1")))
+        assertEquals(
+            listOf("open", "fogged", "fight", "foggedFight"),
+            playerVisibleMarkers(markers, false, null, finishedFights = setOf("1")).map { it.id }
+        )
     }
 
     private fun renderFog(isPlayerPreview: Boolean): Bitmap {

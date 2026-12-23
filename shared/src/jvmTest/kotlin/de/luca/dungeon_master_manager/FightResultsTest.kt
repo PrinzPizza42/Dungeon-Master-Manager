@@ -122,4 +122,53 @@ class FightResultsTest {
         assertEquals(1, logs.size)
         assertTrue(exchange.waitingResults().isEmpty())
     }
+
+    @Test
+    fun preparedEncounterIsRecordedAsFinishedAndReplacedOnSecondFight() {
+        val prepared = PreparedEncounters.of(project.path)
+        val encounter = runBlocking {
+            prepared.load()
+            prepared.save(PreparedEncounter("Am Fluss: Teil 1", emptyList()))!!
+        }
+
+        receive(result)
+        val finished = FinishedFights.of(project.path)
+        val first = assertNotNull(finished.all?.get(encounter.id))
+        assertEquals(encounter.id, first.encounterId)
+        assertEquals("2026-12-23", first.date)
+        assertEquals("Fights/2026-12-23 Am Fluss_ Teil 1.md", first.log)
+        assertEquals(File(project, "Fights/2026-12-23 Am Fluss_ Teil 1.md"), finished.logFile(encounter.id))
+
+        receive(result.copy(notes = "second"))
+        val second = assertNotNull(finished.all?.get(encounter.id))
+        assertEquals("Fights/2026-12-23 Am Fluss_ Teil 1_2.md", second.log)
+    }
+
+    @Test
+    fun unpreparedFightDoesNotCreateFinishedFightsFile() {
+        receive(result)
+        assertEquals(1, logs.size)
+        assertFalse(File(project, ".finished-fights.json").exists())
+    }
+
+    @Test
+    fun failingToSaveFinishedFightReportsErrorWithoutRepeatingLog() {
+        val prepared = PreparedEncounters.of(project.path)
+        runBlocking {
+            prepared.load()
+            prepared.save(PreparedEncounter("Am Fluss: Teil 1", emptyList()))
+        }
+        File(project, ".finished-fights.json").mkdirs()
+
+        val results = FightResults(exchange)
+        exchange.send(result)
+        runBlocking {
+            results.takeOver()
+            results.takeOver()
+        }
+
+        assertEquals(1, logs.size)
+        assertTrue(NotificationCenter.notifications.value.any { it.level == NotificationLevel.ERROR })
+        assertTrue(exchange.waitingResults().isEmpty())
+    }
 }

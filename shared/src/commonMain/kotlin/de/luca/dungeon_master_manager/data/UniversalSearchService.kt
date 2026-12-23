@@ -64,7 +64,8 @@ class UniversalSearchService(
         val title: String,
         val entityId: String?,
         val notes: String?,
-        val iconFileName: String?
+        val iconFileName: String?,
+        val fightId: String? = null
     )
 
     data class CachedHeading(
@@ -147,6 +148,10 @@ class UniversalSearchService(
         } catch (_: Exception) {}
         cachedEntities = entityList
 
+        if (projectPath.isNotBlank()) {
+            PreparedEncounters.of(projectPath).load()
+        }
+
         lastCacheTime = now
     }
 
@@ -205,7 +210,8 @@ class UniversalSearchService(
                                     title = m.title ?: "",
                                     entityId = m.entityId,
                                     notes = m.notes,
-                                    iconFileName = m.iconFileName
+                                    iconFileName = m.iconFileName,
+                                    fightId = m.fightId
                                 )
                             }
                         } else emptyList()
@@ -437,12 +443,19 @@ class UniversalSearchService(
 
         // 4. Search Map Markers
         val entityById = entities.associate { it.first.id to it.first }
+        val fightNames = if (projectPath.isNotBlank()) {
+            PreparedEncounters.of(projectPath).all.orEmpty().associate { it.id to it.name }
+        } else {
+            emptyMap()
+        }
         if (parsed.typeFilter == null || parsed.typeFilter == SearchItemType.MAP_MARKER || parsed.extensionFilter?.contains("map") == true) {
             for (cf in candidateFiles) {
                 if (cf.extension != "map") continue
                 for (marker in cf.markers) {
                     val linkedEntity = marker.entityId?.let { entityById[it] }
+                    val fightName = if (cf.scope == SearchScope.PROJECT) marker.fightId?.let { fightNames[it] } else null
                     val markerName = when {
+                        fightName != null -> fightName
                         marker.title.isNotBlank() -> marker.title
                         linkedEntity != null -> linkedEntity.name
                         else -> "${strings.common.marker} (${marker.id.take(6)})"

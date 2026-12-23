@@ -288,16 +288,21 @@ fun StartFightDialog(
                             draft.savedName = saved.name
                             draft.savedId = saved.id
                             NotificationCenter.success(strings.fight.encounterSaved(saved.name))
+                            request.onSaved?.let {
+                                it(saved)
+                                onDismiss()
+                            }
                         }
                         val nameExists = prepared.all.orEmpty().any { it.name == name }
                         val savedId = draft.savedId
-                        if (draft.savedName != null && savedId != null && name != draft.savedName && !nameExists) {
+                        if (request.onSaved == null && draft.savedName != null && savedId != null && name != draft.savedName && !nameExists) {
                             ToolbarButton(strings.fight.rename) { save(savedId) }
                         }
+                        val saveLabel = if (request.onSaved != null) strings.fight.saveAndPlace else strings.fight.saveEncounter
                         if (name != draft.savedName && nameExists) {
-                            ConfirmButton(strings.fight.saveEncounter, strings.fight.overwriteQuestion) { save() }
+                            ConfirmButton(saveLabel, strings.fight.overwriteQuestion) { save() }
                         } else {
-                            ToolbarButton(strings.fight.saveEncounter) { save() }
+                            ToolbarButton(saveLabel) { save() }
                         }
                     }
                     TextButton(onClick = onDismiss) { Text(strings.common.cancel, color = GrimoireColors.ParchmentMuted) }

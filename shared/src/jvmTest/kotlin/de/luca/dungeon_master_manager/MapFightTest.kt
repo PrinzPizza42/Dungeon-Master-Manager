@@ -1,5 +1,9 @@
 package de.luca.dungeon_master_manager
 
+import de.luca.dungeon_master_manager.ui.map.MarkerIconCache
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,6 +21,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import de.luca.dungeon_master_manager.data.DefaultMarkerIcons
 import de.luca.dungeon_master_manager.data.FightRequest
+import de.luca.dungeon_master_manager.data.FinishedFight
+import de.luca.dungeon_master_manager.data.FinishedFights
 import de.luca.dungeon_master_manager.data.MapData
 import de.luca.dungeon_master_manager.data.MapMarker
 import de.luca.dungeon_master_manager.data.PreparedEncounter
@@ -94,6 +100,7 @@ class MapFightTest {
                 )
             )
         )
+        DefaultMarkerIcons.ensureDefaultIcons(MarkerIconCache.iconsDir)
         scene = ImageComposeScene(1200, 800, coroutineContext = Dispatchers.Unconfined) {
             MapViewer(
                 projectPath = project.path,
@@ -318,5 +325,178 @@ class MapFightTest {
         assertFalse(isShown("Ambush"))
         assertFalse(isShown("Not on this map"))
         assertTrue(isShown("No markers match your search."))
+    }
+
+    @Test
+    fun planFightHerePlacesNewMarkersWithoutLosingPreviousOnes() {
+        click(Offset(800f, 500f), PointerButton.Secondary)
+        waitFor("Plan fight here")
+        click("Plan fight here")
+
+        assertEquals(1, openedFights.size)
+        val onSaved = assertNotNull(openedFights.single().onSaved)
+        val first = PreparedEncounter("First", emptyList())
+        val second = PreparedEncounter("Second", emptyList())
+        ui { onSaved(first) }
+        settle()
+        ui { onSaved(second) }
+        settle()
+
+        val markers = Json.decodeFromString<MapData>(content).markers
+        assertEquals(4, markers.size)
+        assertTrue(markers.any { it.id == "ambush" })
+        assertTrue(markers.any { it.id == "missing" })
+        assertTrue(markers.any { it.fightId == first.id && it.title == "First" && it.iconFileName == DefaultMarkerIcons.FIGHT_ICON })
+        assertTrue(markers.any { it.fightId == second.id && it.title == "Second" && it.iconFileName == DefaultMarkerIcons.FIGHT_ICON })
+    }
+
+    private fun finishAmbush(): File {
+        val log = File(project, "Fights/2026-12-23 Ambush.md").apply {
+            parentFile.mkdirs()
+            writeText("The bridge is gone")
+        }
+        runBlocking {
+            FinishedFights.of(project.path).record(
+                FinishedFight(ambush.id, ambush.name, "2026-12-23", "Fights/${log.name}")
+            )
+        }
+        settle()
+        return log
+    }
+
+    @Test
+    fun finishedFightShowsLogInHoverAndBehindShowNotesInPlayerPreview() {
+        finishAmbush()
+
+        move(ambushMarker)
+        waitFor("Fought on 2026-12-23")
+        waitFor("The bridge is gone")
+
+        press(Key.P, isCtrl = true)
+        waitFor("Exit preview (Esc)")
+        click(ambushMarker)
+        waitFor("Ambush")
+        assertFalse(isShown("The bridge is gone"))
+        click("Show notes")
+        waitFor("The bridge is gone")
+    }
+
+    /** Colors within the icon of [marker]. */
+    private fun colorsAt(marker: Offset): Set<Int> {
+        var colors = emptySet<Int>()
+        ui {
+            time += 16_000_000L
+            val pixels = scene.render(time).toComposeImageBitmap().toPixelMap()
+            colors = (-12..12).flatMap { x -> (-12..12).map { y -> pixels[marker.x.toInt() + x, marker.y.toInt() + y].toArgb() } }.toSet()
+        }
+        return colors
+    }
+
+    @Test
+    fun finishedFightHasAnotherBackgroundUntilItIsPlannedAgain() {
+        val red = 0xFF991B1B.toInt()
+        val gray = 0xFF475569.toInt()
+        settle(20)
+        assertEquals(true to false, colorsAt(ambushMarker).let { (red in it) to (gray in it) })
+
+        finishAmbush()
+        settle(20)
+        System.getenv("SCREENSHOT")?.let { path -> ui { File(path).writeBytes(scene.render(time).encodeToData()!!.bytes) } }
+        assertEquals(false to true, colorsAt(ambushMarker).let { (red in it) to (gray in it) })
+        assertTrue(red in colorsAt(unknownMarker))
+
+        click(ambushMarker, PointerButton.Secondary)
+        waitFor("Mark as planned")
+        click("Mark as planned")
+        settle(20)
+        assertTrue(red in colorsAt(ambushMarker))
+        assertTrue(DefaultMarkerIcons.FINISHED_FIGHT_ICON !in content)
+    }
+
+    @Test
+    fun markAsPlannedHidesFightFromPlayersAndKeepsLog() {
+        val log = finishAmbush()
+
+        click(ambushMarker, PointerButton.Secondary)
+        waitFor("Mark as planned")
+        click("Mark as planned")
+
+        press(Key.P, isCtrl = true)
+        waitFor("Exit preview (Esc)")
+        click(ambushMarker)
+        assertFalse(isShown("Ambush"))
+        assertTrue(log.isFile)
+    }
+
+    @Test
+    fun finishedFightWithDeletedEncounterStillOpensFight() {
+        finishAmbush()
+        PreparedEncounters.of(project.path).delete(ambush.name)
+        settle()
+
+        click(ambushMarker)
+        assertEquals(listOf(ambush.id), openedFights.map { it.encounterId })
+        assertFalse(isShown("Save Marker"))
+    }
+
+    private fun drag(from: Offset, to: Offset, steps: Int = 5) {
+        ui {
+            scene.sendPointerEvent(PointerEventType.Move, from, buttons = PointerButtons())
+            scene.sendPointerEvent(
+                PointerEventType.Press,
+                from,
+                buttons = PointerButtons(isPrimaryPressed = true),
+                button = PointerButton.Primary
+            )
+            for (step in 1..steps) {
+                val fraction = step.toFloat() / steps
+                val pos = Offset(
+                    from.x + (to.x - from.x) * fraction,
+                    from.y + (to.y - from.y) * fraction
+                )
+                scene.sendPointerEvent(
+                    PointerEventType.Move,
+                    pos,
+                    buttons = PointerButtons(isPrimaryPressed = true)
+                )
+            }
+            scene.sendPointerEvent(
+                PointerEventType.Release,
+                to,
+                buttons = PointerButtons(),
+                button = PointerButton.Primary
+            )
+        }
+        settle()
+    }
+
+    @Test
+    fun draggingMarkerMovesItWithoutOpening() {
+        val beforeMarkers = Json.decodeFromString<MapData>(content).markers
+        val beforeAmbush = beforeMarkers.first { it.id == "ambush" }
+        val beforeMissing = beforeMarkers.first { it.id == "missing" }
+
+        val target = Offset(700f, 450f)
+        drag(ambushMarker, target)
+
+        val afterMarkers = Json.decodeFromString<MapData>(content).markers
+        val afterAmbush = afterMarkers.first { it.id == "ambush" }
+        val afterMissing = afterMarkers.first { it.id == "missing" }
+        assertEquals(beforeMissing, afterMissing)
+        assertTrue(afterAmbush.x > 0.5f, "Expected x > 0.5, got ${afterAmbush.x}")
+        assertTrue(afterAmbush.y > 0.5f, "Expected y > 0.5, got ${afterAmbush.y}")
+        assertEquals(beforeAmbush.copy(x = afterAmbush.x, y = afterAmbush.y), afterAmbush)
+        assertTrue(openedFights.isEmpty())
+
+        click(target)
+        assertEquals(listOf(ambush.id), openedFights.map { it.encounterId })
+    }
+
+    @Test
+    fun smallMoveOnMarkerCountsAsClick() {
+        val before = content
+        drag(ambushMarker, ambushMarker + Offset(2f, 0f), steps = 2)
+        assertEquals(listOf(ambush.id), openedFights.map { it.encounterId })
+        assertEquals(before, content)
     }
 }

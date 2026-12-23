@@ -25,20 +25,39 @@ class FightResults(private val exchange: ExchangeFolder) {
     suspend fun takeOver() {
         val waiting = withContext(Dispatchers.IO) { exchange.waitingResults() }
         for (received in waiting.filter { handled.add(it.fileName) }) {
+            var applied: Pair<FightResult, File>? = null
             NotificationCenter.reportingFailure(strings.fight.resultNotSaved) {
                 val result = received.result.getOrElse { problem ->
                     if (problem is NewerFormatException) throw IOException(strings.fight.updateNeeded)
                     throw problem
                 }
                 withContext(Dispatchers.IO) {
-                    apply(result)
+                    val log = apply(result)
                     exchange.discard(received)
+                    if (log != null) applied = result to log
+                }
+            }
+            // Separate from the result itself so a failure here never repeats the log
+            applied?.let { (result, log) ->
+                val campaignPath = result.projectPath ?: return@let
+                NotificationCenter.reportingFailure(strings.fight.finishedNotSaved) {
+                    recordFinished(campaignPath, result, log)
                 }
             }
         }
     }
 
-    private fun apply(result: FightResult) {
+    private suspend fun recordFinished(campaignPath: String, result: FightResult, log: File) {
+        val prepared = PreparedEncounters.of(campaignPath)
+        prepared.load()
+        val encounter = prepared.all.orEmpty().find { it.name == result.name.trim() } ?: return
+        val date = result.endedAt.substringBefore("T")
+        FinishedFights.of(campaignPath).record(
+            FinishedFight(encounter.id, encounter.name, date, "$LOG_FOLDER/${log.name}")
+        )
+    }
+
+    private fun apply(result: FightResult): File? {
         // First, because doing this twice changes nothing if the log fails and everything is tried again
         val missing = result.outcomes.filterNot(::keepWounds)
         val campaign = result.projectPath?.let(::File)
@@ -51,6 +70,7 @@ class FightResults(private val exchange: ExchangeFolder) {
             log != null -> NotificationCenter.success(strings.fight.logWritten(result.name, "${campaign.name}/$LOG_FOLDER/${log.name}"))
             missing.size < result.outcomes.size -> NotificationCenter.success(strings.fight.resultSaved(result.name))
         }
+        return log
     }
 
     /** False if the entity is gone. Characters are left alone, their players keep track of them. */

@@ -278,6 +278,7 @@ object GermanStrings : Strings {
             "NPC" -> "NSC"
             "Place" -> "Ort"
             "Item" -> "Gegenstand"
+            "Fight" -> "Kampf"
             else -> type
         }
         override val entity = "Entity"
@@ -353,6 +354,7 @@ object GermanStrings : Strings {
         override val clickMapToPlace = "Zum Platzieren klicken"
         override val addPin = "Pin setzen"
         override val addPinHere = "Pin hier setzen"
+        override val planFightHere = "Kampf hier planen"
         override val fogOn = "Nebel: An"
         override val fogOff = "Nebel: Aus"
         override val previewAsPlayer = "Spieleransicht"
@@ -520,6 +522,11 @@ object GermanStrings : Strings {
         override val encounterGone = "Diesen Kampf gibt es nicht mehr."
         override val rename = "Umbenennen"
         override val open = "Kampf öffnen"
+        override val saveAndPlace = "Speichern und platzieren"
+        override fun foughtOn(date: String) = "Gekämpft am $date"
+        override val again = "Nochmal kämpfen"
+        override val markPlanned = "Als geplant markieren"
+        override val finishedNotSaved = "Der Marker des Kampfes konnte nicht aktualisiert werden"
     }
 
     override val pdf = object : PdfStrings {

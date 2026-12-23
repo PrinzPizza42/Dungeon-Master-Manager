@@ -79,9 +79,10 @@ class StartFightTest {
         onStart: (Fight) -> Unit = {},
         request: FightRequest = FightRequest(),
         onShowMarker: ((FightMarker) -> Unit)? = null,
+        onDismiss: () -> Unit = {},
         test: suspend UiDriver.() -> Unit
     ) = UiDriver.run(900, 900, {
-        StartFightDialog("Test", project.path, entities, emptyList(), {}, onStart, request, onShowMarker)
+        StartFightDialog("Test", project.path, entities, emptyList(), onDismiss, onStart, request, onShowMarker)
     }) { test() }
 
     private fun saved() = runBlocking { PreparedEncounters(project.path).apply { load() }.all!! }
@@ -366,5 +367,25 @@ class StartFightTest {
             assertEquals(2, all.map { it.id }.toSet().size)
             assertTrue(all.any { it.id == original.id && it.name == renamed.name })
         }
+    }
+
+    @Test
+    fun saveAndPlaceCallsOnSavedWithSavedIdAndDismisses() {
+        var placed: PreparedEncounter? = null
+        var isDismissed = false
+        dialog(
+            listOf(mira, goblin),
+            request = FightRequest(onSaved = { placed = it }),
+            onDismiss = { isDismissed = true }
+        ) {
+            waitForText("Goblin")
+            click("More", 1)
+            waitForText("Save and place")
+            click("Save and place")
+            waitFor("saved and dismissed") { isDismissed && saved().isNotEmpty() }
+        }
+        val encounter = assertNotNull(placed)
+        assertEquals(listOf(encounter), saved())
+        assertEquals(listOf("Goblin" to 1), encounter.members.map { it.name to it.count })
     }
 }

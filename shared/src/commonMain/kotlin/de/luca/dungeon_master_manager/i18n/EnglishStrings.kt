@@ -342,6 +342,7 @@ object EnglishStrings : Strings {
         override val clickMapToPlace = "Click Map to Place"
         override val addPin = "Add Pin"
         override val addPinHere = "Add Pin here"
+        override val planFightHere = "Plan fight here"
         override val fogOn = "Fog: On"
         override val fogOff = "Fog: Off"
         override val previewAsPlayer = "Preview as player"
@@ -509,6 +510,11 @@ object EnglishStrings : Strings {
         override val encounterGone = "This fight no longer exists."
         override val rename = "Rename"
         override val open = "Open fight"
+        override val saveAndPlace = "Save and place"
+        override fun foughtOn(date: String) = "Fought on $date"
+        override val again = "Fight again"
+        override val markPlanned = "Mark as planned"
+        override val finishedNotSaved = "The map marker of the fight could not be updated"
     }
 
     override val pdf = object : PdfStrings {

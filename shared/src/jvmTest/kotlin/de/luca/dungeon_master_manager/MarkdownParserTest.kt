@@ -10,6 +10,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
+import de.luca.dungeon_master_manager.data.PreparedEncounter
+import de.luca.dungeon_master_manager.data.toLinkEntity
 import de.luca.dungeon_master_manager.ui.EntityHoverTextLayout
 import de.luca.dungeon_master_manager.ui.VerticalTextLayout
 import de.luca.dungeon_master_manager.ui.calculateVerticalMove
@@ -1287,5 +1289,30 @@ wawdawawdawdawdawwd awd awdwd awdawd awd awd awdwd awdwdadadawdawd awd
             externalImg.delete()
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun testFightLink_ShowsNameAndUpdatesAfterRename() {
+        val encounter = PreparedEncounter(name = "Ambush", members = emptyList(), id = "1")
+        val text = "See @[fight:1] now."
+
+        val (annotated, _) = parseMarkdown(
+            text,
+            primaryColor,
+            TextRange(0),
+            listOf(encounter.toLinkEntity()),
+            fantasyFamily
+        )
+        assertEquals("See ⚔ Ambush now.", annotated.text)
+
+        val renamed = encounter.copy(name = "River Ambush")
+        val (annotatedAfterRename, _) = parseMarkdown(
+            text,
+            primaryColor,
+            TextRange(0),
+            listOf(renamed.toLinkEntity()),
+            fantasyFamily
+        )
+        assertEquals("See ⚔ River Ambush now.", annotatedAfterRename.text)
     }
 }

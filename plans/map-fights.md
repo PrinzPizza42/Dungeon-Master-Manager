@@ -18,7 +18,7 @@ Prepared encounters can be placed on maps as markers and started from there. The
 - Never visible in the player preview.
 
 **Finished fight on the map**
-- A fight is finished when the Fight Manager sent its result with a log ("Protokoll in der Kampagne speichern"). This happens by itself, without a question. Same marker, same icon.
+- A fight is finished when the Fight Manager sent its result with a log ("Protokoll in der Kampagne speichern"). This happens by itself, without a question. Same marker, but `fight-finished.svg` is shown instead of `fight.svg`: gray instead of red. An icon the user chose stays.
 - Hover card: name, "Fought on 2026-12-23", the text of the log. The log is a normal note in `Fights/` and can be edited there. The marker always shows its current text.
 - Left click opens the log as a tab. Right click has "Fight again" (opens the fight dialog) and "Mark as planned" (the marker is a planned fight again, the log stays).
 - Players see it like any other marker: not if it is hidden or below the fog. In the player preview, its card shows the log only after "Show notes", like the notes of every other marker.
@@ -234,7 +234,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh MapFightTest`
   - Commit: "List planned fights next to the map"
 
-- [ ] 6. Plan a fight at a place on the map
+- [x] 6. Plan a fight at a place on the map
   - Change: `ui/map/MapMarkersCanvas.kt`: new parameter `onPlanFight: ((x: Float, y: Float) -> Unit)? = null`, and "Plan fight here" below "Add Pin here" in the menu for empty space.
   - Change: `ui/MapViewer.kt`: `onPlanFight` calls `onOpenFight(FightRequest(onSaved = { ... }))`, which adds `fightMarker(...)`. The callback runs much later, so it must not use the `mapData` it was created with: read it through `rememberUpdatedState(mapData)` and pass the new JSON directly to `onContentChange`. Otherwise changes made in between are lost.
   - Change: `ui/StartFightDialog.kt`: if `request.onSaved` is set, "Save for later" is called `strings.fight.saveAndPlace` and calls `onSaved` with the result of `prepared.save`, then `onDismiss`. The same for the overwrite question. "Rename" is not shown.
@@ -243,7 +243,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh MapFightTest StartFightTest`
   - Commit: "Plan fights directly on the map"
 
-- [ ] 7. Finished fights show their notes, also to players
+- [x] 7. Finished fights show their notes, also to players
   - New: `data/FinishedFights.kt`
     ```kotlin
     @Serializable
@@ -276,7 +276,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh FightResultsTest MapFogTest MapFightTest PlayerMarkerCardTest`
   - Commit: "Show the notes of finished fights on the map"
 
-- [ ] 8. Move markers by dragging
+- [x] 8. Move markers by dragging
   - Change: `ui/map/MapMarkersCanvas.kt`: new parameter `onMoveMarker: (MapMarker, x: Float, y: Float) -> Unit`. In the `pointerInput` block, only without `isReadOnly` and `addPinMode`:
     - Press of the left button on a marker only remembers marker and position, and consumes the event as before. The click action moves to the release.
     - Move while pressed: dragging starts once the distance on the screen (`distance * scaleProvider()`) is larger than `viewConfiguration.touchSlop`. From then on keep the position in a state that only the drawing reads. Consume every move after such a press, otherwise the map moves too. No hover card while dragging.
@@ -288,7 +288,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh MapFightTest PlayerMarkerCardTest`
   - Commit: "Move map markers by dragging"
 
-- [ ] 9. Links to fights in notes, and the new names in the search
+- [x] 9. Links to fights in notes, and the new names in the search
   - New: in `data/FightMarkers.kt`: `fun PreparedEncounter.toLinkEntity(): Entity` with ID `"fight:$id"`, name `"⚔ $name"`, type `"Fight"`, `color = Color.Red.value.toString()`, the rest null. The editor then offers, draws and opens fights like entities, without changes in `MarkdownEditor.kt`. These objects must never reach the database or another screen.
   - Change: `ui/ContentArea.kt`, only the branch for Markdown: load `PreparedEncounters.of(projectPath)`, pass `entities + link entities` (in a `remember`), and in `onOpenEntityPopout` check first if the name belongs to a link entity. If so, call `onOpenFight(FightRequest(id))`. Finished fights of deleted encounters come from `FinishedFights` with their stored name.
   - Change: `i18n/GermanStrings.kt`, `typeName`: `"Fight" -> "Kampf"`.

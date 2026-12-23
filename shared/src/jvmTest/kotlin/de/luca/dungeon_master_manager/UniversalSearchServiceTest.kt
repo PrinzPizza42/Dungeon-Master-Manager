@@ -1,6 +1,8 @@
 package de.luca.dungeon_master_manager
 
 import de.luca.dungeon_master_manager.data.FuzzyMatcher
+import de.luca.dungeon_master_manager.data.PreparedEncounter
+import de.luca.dungeon_master_manager.data.PreparedEncounters
 import de.luca.dungeon_master_manager.data.SearchItemType
 import de.luca.dungeon_master_manager.data.SearchScope
 import de.luca.dungeon_master_manager.data.UniversalSearchService
@@ -156,6 +158,28 @@ class UniversalSearchServiceTest {
             val cmdResults = service.search("> Map")
             assertTrue(cmdResults.any { it.type == SearchItemType.COMMAND && it.title.contains("map", ignoreCase = true) })
 
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testFightMarkerUsesCurrentEncounterName() = runBlocking {
+        val tempDir = Files.createTempDirectory("dmm_search_fight_test").toFile()
+        try {
+            val encounters = PreparedEncounters.of(tempDir.absolutePath)
+            encounters.load()
+            encounters.save(PreparedEncounter(name = "New", members = emptyList(), id = "enc-1"))
+
+            File(tempDir, "Cave.map").writeText(
+                """{"imagePath":"","markers":[{"id":"m-1","x":0.5,"y":0.5,"isEntityLinked":false,"title":"Old","fightId":"enc-1"}]}"""
+            )
+
+            val service = UniversalSearchService(tempDir.absolutePath)
+            val results = service.search("New")
+            val markerItem = results.find { it.type == SearchItemType.MAP_MARKER && it.markerId == "m-1" }
+            assertNotNull(markerItem)
+            assertEquals("New", markerItem.title)
         } finally {
             tempDir.deleteRecursively()
         }
