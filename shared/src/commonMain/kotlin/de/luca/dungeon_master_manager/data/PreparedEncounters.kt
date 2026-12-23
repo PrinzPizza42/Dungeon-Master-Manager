@@ -17,6 +17,8 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 enum class AmbushSide { PLAYERS, ENEMIES }
 
@@ -43,6 +45,8 @@ data class PreparedMember(
     val rule: PreparedRule = PreparedRule()
 )
 
+internal fun legacyEncounterId(name: String) = UUID.nameUUIDFromBytes(name.toByteArray()).toString()
+
 /** Everything except the characters: whoever is there that evening is chosen when the fight starts. */
 @Serializable
 data class PreparedEncounter(
@@ -51,29 +55,41 @@ data class PreparedEncounter(
     val playerRule: PreparedRule = PreparedRule(),
     val ambush: AmbushSide? = null,
     val ambushBonus: Int = 5,
-    val notes: String = ""
+    val notes: String = "",
+    val id: String = legacyEncounterId(name)
 )
+
+val PreparedEncounter.memberText: String
+    get() = members.joinToString { if (it.count > 1) "${it.count} × ${it.name}" else it.name }
 
 /** The prepared encounters of a project. */
 class PreparedEncounters(projectPath: String) {
-    private companion object {
+    companion object {
         // Outlives the dialog, and one at a time so an older list never overwrites a newer one
-        val fileAccess = Dispatchers.IO.limitedParallelism(1)
-        val writeScope = CoroutineScope(SupervisorJob() + fileAccess)
-        val json = Json { prettyPrint = true; ignoreUnknownKeys = true; coerceInputValues = true }
+        private val fileAccess = Dispatchers.IO.limitedParallelism(1)
+        private val writeScope = CoroutineScope(SupervisorJob() + fileAccess)
+        private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; coerceInputValues = true }
+        private val instances = ConcurrentHashMap<String, PreparedEncounters>()
+
+        fun of(projectPath: String): PreparedEncounters {
+            val key = File(projectPath).absoluteFile.normalize().path
+            return instances.computeIfAbsent(key) { PreparedEncounters(key) }
+        }
     }
 
     private val file = File(projectPath, ".encounters.json")
     private val backup = File(projectPath, ".encounters.json.bak")
     private var needsBackup = false
+    private var changes = 0
 
     /** Null until loaded. */
     var all by mutableStateOf<List<PreparedEncounter>?>(null)
         private set
 
     suspend fun load() {
+        val before = changes
         // Waits for earlier writes
-        all = withContext(fileAccess) {
+        val loaded = withContext(fileAccess) {
             try {
                 if (file.exists()) json.decodeFromString<List<PreparedEncounter>>(file.readText()) else emptyList()
             } catch (e: Exception) {
@@ -82,17 +98,29 @@ class PreparedEncounters(projectPath: String) {
                 emptyList()
             }
         }
+        if (changes == before) all = loaded
     }
 
-    /** Replaces an encounter with the same name. */
-    fun save(encounter: PreparedEncounter) = change { list ->
-        (list.filterNot { it.name == encounter.name } + encounter).sortedBy { it.name.lowercase() }
+    /** Replaces an encounter with the same ID, or with the same name (keeping its ID). Returns null if not loaded. */
+    fun save(encounter: PreparedEncounter): PreparedEncounter? {
+        var saved: PreparedEncounter? = null
+        change { list ->
+            val resolved = if (list.any { it.id == encounter.id }) {
+                encounter
+            } else {
+                list.find { it.name == encounter.name }?.let { encounter.copy(id = it.id) } ?: encounter
+            }
+            saved = resolved
+            (list.filterNot { it.id == resolved.id || it.name == resolved.name } + resolved).sortedBy { it.name.lowercase() }
+        }
+        return saved
     }
 
     fun delete(name: String) = change { list -> list.filterNot { it.name == name } }
 
     private fun change(transform: (List<PreparedEncounter>) -> List<PreparedEncounter>) {
         val new = transform(all ?: return)
+        changes++
         all = new
         writeScope.launch {
             NotificationCenter.reportingFailure(strings.fight.encountersNotSaved) {

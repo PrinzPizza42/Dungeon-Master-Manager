@@ -103,7 +103,7 @@ Add each text in the step that uses it: `Strings.kt`, `EnglishStrings.kt`, `Germ
 
 Each step compiles, is tested and gets its own commit.
 
-- [ ] 1. Data: IDs for encounters, fight markers, finding them
+- [x] 1. Data: IDs for encounters, fight markers, finding them
   - Change: `data/MapData.kt`, `MapMarker`: add as last field
     `val fightId: String? = null // ID of a PreparedEncounter, title is its name when it was placed`
   - Change: `data/PreparedEncounters.kt`:

@@ -82,7 +82,8 @@ class MapFogTest {
         val markers = listOf(
             MapMarker("open", 0.5f, 0.5f, false),
             MapMarker("hidden", 0.5f, 0.5f, false, isHidden = true),
-            MapMarker("fogged", 0.9f, 0.9f, false)
+            MapMarker("fogged", 0.9f, 0.9f, false),
+            MapMarker("fight", 0.5f, 0.5f, false, fightId = "1")
         )
         val mask = covered().withEdit(dot(0.5f, 0.5f))
         assertEquals(listOf("open"), playerVisibleMarkers(markers, true, mask).map { it.id })

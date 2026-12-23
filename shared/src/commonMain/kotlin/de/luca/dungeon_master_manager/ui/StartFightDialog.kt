@@ -36,6 +36,7 @@ import de.luca.dungeon_master_manager.data.PreparedEncounter
 import de.luca.dungeon_master_manager.data.PreparedEncounters
 import de.luca.dungeon_master_manager.data.PreparedMember
 import de.luca.dungeon_master_manager.data.PreparedRule
+import de.luca.dungeon_master_manager.data.memberText
 import de.luca.dungeon_master_manager.data.quotedNames
 import de.luca.dungeon_master_manager.data.woundText
 import de.luca.dungeon_master_manager.i18n.strings
@@ -49,6 +50,7 @@ import de.luca.dungeon_master_manager.ui.theme.parseEntityColor
 import de.luca.dungeonmastermanager.database.Entity
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.util.UUID
 
 private const val PLAYER = "PC"
 private const val MAX_COUNT = 30
@@ -73,6 +75,7 @@ private class FightDraft(name: String, ambushBonus: Int) {
 
     /** The prepared encounter this came from. Saving under its name needs no question. */
     var savedName by mutableStateOf<String?>(null)
+    var savedId by mutableStateOf<String?>(null)
 
     fun countOf(candidate: Candidate) = counts[candidate.ref] ?: 0
 
@@ -84,13 +87,15 @@ private class FightDraft(name: String, ambushBonus: Int) {
         playerRule = PreparedRule(playerRule),
         ambush = ambush,
         ambushBonus = ambushBonus,
-        notes = notes.trim()
+        notes = notes.trim(),
+        id = if (name.trim() == savedName) savedId ?: UUID.randomUUID().toString() else UUID.randomUUID().toString()
     )
 
     /** Keeps the chosen characters. */
     fun load(encounter: PreparedEncounter, candidates: List<Candidate>) {
         name = encounter.name
         savedName = encounter.name
+        savedId = encounter.id
         notes = encounter.notes
         playerRule = encounter.playerRule.toRule()
         ambush = encounter.ambush
@@ -256,9 +261,10 @@ fun StartFightDialog(
                     val name = draft.name.trim()
                     if (name.isNotEmpty() && prepared.all != null && fighterCount > players.size) {
                         fun save() {
-                            prepared.save(draft.toEncounter(candidates))
-                            draft.savedName = name
-                            NotificationCenter.success(strings.fight.encounterSaved(name))
+                            val saved = prepared.save(draft.toEncounter(candidates)) ?: return
+                            draft.savedName = saved.name
+                            draft.savedId = saved.id
+                            NotificationCenter.success(strings.fight.encounterSaved(saved.name))
                         }
                         if (name != draft.savedName && prepared.all.orEmpty().any { it.name == name }) {
                             ConfirmButton(strings.fight.saveEncounter, strings.fight.overwriteQuestion, ::save)
@@ -323,7 +329,7 @@ private fun EncounterRow(encounter: PreparedEncounter, canStart: Boolean, onLoad
             Column(Modifier.weight(1f)) {
                 Text(encounter.name, color = GrimoireColors.ParchmentLight, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    encounter.members.joinToString { if (it.count > 1) "${it.count} × ${it.name}" else it.name },
+                    encounter.memberText,
                     style = MaterialTheme.typography.bodySmall,
                     color = GrimoireColors.ParchmentMuted,
                     maxLines = 1,

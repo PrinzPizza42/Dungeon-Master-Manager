@@ -19,7 +19,8 @@ data class MapMarker(
     
     // Shared
     val iconFileName: String? = null, // e.g. "skull.png". If null, render as dot.
-    val isHidden: Boolean = false
+    val isHidden: Boolean = false,
+    val fightId: String? = null // ID of a PreparedEncounter, title is its name when it was placed
 )
 
 @Serializable
