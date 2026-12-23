@@ -7,6 +7,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.DocumentSaver
+import de.luca.dungeon_master_manager.data.EntityInbox
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
 import de.luca.dungeon_master_manager.i18n.I18n
 import de.luca.dungeon_master_manager.i18n.strings
@@ -43,6 +44,8 @@ fun main() {
             openEntityWindows.add(OpenEntityPopoutWindow(request))
         }
     }
+
+    LaunchedEffect(Unit) { EntityInbox(onOpen = handleOpenEntityPopout).run() }
 
     val appIcon = AppIconManager.rememberAppIconPainter()
 

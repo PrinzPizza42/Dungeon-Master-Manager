@@ -247,7 +247,7 @@ class StartFightTest {
 
     @Test
     fun runningFightManagerGetsTheFight() {
-        val mark = exchange.markRunning()!!
+        val mark = exchange.markRunning(ExchangeApp.FIGHT_MANAGER)!!
         assertEquals(strings.fight.sent, send())
         mark.close()
     }
@@ -256,7 +256,7 @@ class StartFightTest {
     fun theFightWaitsIfTheFightManagerDoesNotOpen() {
         assertEquals(strings.fight.waiting, send())
         NotificationCenter.dismiss(NotificationCenter.notifications.value.single().id)
-        exchange.saveStartCommand(listOf("/does/not/exist"), null)
+        exchange.saveStartCommand(ExchangeApp.FIGHT_MANAGER, listOf("/does/not/exist"), null)
         assertEquals(strings.fight.waiting, send())
     }
 }

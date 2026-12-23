@@ -73,6 +73,15 @@ data class Participant(
 
 data class Fight(val name: String, val participants: List<Participant>, val notes: String = "")
 
+/** Asks the Dungeon Master Manager to show an entity. [name] is only for the message if the entity is gone. */
+data class EntityRequest(val entity: EntityRef, val name: String)
+
+/** Both apps, with the names of their files in the folder, their command in a NixOS package and their main class. */
+enum class ExchangeApp(val fileName: String, val commandName: String, val mainClass: String) {
+    FIGHT_MANAGER("fight-manager", "dnd-fight-manager", "de.luca.dnd_fight_manager_kmp.MainKt"),
+    DUNGEON_MASTER_MANAGER("dungeon-master-manager", "dungeon-master-manager", "de.luca.dungeon_master_manager.MainKt")
+}
+
 /** A fight that waits in the folder. [fight] is a failure if the file cannot be used. */
 class ReceivedFight(val fileName: String, val fight: Result<Fight>)
 
@@ -137,35 +146,63 @@ fun Properties.toFight(): Fight {
 /** The folder both apps use. */
 class ExchangeFolder(private val root: File = File(System.getProperty("user.home"), ".dnd-exchange")) {
     private val fights = File(root, "fights")
-    private val launcher = File(root, "fight-manager.properties")
-    private val runningMark = File(root, "fight-manager.lock")
+    private val entityRequests = File(root, "entities")
 
-    fun send(fight: Fight) {
-        // The name sorts by time
-        write(File(fights, "%015d-%s.properties".format(System.currentTimeMillis(), UUID.randomUUID())), fight.toProperties())
+    private fun launcher(app: ExchangeApp) = File(root, "${app.fileName}.properties")
+    private fun runningMark(app: ExchangeApp) = File(root, "${app.fileName}.lock")
+
+    fun send(fight: Fight) = write(newFile(fights), fight.toProperties())
+
+    fun send(request: EntityRequest) {
+        val properties = Properties()
+        properties.setProperty("formatVersion", FORMAT_VERSION.toString())
+        properties.setProperty("entityId", request.entity.entityId)
+        request.entity.projectPath?.let { properties.setProperty("projectPath", it) }
+        properties.setProperty("name", request.name)
+        write(newFile(entityRequests), properties)
     }
+
+    /**
+     * Removes all requests from the folder and returns them in the order they were sent.
+     * Those older than [maxAgeMs] are dropped: nobody wants windows from last week when the app is opened again.
+     */
+    fun takeEntityRequests(maxAgeMs: Long = 60_000): List<EntityRequest> {
+        val oldest = System.currentTimeMillis() - maxAgeMs
+        return waitingFiles(entityRequests).sortedBy { it.name }.mapNotNull { file ->
+            val request = runCatching {
+                val properties = read(file)
+                EntityRequest(EntityRef(properties.getProperty("entityId")!!, properties.getProperty("projectPath")), properties.getProperty("name").orEmpty())
+            }.getOrNull()
+            // First, so a file that cannot be deleted does not open its window again and again
+            Files.deleteIfExists(file.toPath())
+            request?.takeIf { (file.name.substringBefore("-").toLongOrNull() ?: 0) >= oldest }
+        }
+    }
+
+    /** The name sorts by time. */
+    private fun newFile(folder: File) = File(folder, "%015d-%s.properties".format(System.currentTimeMillis(), UUID.randomUUID()))
 
     /** The fight that was sent last, or null if none is waiting. */
     fun newestFight(): ReceivedFight? {
-        val file = waitingFiles().maxByOrNull { it.name } ?: return null
+        val file = waitingFiles(fights).maxByOrNull { it.name } ?: return null
         return ReceivedFight(file.name, runCatching { read(file).toFight() })
     }
 
     /** Removes [received] and everything that was sent before it. */
     fun discard(received: ReceivedFight) {
-        waitingFiles().filter { it.name <= received.fileName }.forEach { Files.deleteIfExists(it.toPath()) }
+        waitingFiles(fights).filter { it.name <= received.fileName }.forEach { Files.deleteIfExists(it.toPath()) }
     }
 
-    private fun waitingFiles(): List<File> =
-        fights.listFiles { file -> file.isFile && file.extension == "properties" }?.toList().orEmpty()
+    private fun waitingFiles(folder: File): List<File> =
+        folder.listFiles { file -> file.isFile && file.extension == "properties" }?.toList().orEmpty()
 
     /**
-     * Marks the Fight Manager as running until the result is closed or the app ends, even by a crash.
+     * Marks [app] as running until the result is closed or the app ends, even by a crash.
      * Null if another window of it already holds the mark.
      */
-    fun markRunning(): Closeable? {
+    fun markRunning(app: ExchangeApp): Closeable? {
         Files.createDirectories(root.toPath())
-        val file = RandomAccessFile(runningMark, "rw")
+        val file = RandomAccessFile(runningMark(app), "rw")
         val lock = try {
             file.channel.tryLock()
         } catch (_: OverlappingFileLockException) {
@@ -178,25 +215,63 @@ class ExchangeFolder(private val root: File = File(System.getProperty("user.home
         return if (lock == null) null else file
     }
 
-    fun isFightManagerRunning(): Boolean {
-        if (!runningMark.exists()) return false
-        val mark = markRunning() ?: return true
+    fun isRunning(app: ExchangeApp): Boolean {
+        if (!runningMark(app).exists()) return false
+        val mark = markRunning(app) ?: return true
         mark.close()
         return false
     }
 
-    /** Remembers how the Fight Manager was started, so the Dungeon Master Manager can start it too. */
-    fun saveStartCommand(command: List<String>, libraryPath: String?) {
+    /**
+     * Opens [app] if necessary and waits until it is running. Blocks for up to [timeoutMs].
+     * False if it was never opened on this computer, or does not start.
+     */
+    fun ensureRunning(app: ExchangeApp, timeoutMs: Long = 30_000): Boolean {
+        if (isRunning(app)) return true
+        val process = try {
+            start(app)
+        } catch (e: IOException) {
+            e.printStackTrace() // For example uninstalled or moved
+            null
+        } ?: return false
+
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000
+        while (process.isAlive && System.nanoTime() < deadline) {
+            if (isRunning(app)) return true
+            Thread.sleep(250)
+        }
+        return isRunning(app)
+    }
+
+    /** Remembers how [app], which is this one, was started, so the other app can start it too. */
+    fun saveOwnStartCommand(app: ExchangeApp) = saveStartCommand(app, ownStartCommand(app), System.getenv("LD_LIBRARY_PATH"))
+
+    fun saveStartCommand(app: ExchangeApp, command: List<String>, libraryPath: String?) {
         val properties = Properties()
         command.forEachIndexed { index, part -> properties.setProperty("command.$index", part) }
         if (libraryPath != null) properties.setProperty("libraryPath", libraryPath)
-        write(launcher, properties)
+        write(launcher(app), properties)
     }
 
-    /** Null if the Fight Manager was never opened on this computer. */
-    fun startFightManager(): Process? {
-        if (!launcher.exists()) return null
-        val properties = read(launcher)
+    /** Without anything that changes with the next update if possible. */
+    private fun ownStartCommand(app: ExchangeApp): List<String> {
+        System.getProperty("jpackage.app-path")?.let { return listOf(it) }
+        val classPath = System.getProperty("java.class.path")
+        if (classPath.startsWith("/nix/store/")) {
+            // The path in the store belongs to one version. The command on the PATH always starts the current one.
+            System.getenv("PATH").orEmpty().split(File.pathSeparator)
+                .map { File(it, app.commandName) }
+                .firstOrNull { it.canExecute() }
+                ?.let { return listOf(it.path) }
+        }
+        val java = File(System.getProperty("java.home"), "bin/java").path
+        return listOf(java, "-cp", classPath, app.mainClass)
+    }
+
+    /** Null if [app] was never opened on this computer. */
+    fun start(app: ExchangeApp): Process? {
+        if (!launcher(app).exists()) return null
+        val properties = read(launcher(app))
         val command = generateSequence(0) { it + 1 }.map { properties.getProperty("command.$it") }.takeWhile { it != null }.map { it!! }.toList()
         if (command.isEmpty()) return null
         val builder = ProcessBuilder(command)

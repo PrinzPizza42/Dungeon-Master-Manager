@@ -86,19 +86,48 @@ class ExchangeTest {
 
     @Test
     fun runningIsKnownWhileTheMarkIsHeld() {
-        assertFalse(folder.isFightManagerRunning())
-        val mark = assertNotNull(folder.markRunning())
-        assertTrue(folder.isFightManagerRunning())
-        assertNull(folder.markRunning())
+        assertFalse(folder.isRunning(ExchangeApp.FIGHT_MANAGER))
+        val mark = assertNotNull(folder.markRunning(ExchangeApp.FIGHT_MANAGER))
+        assertTrue(folder.isRunning(ExchangeApp.FIGHT_MANAGER))
+        assertNull(folder.markRunning(ExchangeApp.FIGHT_MANAGER))
+        assertFalse(folder.isRunning(ExchangeApp.DUNGEON_MASTER_MANAGER))
         mark.close()
-        assertFalse(folder.isFightManagerRunning())
+        assertFalse(folder.isRunning(ExchangeApp.FIGHT_MANAGER))
     }
 
     @Test
     fun theSavedCommandIsStarted() {
-        assertNull(folder.startFightManager())
+        assertNull(folder.start(ExchangeApp.FIGHT_MANAGER))
         val java = File(System.getProperty("java.home"), "bin/java").path
-        folder.saveStartCommand(listOf(java, "-version"), System.getenv("LD_LIBRARY_PATH"))
-        assertEquals(0, folder.startFightManager()!!.waitFor())
+        folder.saveStartCommand(ExchangeApp.FIGHT_MANAGER, listOf(java, "-version"), System.getenv("LD_LIBRARY_PATH"))
+        assertEquals(0, folder.start(ExchangeApp.FIGHT_MANAGER)!!.waitFor())
+    }
+
+    @Test
+    fun entityRequestsArriveOnceAndInOrder() {
+        val requests = listOf(EntityRequest(EntityRef("1", "/home/dm/Größe \\ x"), "Goblin 1"), EntityRequest(EntityRef("2", null), ""))
+        requests.forEach { folder.send(it); Thread.sleep(5) }
+        assertEquals(requests, folder.takeEntityRequests())
+        assertEquals(emptyList(), folder.takeEntityRequests())
+        assertNull(folder.newestFight())
+    }
+
+    @Test
+    fun oldAndDamagedEntityRequestsAreDropped() {
+        folder.send(EntityRequest(EntityRef("1", null), "Goblin"))
+        Thread.sleep(5)
+        assertEquals(emptyList(), folder.takeEntityRequests(maxAgeMs = 1))
+        val damaged = File(root, "entities/%015d-x.properties".format(System.currentTimeMillis()))
+        damaged.writeText("name=x")
+        assertEquals(emptyList(), folder.takeEntityRequests())
+        assertFalse(damaged.exists())
+    }
+
+    @Test
+    fun anAppThatEndsAtOnceIsNotRunning() {
+        assertFalse(folder.ensureRunning(ExchangeApp.DUNGEON_MASTER_MANAGER))
+        folder.saveStartCommand(ExchangeApp.DUNGEON_MASTER_MANAGER, listOf("/does/not/exist"), null)
+        assertFalse(folder.ensureRunning(ExchangeApp.DUNGEON_MASTER_MANAGER))
+        folder.markRunning(ExchangeApp.DUNGEON_MASTER_MANAGER)!!.use { assertTrue(folder.ensureRunning(ExchangeApp.DUNGEON_MASTER_MANAGER)) }
     }
 }

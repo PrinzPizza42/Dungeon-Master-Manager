@@ -65,7 +65,7 @@ fun EntityPopoutScreen(
         val projectEnts by viewModel.projectEntities.collectAsState()
         val globalEnts by viewModel.globalEntities.collectAsState()
 
-        var targetEntityId by remember { mutableStateOf<String?>(null) }
+        var targetEntityId by remember { mutableStateOf(request.entityId) }
         var isGlobalEntity by remember { mutableStateOf(false) }
         var initialized by remember { mutableStateOf(false) }
 
