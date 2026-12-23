@@ -353,6 +353,7 @@ object GermanStrings : Strings {
         override val clickMapToPlace = "Zum Platzieren klicken"
         override val addPin = "Pin setzen"
         override val addPinHere = "Pin hier setzen"
+        override val planFightHere = "Kampf hier planen"
         override val fogOn = "Nebel: An"
         override val fogOff = "Nebel: Aus"
         override val previewAsPlayer = "Spieleransicht"
@@ -520,6 +521,7 @@ object GermanStrings : Strings {
         override val encounterGone = "Diesen Kampf gibt es nicht mehr."
         override val rename = "Umbenennen"
         override val open = "Kampf öffnen"
+        override val saveAndPlace = "Speichern und platzieren"
     }
 
     override val pdf = object : PdfStrings {

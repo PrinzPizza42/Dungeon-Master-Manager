@@ -319,4 +319,27 @@ class MapFightTest {
         assertFalse(isShown("Not on this map"))
         assertTrue(isShown("No markers match your search."))
     }
+
+    @Test
+    fun planFightHerePlacesNewMarkersWithoutLosingPreviousOnes() {
+        click(Offset(800f, 500f), PointerButton.Secondary)
+        waitFor("Plan fight here")
+        click("Plan fight here")
+
+        assertEquals(1, openedFights.size)
+        val onSaved = assertNotNull(openedFights.single().onSaved)
+        val first = PreparedEncounter("First", emptyList())
+        val second = PreparedEncounter("Second", emptyList())
+        ui { onSaved(first) }
+        settle()
+        ui { onSaved(second) }
+        settle()
+
+        val markers = Json.decodeFromString<MapData>(content).markers
+        assertEquals(4, markers.size)
+        assertTrue(markers.any { it.id == "ambush" })
+        assertTrue(markers.any { it.id == "missing" })
+        assertTrue(markers.any { it.fightId == first.id && it.title == "First" && it.iconFileName == DefaultMarkerIcons.FIGHT_ICON })
+        assertTrue(markers.any { it.fightId == second.id && it.title == "Second" && it.iconFileName == DefaultMarkerIcons.FIGHT_ICON })
+    }
 }

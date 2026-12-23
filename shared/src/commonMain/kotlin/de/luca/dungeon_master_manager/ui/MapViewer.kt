@@ -138,6 +138,8 @@ fun MapViewer(
     }
 
     var mapData by remember(content) { mutableStateOf(parsedMap) }
+    val latestMapData = remember { mutableStateOf(mapData) }.apply { value = mapData }
+    val latestOnContentChange by rememberUpdatedState(onContentChange)
 
     var scale by remember { mutableStateOf(1f) }
     var offsetX by remember { mutableStateOf(0f) }
@@ -736,6 +738,19 @@ fun MapViewer(
                         } else null,
                         fightNames = fightNames,
                         onOpenFight = ::openFight,
+                        onPlanFight = { x, y ->
+                            onOpenFight(
+                                FightRequest(
+                                    onSaved = { encounter ->
+                                        val updated = latestMapData.value.copy(
+                                            markers = latestMapData.value.markers + fightMarker(encounter, x, y)
+                                        )
+                                        latestMapData.value = updated
+                                        latestOnContentChange(json.encodeToString(updated))
+                                    }
+                                )
+                            )
+                        },
                         modifier = Modifier.fillMaxSize()
                     )
 

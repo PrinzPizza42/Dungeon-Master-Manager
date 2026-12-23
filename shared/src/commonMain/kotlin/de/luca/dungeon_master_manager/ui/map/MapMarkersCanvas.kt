@@ -93,6 +93,7 @@ fun MapMarkersCanvas(
     onViewMarker: ((MapMarker) -> Unit)? = null,
     fightNames: Map<String, String> = emptyMap(),
     onOpenFight: (MapMarker) -> Unit = {},
+    onPlanFight: ((x: Float, y: Float) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -357,7 +358,7 @@ fun MapMarkersCanvas(
                                                 }
                                                 event.changes.forEach { it.consume() }
                                             }
-                                        } else if (event.buttons.isSecondaryPressed && onAddPin != null) {
+                                        } else if (event.buttons.isSecondaryPressed && (onAddPin != null || onPlanFight != null)) {
                                             if (mapWidthPx > 0f && mapHeightPx > 0f) {
                                                 val x = (pos.x / mapWidthPx).coerceIn(0f, 1f)
                                                 val y = (pos.y / mapHeightPx).coerceIn(0f, 1f)
@@ -663,7 +664,7 @@ fun MapMarkersCanvas(
         }
 
         // Empty space context menu to add marker directly via right click
-        if (emptySpaceContextMenuPos != null && onAddPin != null) {
+        if (emptySpaceContextMenuPos != null && (onAddPin != null || onPlanFight != null)) {
             val p = emptySpaceContextMenuPos!!
             val cx = p.x * mapWidthPx
             val cy = p.y * mapHeightPx
@@ -675,13 +676,24 @@ fun MapMarkersCanvas(
                     expanded = true,
                     onDismissRequest = { emptySpaceContextMenuPos = null }
                 ) {
-                    DropdownMenuItem(
-                        text = { Text(strings.map.addPinHere) },
-                        onClick = {
-                            emptySpaceContextMenuPos = null
-                            onAddPin(p.x, p.y)
-                        }
-                    )
+                    if (onAddPin != null) {
+                        DropdownMenuItem(
+                            text = { Text(strings.map.addPinHere) },
+                            onClick = {
+                                emptySpaceContextMenuPos = null
+                                onAddPin(p.x, p.y)
+                            }
+                        )
+                    }
+                    if (onPlanFight != null) {
+                        DropdownMenuItem(
+                            text = { Text(strings.map.planFightHere) },
+                            onClick = {
+                                emptySpaceContextMenuPos = null
+                                onPlanFight(p.x, p.y)
+                            }
+                        )
+                    }
                 }
             }
         }

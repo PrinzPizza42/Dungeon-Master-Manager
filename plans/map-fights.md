@@ -234,7 +234,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh MapFightTest`
   - Commit: "List planned fights next to the map"
 
-- [ ] 6. Plan a fight at a place on the map
+- [x] 6. Plan a fight at a place on the map
   - Change: `ui/map/MapMarkersCanvas.kt`: new parameter `onPlanFight: ((x: Float, y: Float) -> Unit)? = null`, and "Plan fight here" below "Add Pin here" in the menu for empty space.
   - Change: `ui/MapViewer.kt`: `onPlanFight` calls `onOpenFight(FightRequest(onSaved = { ... }))`, which adds `fightMarker(...)`. The callback runs much later, so it must not use the `mapData` it was created with: read it through `rememberUpdatedState(mapData)` and pass the new JSON directly to `onContentChange`. Otherwise changes made in between are lost.
   - Change: `ui/StartFightDialog.kt`: if `request.onSaved` is set, "Save for later" is called `strings.fight.saveAndPlace` and calls `onSaved` with the result of `prepared.save`, then `onDismiss`. The same for the overwrite question. "Rename" is not shown.
