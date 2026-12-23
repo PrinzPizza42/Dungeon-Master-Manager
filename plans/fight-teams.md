@@ -6,7 +6,7 @@ Other app: `DnD-Fight-Manager-KMP/plans/fight-teams.md`. **That one goes first.*
 
 ## Goal
 
-The fight dialog becomes a large board: all possible fighters on the left, the teams as columns next to them. Fighters are added by click, keyboard or drag and drop. The Fight Manager gets the teams as groups. Everything about initiative disappears from this app, because the Fight Manager does it.
+The fight dialog becomes a large board: all possible fighters on the left, the teams as columns next to them. Fighters are added by click, keyboard or drag and drop. The Fight Manager gets the teams as groups. A single team can be saved and used again in other fights, and the log of a fight shows the teams. Everything about initiative disappears from this app: the DM decides the values and types them into the Fight Manager.
 
 ## Behavior
 
@@ -14,7 +14,7 @@ The fight dialog becomes a large board: all possible fighters on the left, the t
 +------------------------------------------------------------------------------+
 | Name of the fight [Ambush at the river ]   Notes [                         ] |
 +----------------------+-------------------------------------------------------+
-| [Fighters][Prepared] | #Characters  2 | #Enemies  4   | #Guards  2  | + Team |
+| [Fighters][Prep.][T.]| #Characters  2 | #Enemies  4   | #Guards  2  | + Team |
 | Search [gob        ] | HP 51          | HP 61         | HP 22       |        |
 | ( All PC NPC Monster)|----------------|---------------|-------------|        |
 | CHARACTERS           | Mira           | Boss          | Guard       |        |
@@ -55,15 +55,24 @@ The fight dialog becomes a large board: all possible fighters on the left, the t
 - An encounter saves teams with names, colors and order, also empty ones, and which team the characters were in. Not saved is, as before, which characters are there: when loading, those that are chosen now go into their saved team, new ones into the team most characters were in.
 - Encounters from before this change load with "Characters" and "Enemies", and everyone in "Enemies". Their initiative settings are dropped and are gone from the file with the next save.
 
+**Saved teams** (third tab on the left)
+- The header of a team has a button "Save team". It saves name, color and everyone except characters under the name of the team, for this campaign. If that name is saved already, it asks "Overwrite?" first. Disabled for teams with only characters or nobody.
+- The tab lists the saved teams with name, members, "Add" and "Delete" (with question). "Add" puts a new team with these fighters on the board and makes it active. If the name is already on the board, it becomes "Goblin patrol 2". Disabled with 8 teams.
+- The team on the board is a copy. Changing it does not change the saved one, and the other way round.
+- Entities that no longer exist are left out, with the usual warning.
+
+**Log of a fight**: the participants are listed below the name of their team. The Fight Manager reports the group everyone was in at the end. Without teams in the result, or if all were in the same one, the log looks as before.
+
 **Start**: teams without fighters are not sent. Without any fighter the button is disabled.
 
-**Initiative**: everything is removed: rules, ambush, the bonus of entities, and reading it from character sheets. Rolls in the Fight Manager no longer include the bonus of a creature.
+**Initiative**: everything is removed: rules, ambush, the bonus of entities, and reading it from character sheets. The Fight Manager does not roll any more either.
 
 ## Not included
 
 - No drag and drop from the explorer or the map.
 - No sorting of fighters within a team and no reordering of teams. The order has no effect in the fight.
 - No relations between teams, such as "allied".
+- No splitting of a card over several teams at once, and no dragging of entities or map markers from outside. Both were discussed and are not wanted.
 
 ## Decisions
 
@@ -71,7 +80,8 @@ The fight dialog becomes a large board: all possible fighters on the left, the t
 - A board with an active team instead of only drag and drop: 6 goblins would be 6 drags.
 - Own drag code inside the dialog, not `dragAndDropSource` like the explorer. That one uses the drag and drop of the operating system, which cannot be tested here and is not needed within one window.
 - The database column `initiativeBonus` stays, but is not used any more. Removing a column could lose data if an older version opens the campaign.
-- `InitiativeRule` stays in `Exchange.kt`, because the Fight Manager uses it. This app does not mention it any more.
+- Saved teams belong to the campaign, not to all campaigns, because their entities mostly do.
+- Removing the initiative from `Exchange.kt` does not need a new `FORMAT_VERSION`: missing values were always allowed, and unknown ones are ignored.
 
 ## Read first
 
@@ -80,6 +90,7 @@ All paths are below `shared/src/commonMain/kotlin/de/luca/dungeon_master_manager
 - `ui/StartFightDialog.kt`: complete. It is replaced step by step.
 - `data/PreparedEncounters.kt`: the data classes, `memberText`
 - `data/FightLauncher.kt`: `withSheetValues`
+- `data/FightResults.kt`: `toMarkdown` (step 6)
 - `StartFightTest`, `UiDriver` (tests)
 
 ## Texts
@@ -102,6 +113,12 @@ All paths are below `shared/src/commonMain/kotlin/de/luca/dungeon_master_manager
 | `moveTo(team)` | Move to $team | Nach $team verschieben | 3 |
 | `moveOneTo(team)` | Move one to $team | Einen nach $team verschieben | 3 |
 | `remove` | Remove | Entfernen | 3 |
+| `teamsTab` | Teams | Teams | 5 |
+| `saveTeam` | Save team | Team speichern | 5 |
+| `addSavedTeam` | Add | Hinzufügen | 5 |
+| `noSavedTeams` | Save a team on the board to use it again in other fights. | Speichere ein Team, um es in anderen Kämpfen wieder zu verwenden. | 5 |
+| `teamsNotSaved` | The saved teams could not be saved | Die gespeicherten Teams konnten nicht gespeichert werden | 5 |
+| `teamsNotRead(backup)` | The saved teams could not be read. The old file is kept as $backup if you save new ones | Die gespeicherten Teams konnten nicht gelesen werden. Die alte Datei bleibt als $backup erhalten, wenn du neue speicherst | 5 |
 
 Colors, in this order: `#3B82F6`, `#EF4444`, `#22C55E`, `#F59E0B`, `#A855F7`, `#14B8A6`, `#EC4899`, `#94A3B8`.
 
@@ -118,9 +135,10 @@ Each step compiles, is tested and gets its own commit.
   - `data/CharacterSheet.kt`: remove `initiative` from `SheetValues` and `read`. **Keep it in `SheetTemplate` and `of`**: the field name helps to recognize the sheet.
   - `data/FightLauncher.kt`: remove `initiativeBonus` from `withSheetValues`.
   - Texts: remove `initiativeBonus`, `initiative`, `manual`, `rollEach`, `rollOnce`, `fixed`, `normal`, `advantage`, `disadvantage`, `alwaysFirst`, `modifier`, `ambushBy`, `nobody`, `players`, `enemies`, each only if nothing uses it any more.
-  - Tests: remove only checks and calls about initiative (`StartFightTest`, `CharacterSheetTest`, places that call `insertEntity` or `updateCombatValues`). Every other check in these tests stays. `ExchangeTest` stays unchanged.
+  - Tests: remove only checks and calls about initiative (`StartFightTest`, `CharacterSheetTest`, places that call `insertEntity` or `updateCombatValues`). Every other check in these tests stays.
+  - Last, in **both** repos: remove `InitiativeRule`, `InitiativeMode`, `RollKind`, `Participant.rule` and `Participant.initiativeBonus` from `Exchange.kt`, with their keys. Keep the lines `initiativeBonus=` and `initiative=` in the sample text of `ExchangeTest`: they must be ignored now. In the Fight Manager also adapt `InitiativeTest.aFightWithRulesOpensNoWindowAndRollsNothing`: read a fight from a text with these lines. Run `./check.sh` there and commit there on its branch `fight-teams`, with the same message.
   - New test: an `.encounters.json` with `rule`, `playerRule`, `ambush` and `ambushBonus` loads with its members. Settings with `ambushBonus` load and keep the other values (`AppSettingsFileTest`).
-  - Search at the end: `grep -rniE "initiative|ambush" shared/src/commonMain`. Only `Exchange.kt`, the column in `Entity.sq` and `DatabaseHelper.kt`, and the field names in `CharacterSheet.kt` may be left.
+  - Search at the end: `grep -rniE "initiative|ambush" shared/src/commonMain`. Only the column in `Entity.sq` and `DatabaseHelper.kt`, and the field names in `CharacterSheet.kt` may be left.
   - Check: `./check.sh StartFightTest CharacterSheetTest AppSettingsFileTest ExchangeTest`
   - Commit: "Remove initiative, it belongs to the Fight Manager"
 
@@ -212,6 +230,43 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh StartFightTest`, then `./check.sh`
   - Commit: "Drag fighters between teams"
 
+- [ ] 5. Save single teams
+  - New: `data/SavedTeams.kt`
+    ```kotlin
+    @Serializable
+    data class SavedTeam(val name: String, val color: String, val members: List<PreparedMember>) // PreparedMember.team is not used here
+    class SavedTeams(projectPath: String) // file ".saved-teams.json"
+    ```
+    Copy the structure of `PreparedEncounters`: `of`, `load`, the change counter, the backup of a damaged file, writing one at a time with `writeTextAtomically`. The name identifies a team: `save(team)` replaces the one with the same name, `delete(name)`. Sorted by name.
+  - Change: `ui/fight/TeamBoard.kt`:
+    - `fun toSavedTeam(teamId: Int): SavedTeam?`, null if there is nobody but characters.
+    - `fun addSaved(team: SavedTeam, candidates: List<Candidate>): List<PreparedMember>` returns the missing ones. Find candidates like `found` does.
+  - Change: `ui/fight/TeamColumn.kt`: button in the header. `ui/fight/FighterPool.kt`: third tab. Copy the row from `EncounterRow`, the text of the members comes from the same function as `memberText`.
+  - Test: `TeamBoardTest`
+    - A team with 2 goblins and Mira is saved with only the goblins. A team with only Mira gives null.
+    - Adding it twice: "Goblin patrol" and "Goblin patrol 2" with 2 goblins each. After changing one, the other and the saved one are the same as before.
+    - One member no longer exists: it is returned, the others are there. With 8 teams nothing is added.
+  - Test: `StartFightTest`: save the team "Enemies" with 2 goblins, open the dialog again, tab "Teams", "Add", "Start fight": the 2 goblins are in the fight. Saving the same name again asks first.
+  - Check: `./check.sh TeamBoardTest StartFightTest`
+  - Commit: "Save teams to use them again"
+
+- [ ] 6. Teams in the log
+  - Change: `data/FightResults.kt`, `FightResult.toMarkdown`: with at least 2 different values of `FighterResult.team` (null counts as one), first the fighters without a team, directly below "## Participants", then for each team, in the order they appear, a blank line, `### <name>` in one line, and its fighters. Otherwise as before.
+  - Test: `FightResultsTest`: the existing log without teams is exactly the same. With Mira in "Helden", Boss and Goblin 1 in "Bande" and "Von Hand" without a team:
+    ```
+    ## Participants
+    - Von Hand
+
+    ### Helden
+    - @[1]
+
+    ### Bande
+    - @[2]: HP 12/40
+    - Goblin 1 (@[3]): fallen
+    ```
+  - Check: `./check.sh FightResultsTest`, then `./check.sh`
+  - Commit: "Show the teams in the log of a fight"
+
 ## Risks
 
 - Step 1 changes many tests. In the review, check that only initiative was removed from them.
@@ -228,12 +283,5 @@ Each step compiles, is tested and gets its own commit.
   2. Save, close, load: the same teams.
   3. "Plan fight here" on the map still saves and places.
   4. The same from a map in its own small window.
-
-## Ideas
-
-Not agreed yet. Do not build these without a request.
-
-1. Save a single team, such as "Goblin patrol", and add it to any fight.
-2. "Split evenly": distribute the fighters of a card over several teams.
-3. Drag an entity from the entity list or a marker from the map into a team.
-4. Show the teams in the log of the fight. The Fight Manager would have to send them back.
+  5. Save a team, add it to another fight.
+  6. End a fight with the log: it lists the teams.
