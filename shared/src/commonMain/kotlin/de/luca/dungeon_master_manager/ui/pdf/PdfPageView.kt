@@ -29,6 +29,7 @@ import de.luca.dungeon_master_manager.data.PdfField
 import de.luca.dungeon_master_manager.data.PdfFieldKind
 import de.luca.dungeon_master_manager.data.PdfPage
 import de.luca.dungeon_master_manager.data.PdfWidget
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -164,7 +165,7 @@ internal fun PdfPageView(
                 DropdownMenu(expanded = true, onDismissRequest = { onEditingChange(null) }) {
                     field.options.forEach { option ->
                         DropdownMenuItem(
-                            text = { Text(option.label.ifBlank { "(leer)" }) },
+                            text = { Text(option.label.ifBlank { strings.pdf.emptyOption }) },
                             onClick = {
                                 session.setValue(field.name, option.value, scope)
                                 onEditingChange(null)
@@ -210,8 +211,8 @@ internal fun PdfField.accept(text: String): AcceptedText {
     val shortened = maxLength?.let { usable.take(it) } ?: usable
     val problem = when {
         unusable.isNotEmpty() ->
-            "Die Schrift dieses Feldes enthält diese Zeichen nicht: ${unusable.toSet().joinToString(" ")}"
-        shortened.length < usable.length -> "Dieses Feld fasst höchstens $maxLength Zeichen."
+            strings.pdf.unsupportedChars(unusable.toSet().joinToString(" "))
+        maxLength != null && shortened.length < usable.length -> strings.pdf.tooLong(maxLength)
         else -> null
     }
     return AcceptedText(shortened, problem)

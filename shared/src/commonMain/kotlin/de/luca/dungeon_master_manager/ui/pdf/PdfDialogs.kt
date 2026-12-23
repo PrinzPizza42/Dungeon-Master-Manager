@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import de.luca.dungeon_master_manager.data.*
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +32,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
+private val DATE_FORMAT get() = DateTimeFormatter.ofPattern(strings.dateTimePattern, strings.locale)
 private const val CONFIRM_TIME_MS = 4000L
 
 @Composable
@@ -51,7 +52,7 @@ private fun PdfDialog(title: String, onClose: () -> Unit, content: @Composable C
                         color = GrimoireColors.GoldPrimary,
                         modifier = Modifier.weight(1f)
                     )
-                    ToolbarButton("Schließen", onClick = onClose)
+                    ToolbarButton(strings.common.close, onClick = onClose)
                 }
                 content()
             }
@@ -83,7 +84,7 @@ internal fun ConfirmButton(text: String, question: String, onConfirm: () -> Unit
     }
 }
 
-/** Chooses the program for "Extern öffnen" and opens the PDF with it. */
+/** Chooses the program for strings.pdf.openExternally and opens the PDF with it. */
 @Composable
 internal fun PdfProgramDialog(onOpen: () -> Unit, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -106,15 +107,15 @@ internal fun PdfProgramDialog(onOpen: () -> Unit, onClose: () -> Unit) {
         }
     }
 
-    PdfDialog("Öffnen mit…", onClose) {
-        Hint("„Extern öffnen“ benutzt ab dann immer dieses Programm. Zum Ausfüllen muss es PDF-Formulare speichern können.")
+    PdfDialog(strings.pdf.openWith, onClose) {
+        Hint(strings.pdf.openWithHint)
         LazyColumn(Modifier.weight(1f, fill = false)) {
-            item { ProgramRow("Standardprogramm des Systems", isChosen = chosen == null) { choose(null) } }
+            item { ProgramRow(strings.pdf.systemDefault, isChosen = chosen == null) { choose(null) } }
             items(programs, key = { it.path }) { program ->
                 ProgramRow(program.name, isChosen = program.path == chosen) { choose(program.path) }
             }
         }
-        ToolbarButton("Anderes Programm wählen…") { pickFile("Programm auswählen")?.let { choose(it.path) } }
+        ToolbarButton(strings.pdf.otherProgram) { pickFile(strings.pdf.selectProgram)?.let { choose(it.path) } }
     }
 }
 
@@ -150,16 +151,16 @@ internal fun PdfCopyDialog(pdf: File, onClose: () -> Unit) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            problem = "Die Datei konnte nicht gelesen werden: ${e.reason()}"
+            problem = strings.pdf.copyNotRead(e.reason())
         }
     }
 
-    PdfDialog("Bearbeitete Kopie übernehmen", onClose) {
+    PdfDialog(strings.pdf.takeOverCopy, onClose) {
         val other = copy
         when {
-            isSearching -> Hint("Suche im Ordner „Downloads“…")
+            isSearching -> Hint(strings.pdf.searchingDownloads)
             other == null -> Hint(
-                "Im Ordner „Downloads“ liegt keine neuere Kopie von „${pdf.name}“. Wähle die Datei aus, die du im Browser oder einem anderen Programm gespeichert hast."
+                strings.pdf.noCopyFound(pdf.name)
             )
             else -> Text(
                 "${other.name}  ·  ${DATE_FORMAT.format(LocalDateTime.ofInstant(Instant.ofEpochMilli(other.lastModified()), ZoneId.systemDefault()))}",
@@ -171,21 +172,21 @@ internal fun PdfCopyDialog(pdf: File, onClose: () -> Unit) {
         comparison?.let { result ->
             when {
                 result.totalFields > 0 && result.missingFields == result.totalFields ->
-                    Hint("Diese Datei hat keines der Felder. Vermutlich wurde sie gedruckt statt gespeichert, oder es ist ein anderes PDF.", isProblem = true)
+                    Hint(strings.pdf.copyHasNoFields, isProblem = true)
                 result.missingFields > 0 ->
-                    Hint("Dieser Datei fehlen ${result.missingFields} von ${result.totalFields} Feldern. Es ist vermutlich ein anderer Bogen.", isProblem = true)
+                    Hint(strings.pdf.copyLacksFields(result.missingFields, result.totalFields), isProblem = true)
             }
-            Differences(result, before = "jetzt", after = "Kopie")
+            Differences(result, before = strings.pdf.now, after = strings.pdf.copy)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ToolbarButton(if (other == null) "Datei wählen…" else "Andere Datei wählen…") {
-                pickFile("PDF auswählen", onlyPdfs = true)?.let { copy = it }
+            ToolbarButton(if (other == null) strings.pdf.chooseFile else strings.pdf.chooseOtherFile) {
+                pickFile(strings.pdf.selectPdf, onlyPdfs = true)?.let { copy = it }
             }
-            if (other != null) ToolbarButton("Übernehmen", enabled = comparison != null) {
+            if (other != null) ToolbarButton(strings.pdf.takeOver, enabled = comparison != null) {
                 scope.launch {
-                    val isDone = replacePdf(pdf, other, "Vor Übernahme einer Kopie") { problem = it }
+                    val isDone = replacePdf(pdf, other, strings.pdf.labelBeforeCopy) { problem = it }
                     if (isDone) {
-                        NotificationCenter.success("Kopie übernommen. Der alte Stand liegt unter „Versionen“.")
+                        NotificationCenter.success(strings.pdf.copyTakenOver)
                         onClose()
                     }
                 }
@@ -224,24 +225,24 @@ internal fun PdfVersionsDialog(pdf: File, onClose: () -> Unit) {
 
     LaunchedEffect(Unit) { reload() }
 
-    PdfDialog("Versionen", onClose) {
-        Hint("Der Stand vor der ersten Änderung eines Tages wird automatisch gesichert (die letzten 5). Eigene Stände bleiben, bis du sie löschst.")
+    PdfDialog(strings.pdf.versions, onClose) {
+        Hint(strings.pdf.versionsHint)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             fun keep() = change {
-                DocumentSaver.withSavedFile(pdf.path) { PdfHistory.keep(it, label.ifBlank { "Gesichert" }) }
+                DocumentSaver.withSavedFile(pdf.path) { PdfHistory.keep(it, label.ifBlank { strings.pdf.saved }) }
                 label = ""
             }
             SmallField(
                 value = label,
                 onValueChange = { label = it.take(PdfHistory.MAX_LABEL_LENGTH) },
-                placeholder = "Name, z. B. Vor Stufe 4",
+                placeholder = strings.pdf.versionNameHint,
                 modifier = Modifier.weight(1f),
                 onEnter = ::keep
             )
-            ToolbarButton("Stand sichern") { keep() }
+            ToolbarButton(strings.pdf.saveVersion) { keep() }
         }
         problem?.let { Hint(it, isProblem = true) }
-        if (versions.isEmpty()) Hint("Noch keine Versionen.")
+        if (versions.isEmpty()) Hint(strings.pdf.noVersions)
         LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(versions, key = { it.file.path }) { version ->
                 Column(
@@ -249,12 +250,12 @@ internal fun PdfVersionsDialog(pdf: File, onClose: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        if (version.isAutomatic) "Automatisch gesichert" else version.label.ifBlank { "Gesichert" },
+                        if (version.isAutomatic) strings.pdf.savedAutomatically else version.label.ifBlank { strings.pdf.saved },
                         fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = GrimoireColors.ParchmentLight
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(DATE_FORMAT.format(version.createdAt), fontSize = 11.sp, color = GrimoireColors.ParchmentDim, modifier = Modifier.weight(1f))
-                        ToolbarButton("Vergleichen") {
+                        ToolbarButton(strings.pdf.compare) {
                             val isOpen = opened == version.file
                             opened = null
                             comparison = null
@@ -263,19 +264,19 @@ internal fun PdfVersionsDialog(pdf: File, onClose: () -> Unit) {
                                 opened = version.file
                             }
                         }
-                        ToolbarButton("Wiederherstellen") {
+                        ToolbarButton(strings.pdf.restore) {
                             scope.launch {
-                                if (replacePdf(pdf, version.file, "Vor Wiederherstellung") { problem = it }) {
-                                    NotificationCenter.success("Version vom ${DATE_FORMAT.format(version.createdAt)} wiederhergestellt.")
+                                if (replacePdf(pdf, version.file, strings.pdf.labelBeforeRestoring) { problem = it }) {
+                                    NotificationCenter.success(strings.pdf.versionRestored(DATE_FORMAT.format(version.createdAt)))
                                     onClose()
                                 }
                             }
                         }
-                        ConfirmButton("Löschen", "Wirklich löschen?") {
+                        ConfirmButton(strings.common.delete, strings.pdf.deleteQuestion) {
                             change { withContext(Dispatchers.IO) { version.file.delete() } }
                         }
                     }
-                    if (opened == version.file) comparison?.let { Differences(it, before = "jetzt", after = "Version") }
+                    if (opened == version.file) comparison?.let { Differences(it, before = strings.pdf.now, after = strings.pdf.version) }
                 }
             }
         }
@@ -285,24 +286,23 @@ internal fun PdfVersionsDialog(pdf: File, onClose: () -> Unit) {
 @Composable
 private fun Differences(comparison: PdfComparison, before: String, after: String) {
     if (comparison.differences.isEmpty() && comparison.calculatedDifferences == 0) {
-        if (comparison.missingFields == 0) Hint("Kein Unterschied in den Feldern.")
+        if (comparison.missingFields == 0) Hint(strings.pdf.noDifferences)
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Hint("Unterschiede ($before → $after):")
+        Hint(strings.pdf.differences(before, after))
         for (difference in comparison.differences.take(MAX_SHOWN_DIFFERENCES)) {
-            fun short(text: String) = text.replace('\n', ' ').ifBlank { "leer" }.let { if (it.length > 60) it.take(60) + "…" else it }
+            fun short(text: String) = text.replace('\n', ' ').ifBlank { strings.pdf.emptyValue }.let { if (it.length > 60) it.take(60) + "…" else it }
             Text(
                 "${difference.fieldName}: ${short(difference.before)} → ${short(difference.after)}",
                 fontSize = 12.sp,
                 color = GrimoireColors.ParchmentLight
             )
         }
-        val more = listOfNotNull(
-            (comparison.differences.size - MAX_SHOWN_DIFFERENCES).takeIf { it > 0 }?.let { "$it weitere Felder" },
-            comparison.calculatedDifferences.takeIf { it > 0 }?.let { if (it == 1) "1 berechnetes Feld" else "$it berechnete Felder" }
-        )
-        if (more.isNotEmpty()) Hint("und ${more.joinToString(" und ")}")
+        val hiddenDifferences = (comparison.differences.size - MAX_SHOWN_DIFFERENCES).coerceAtLeast(0)
+        if (hiddenDifferences > 0 || comparison.calculatedDifferences > 0) {
+            Hint(strings.pdf.moreDifferences(hiddenDifferences, comparison.calculatedDifferences))
+        }
     }
 }
 
@@ -319,7 +319,7 @@ private suspend fun replacePdf(pdf: File, source: File, label: String, onProblem
 } catch (e: CancellationException) {
     throw e
 } catch (e: Exception) {
-    onProblem("Das PDF konnte nicht ersetzt werden: ${e.reason()}")
+    onProblem(strings.pdf.notReplaced(e.reason()))
     false
 }
 

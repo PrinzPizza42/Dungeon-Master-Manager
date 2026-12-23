@@ -100,6 +100,8 @@ import androidx.compose.foundation.shape.CircleShape
 import de.luca.dungeon_master_manager.data.KeybindingAction
 import de.luca.dungeon_master_manager.data.KeybindingRegistry
 import de.luca.dungeon_master_manager.data.ProjectRepository
+import de.luca.dungeon_master_manager.i18n.I18n
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.EntityImageLoader
 import de.luca.dungeon_master_manager.ui.components.rememberEntityImage
 import de.luca.dungeon_master_manager.ui.components.ImagePickerDialog
@@ -375,7 +377,7 @@ fun MarkdownEditor(
                     .defaultMinSize(minHeight = 30.dp)
                     .focusProperties { canFocus = false }
             ) {
-                Text("+ Heading", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                Text(strings.editor.headingButton, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
             }
 
             OutlinedButton(
@@ -389,7 +391,7 @@ fun MarkdownEditor(
                     .defaultMinSize(minHeight = 30.dp)
                     .focusProperties { canFocus = false }
             ) {
-                Text("@ Entity", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                Text(strings.editor.entityButton, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
             }
 
             OutlinedButton(
@@ -403,7 +405,7 @@ fun MarkdownEditor(
                     .defaultMinSize(minHeight = 30.dp)
                     .focusProperties { canFocus = false }
             ) {
-                Text("🖼 Image", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                Text(strings.editor.imageButton, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
             }
 
             OutlinedButton(
@@ -483,11 +485,11 @@ fun MarkdownEditor(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Toc,
-                    contentDescription = "Toggle Timeline",
+                    contentDescription = strings.editor.toggleTimeline,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(Modifier.width(4.dp))
-                Text("Timeline", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                Text(strings.editor.timeline, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -581,7 +583,7 @@ fun MarkdownEditor(
                     ) {
                         Icon(
                             imageVector = Icons.Default.ChevronLeft,
-                            contentDescription = "Show Timeline",
+                            contentDescription = strings.editor.showTimeline,
                             tint = GrimoireColors.GoldPrimary,
                             modifier = Modifier.size(16.dp)
                         )
@@ -695,7 +697,8 @@ private fun MarkdownEdit(
         textFieldValue.selection,
         entities,
         fantasyFamily,
-        fontSize
+        fontSize,
+        I18n.language
     ) {
         parseMarkdown(textFieldValue.text, primaryColor, textFieldValue.selection, entities, fantasyFamily, fontSize)
     }
@@ -1000,10 +1003,10 @@ private fun MarkdownEdit(
         ContextMenuDataProvider(
             items = {
                 val items = mutableListOf(
-                    ContextMenuItem("Bold") { onFormat("**") },
-                    ContextMenuItem("Italic") { onFormat("*") },
-                    ContextMenuItem("Underline") { onFormat("__") },
-                    ContextMenuItem("Insert Image...") { onOpenImagePicker() }
+                    ContextMenuItem(strings.editor.bold) { onFormat("**") },
+                    ContextMenuItem(strings.editor.italic) { onFormat("*") },
+                    ContextMenuItem(strings.editor.underline) { onFormat("__") },
+                    ContextMenuItem(strings.editor.insertImage) { onOpenImagePicker() }
                 )
                 
                 val text = textFieldValue.text
@@ -1016,7 +1019,7 @@ private fun MarkdownEdit(
                     val entId = activeEntityMatch.groups[1]!!.value
                     val ent = entities.find { it.id == entId }
                     if (ent != null) {
-                        items.add(0, ContextMenuItem("Open Entity '${ent.name}'") {
+                        items.add(0, ContextMenuItem(strings.editor.openEntity(ent.name)) {
                             onOpenEntityPopout(ent.name)
                         })
                     }
@@ -1026,7 +1029,7 @@ private fun MarkdownEdit(
                         uniqueEntities.forEach { entityId ->
                             val ent = entities.find { it.id == entityId }
                             if (ent != null) {
-                                items.add(0, ContextMenuItem("Open Entity '${ent.name}'") {
+                                items.add(0, ContextMenuItem(strings.editor.openEntity(ent.name)) {
                                     onOpenEntityPopout(ent.name)
                                 })
                             }
@@ -1293,7 +1296,7 @@ private fun MarkdownEdit(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 val details = buildString {
-                                    append(ent.type)
+                                    append(strings.entities.typeName(ent.type))
                                     if (!ent.notesFilePath.isNullOrBlank()) {
                                         append(" • ")
                                         append(File(ent.notesFilePath).name)
@@ -1398,7 +1401,7 @@ private fun MarkdownEdit(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    "Laden...",
+                                    strings.common.loading,
                                     color = GrimoireColors.ParchmentMuted,
                                     fontSize = 11.sp
                                 )
@@ -1416,7 +1419,7 @@ private fun MarkdownEdit(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                "Bilddatei nicht gefunden:\n${activeHover.relativePath}",
+                                strings.editor.imageNotFound(activeHover.relativePath),
                                 color = GrimoireColors.CrimsonError,
                                 fontSize = 11.sp,
                                 textAlign = TextAlign.Center
@@ -1444,7 +1447,7 @@ private fun MarkdownEdit(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Klicken oder Strg+Klick zum Öffnen",
+                        text = strings.editor.clickOrCtrlClick,
                         color = GrimoireColors.GoldPrimary.copy(alpha = 0.7f),
                         fontSize = 9.sp,
                         modifier = Modifier.fillMaxWidth()
@@ -1536,7 +1539,7 @@ private fun MarkdownEdit(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    "Lade Portrait...",
+                                    strings.common.loadingPortrait,
                                     color = GrimoireColors.ParchmentMuted,
                                     fontSize = 11.sp
                                 )
@@ -1575,7 +1578,7 @@ private fun MarkdownEdit(
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = "Kein Portrait hinterlegt",
+                                    text = strings.common.noPortrait,
                                     color = GrimoireColors.ParchmentMuted,
                                     fontSize = 11.sp
                                 )
@@ -1607,7 +1610,7 @@ private fun MarkdownEdit(
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                text = ent.type.uppercase(),
+                                text = strings.entities.typeName(ent.type).uppercase(),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.5.sp,
@@ -1623,7 +1626,7 @@ private fun MarkdownEdit(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "Notizen: ${File(ent.notesFilePath).name}",
+                                text = strings.common.notesFile(File(ent.notesFilePath).name),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = GrimoireColors.ParchmentMuted,
                                 fontSize = 11.sp,
@@ -1637,7 +1640,7 @@ private fun MarkdownEdit(
                     GrimoireDivider(thickness = 0.5.dp, color = GrimoireColors.BorderBronze.copy(alpha = 0.4f))
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Strg + Klick zum Öffnen",
+                        text = strings.editor.ctrlClick,
                         color = GrimoireColors.GoldPrimary.copy(alpha = 0.8f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
@@ -2190,7 +2193,7 @@ internal fun parseMarkdown(
                     try { Color(ent.color.toULong()) } catch (e: Exception) { primaryColor }
                 } else GrimoireColors.CrimsonError
                 
-                val displayText = ent?.name ?: "Unknown Entity"
+                val displayText = ent?.name ?: strings.entities.unknownEntity
                 // An entity reference @[id] is expanded when the cursor is strictly inside the token or selecting it
                 val isCursorIn = isEntityExpanded(match.range, cursorSelection)
 

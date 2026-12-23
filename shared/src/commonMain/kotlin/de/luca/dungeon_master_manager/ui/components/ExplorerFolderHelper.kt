@@ -1,6 +1,7 @@
 package de.luca.dungeon_master_manager.ui.components
 
 import de.luca.dungeon_master_manager.data.FileNode
+import de.luca.dungeon_master_manager.i18n.strings
 import java.io.File
 
 data class ExplorerFolderOption(
@@ -21,7 +22,7 @@ fun collectAllFolderOptions(rootNode: FileNode?, projectPath: String): List<Expl
     options.add(
         ExplorerFolderOption(
             relativePath = "",
-            displayName = "(Project Root)",
+            displayName = "(${strings.common.projectRoot})",
             depth = 0
         )
     )

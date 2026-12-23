@@ -1,5 +1,9 @@
 package de.luca.dungeon_master_manager.data
 
+import de.luca.dungeon_master_manager.i18n.FileStrings
+import de.luca.dungeon_master_manager.i18n.LabeledText
+import de.luca.dungeon_master_manager.i18n.strings
+
 enum class NewItemMode {
     FILE,
     FOLDER,
@@ -7,10 +11,12 @@ enum class NewItemMode {
 
 data class CreatableFileType(
     val extension: String,
-    val name: String,
     val icon: String,
-    val description: String,
-)
+    private val text: (FileStrings) -> LabeledText,
+) {
+    val name: String get() = text(strings.files).title
+    val description: String get() = text(strings.files).description
+}
 
 object FileExtensions {
     val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp", "bmp", "gif", "ico", "svg")
@@ -28,28 +34,20 @@ object FileExtensions {
     val CREATABLE_FILE_TYPES: List<CreatableFileType> = listOf(
         CreatableFileType(
             extension = "md",
-            name = "Markdown Document (.md)",
-            icon = "📝",
-            description = "Notes, lore, entity links & chapters"
-        ),
+            icon = "📝"
+        ) { it.markdownType },
         CreatableFileType(
             extension = "map",
-            name = "Interactive Map (.map)",
-            icon = "🗺",
-            description = "interactive map with pins and markers"
-        ),
+            icon = "🗺"
+        ) { it.mapType },
         CreatableFileType(
             extension = "txt",
-            name = "Plain Text (.txt)",
-            icon = "📄",
-            description = "Raw unformatted text file"
-        ),
+            icon = "📄"
+        ) { it.textType },
         CreatableFileType(
             extension = "json",
-            name = "JSON Data (.json)",
-            icon = "📋",
-            description = "Structured data or configuration"
-        )
+            icon = "📋"
+        ) { it.jsonType }
     )
 
     fun isImage(extension: String): Boolean = extension.lowercase() in IMAGE_EXTENSIONS

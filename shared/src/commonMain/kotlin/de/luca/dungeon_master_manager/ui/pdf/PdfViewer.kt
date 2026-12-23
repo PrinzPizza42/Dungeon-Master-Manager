@@ -31,6 +31,7 @@ import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.PdfField
 import de.luca.dungeon_master_manager.data.PdfLayout
 import de.luca.dungeon_master_manager.data.PdfTarget
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.openPdfExternally
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import kotlinx.coroutines.Dispatchers
@@ -179,17 +180,17 @@ fun PdfViewer(
                     ToolbarButton("+") { zoomTo(zoom * ZOOM_STEP) }
                     // Named after what the next click does. Compares sizes, because zooming by hand can end up at the same one.
                     if (abs(zoom - widthZoom) > 0.005f) {
-                        ToolbarButton("Seitenbreite") { fitWidth() }
+                        ToolbarButton(strings.pdf.pageWidth) { fitWidth() }
                     } else {
-                        ToolbarButton("Ganze Seite", enabled = wholePageZoom < widthZoom) { fitWholePage() }
+                        ToolbarButton(strings.pdf.wholePage, enabled = wholePageZoom < widthZoom) { fitWholePage() }
                     }
                 }
-                ToolbarButton("Extern öffnen") { openExternally() }
+                ToolbarButton(strings.pdf.openExternally) { openExternally() }
                 PdfMenu(
                     listOf(
-                        PdfMenuItem("Öffnen mit…") { dialog = PdfDialogKind.PROGRAM },
-                        PdfMenuItem("Bearbeitete Kopie übernehmen…") { dialog = PdfDialogKind.COPY },
-                        PdfMenuItem("Versionen…") { dialog = PdfDialogKind.VERSIONS }
+                        PdfMenuItem(strings.pdf.openWith) { dialog = PdfDialogKind.PROGRAM },
+                        PdfMenuItem(strings.pdf.takeOverCopyMenu) { dialog = PdfDialogKind.COPY },
+                        PdfMenuItem(strings.pdf.versionsMenu) { dialog = PdfDialogKind.VERSIONS }
                     ) + menuItems
                 )
             }
@@ -237,7 +238,7 @@ fun PdfViewer(
 private fun PdfMenu(items: List<PdfMenuItem>) {
     var isOpen by remember { mutableStateOf(false) }
     Box {
-        ToolbarButton("Mehr ▾") { isOpen = true }
+        ToolbarButton(strings.pdf.more) { isOpen = true }
         DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
             items.forEach { item ->
                 DropdownMenuItem(text = { Text(item.label) }, onClick = {
@@ -318,17 +319,17 @@ private fun StatusLine(layout: PdfLayout?, hoveredField: PdfField?, problem: Str
     val text = when {
         problem != null -> problem
         layout == null -> ""
-        layout.viewOnlyReason != null -> layout.viewOnlyReason
+        layout.viewOnlyReason != null -> layout.viewOnlyReason.text
         hoveredField?.isPossiblyOutdated == true ->
-            "${hoveredField.name}: lässt sich hier nicht neu berechnen und kann veraltet sein. Öffne das PDF dafür extern."
-        hoveredField?.isCalculated == true -> "${hoveredField.name}: wird automatisch berechnet."
-        hoveredField != null && !hoveredField.isEditable -> "${hoveredField.name}: kann hier nicht bearbeitet werden."
-        hoveredField?.isMultiline == true -> "${hoveredField.name}: Rechtsklick öffnet den großen Editor."
+            strings.pdf.fieldOutdated(hoveredField.name)
+        hoveredField?.isCalculated == true -> strings.pdf.fieldCalculated(hoveredField.name)
+        hoveredField != null && !hoveredField.isEditable -> strings.pdf.fieldNotEditable(hoveredField.name)
+        hoveredField?.isMultiline == true -> strings.pdf.fieldMultiline(hoveredField.name)
         hoveredField != null -> hoveredField.name
         hasOutdatedFields ->
-            "Feld anklicken zum Bearbeiten. Rot markierte Felder lassen sich hier nicht berechnen und können veraltet sein."
-        hasCalculatedFields -> "Feld anklicken zum Bearbeiten. Gelb markierte Felder werden automatisch berechnet."
-        else -> "Feld anklicken zum Bearbeiten."
+            strings.pdf.hintOutdated
+        hasCalculatedFields -> strings.pdf.hintCalculated
+        else -> strings.pdf.hintEdit
     }
     Text(
         text = text,

@@ -1,5 +1,6 @@
 package de.luca.dungeon_master_manager.data
 
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeonmastermanager.database.Entity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -347,7 +348,7 @@ class UniversalSearchService(
                 for (heading in cf.headings) {
                     val hMatch = FuzzyMatcher.match(query, heading.text)
                     if (hMatch != null) {
-                        val scopeLabel = if (cf.scope == SearchScope.PROJECT) "Project" else "Global"
+                        val scopeLabel = if (cf.scope == SearchScope.PROJECT) strings.common.project else strings.common.global
                         val levelHashes = "#".repeat(heading.level)
                         val levelWeight = when (heading.level) {
                             1 -> 1.0
@@ -380,7 +381,7 @@ class UniversalSearchService(
             if (cf.extension == "pdf" && (parsed.typeFilter == null || parsed.typeFilter == SearchItemType.PDF_TEXT)) {
                 val source = sheetOwners[cf.file.absoluteFile.normalize()]?.let { "$it › ${cf.file.name}" } ?: cf.relativePath
                 PdfTextIndex.find(cf.file, query, MAX_MATCHES_PER_PDF).forEachIndexed { index, match ->
-                    val place = listOfNotNull("Page ${match.pageIndex + 1}", match.fieldName).joinToString(" · ")
+                    val place = listOfNotNull(strings.finder.page(match.pageIndex + 1), match.fieldName).joinToString(" · ")
                     results.add(
                         SearchResultItem(
                             id = "pdf::${cf.file.absolutePath}::$index",
@@ -409,7 +410,7 @@ class UniversalSearchService(
                     val score = nameMatch?.score ?: ((pathMatch?.score ?: 0.0) * 0.7)
                     val matchedIndices = nameMatch?.matchedIndices ?: emptyList()
 
-                    val scopeLabel = if (cf.scope == SearchScope.PROJECT) "Project" else "Global"
+                    val scopeLabel = if (cf.scope == SearchScope.PROJECT) strings.common.project else strings.common.global
                     val parentFolder = cf.file.parentFile?.name ?: ""
                     val subtitle = if (parentFolder.isNotEmpty()) "$scopeLabel › $parentFolder" else scopeLabel
 
@@ -444,7 +445,7 @@ class UniversalSearchService(
                     val markerName = when {
                         marker.title.isNotBlank() -> marker.title
                         linkedEntity != null -> linkedEntity.name
-                        else -> "Marker (${marker.id.take(6)})"
+                        else -> "${strings.common.marker} (${marker.id.take(6)})"
                     }
 
                     val markerMatch = FuzzyMatcher.match(query, markerName)
@@ -454,8 +455,8 @@ class UniversalSearchService(
                         val score = markerMatch?.score ?: ((notesMatch?.score ?: 0.0) * 0.7)
                         val matchedIndices = markerMatch?.matchedIndices ?: emptyList()
 
-                        val scopeLabel = if (cf.scope == SearchScope.PROJECT) "Project" else "Global"
-                        val subtitle = "$scopeLabel › Map: ${cf.file.name} › Marker"
+                        val scopeLabel = if (cf.scope == SearchScope.PROJECT) strings.common.project else strings.common.global
+                        val subtitle = "$scopeLabel › ${strings.finder.mapFile(cf.file.name)} › ${strings.common.marker}"
 
                         results.add(
                             SearchResultItem(
@@ -488,8 +489,8 @@ class UniversalSearchService(
 
                 val entMatch = FuzzyMatcher.match(query, ent.name)
                 if (entMatch != null) {
-                    val scopeLabel = if (scope == SearchScope.PROJECT) "Project" else "Global"
-                    val sub = "$scopeLabel › ${ent.type}"
+                    val scopeLabel = if (scope == SearchScope.PROJECT) strings.common.project else strings.common.global
+                    val sub = "$scopeLabel › ${strings.entities.typeName(ent.type)}"
 
                     val thumbFile = ent.imageFilePath?.takeUnless { it.isBlank() }?.let { imgRel ->
                         val base = if (scope == SearchScope.PROJECT) File(projectPath) else ProjectRepository.globalImagesDir
@@ -532,8 +533,8 @@ class UniversalSearchService(
                     SearchResultItem(
                         id = "create_note::$fileName",
                         type = SearchItemType.CREATE_NOTE,
-                        title = "➕ Create note '$fileName' [Shift + Enter]",
-                        subtitle = "Create in project and open in tab",
+                        title = strings.finder.createNoteNamed(fileName),
+                        subtitle = strings.finder.createNoteHint,
                         filePath = File(projectPath, fileName).absolutePath,
                         scope = SearchScope.PROJECT,
                         extension = "md",
@@ -566,13 +567,13 @@ class UniversalSearchService(
         for (tabPath in openTabPaths) {
             val cf = fileMap[tabPath]
             if (cf != null && seenPaths.add(cf.file.absolutePath)) {
-                val scopeLabel = if (cf.scope == SearchScope.PROJECT) "Project" else "Global"
+                val scopeLabel = if (cf.scope == SearchScope.PROJECT) strings.common.project else strings.common.global
                 results.add(
                     SearchResultItem(
                         id = "recent::${cf.file.absolutePath}",
                         type = SearchItemType.FILE,
                         title = cf.file.name,
-                        subtitle = "$scopeLabel (Active tab) › ${cf.relativePath}",
+                        subtitle = "${strings.finder.activeTab(scopeLabel)} › ${cf.relativePath}",
                         filePath = cf.file.absolutePath,
                         relativePath = cf.relativePath,
                         scope = cf.scope,
@@ -593,7 +594,7 @@ class UniversalSearchService(
             .take(8)
 
         for (cf in sortedByModified) {
-            val scopeLabel = if (cf.scope == SearchScope.PROJECT) "Project" else "Global"
+            val scopeLabel = if (cf.scope == SearchScope.PROJECT) strings.common.project else strings.common.global
             results.add(
                 SearchResultItem(
                     id = "recent_mod::${cf.file.absolutePath}",
@@ -617,16 +618,17 @@ class UniversalSearchService(
 
     private fun searchCommands(query: String): List<SearchResultItem> {
         val commands = listOf(
-            Triple("cmd_new_note", "Create new Markdown note", "Creates an empty .md file"),
-            Triple("cmd_new_map", "Create new interactive map", "Creates a new .map file"),
-            Triple("cmd_open_initiative", "Open initiative tracker", "Turn order, hit points and rounds of a fight"),
-            Triple("cmd_open_explorer", "Show project in file manager", "Opens OS file explorer"),
-            Triple("cmd_open_settings", "Open settings", "Opens Grimoire settings window"),
-            Triple("cmd_toggle_battery", "Toggle Battery Saver / Performance mode", "Toggles animations and atmospheric effects")
+            "cmd_new_note" to strings.finder.commandNewNote,
+            "cmd_new_map" to strings.finder.commandNewMap,
+            "cmd_open_initiative" to strings.finder.commandInitiative,
+            "cmd_open_explorer" to strings.finder.commandFileManager,
+            "cmd_open_settings" to strings.finder.commandSettings,
+            "cmd_toggle_battery" to strings.finder.commandBatterySaver
         )
 
         val results = mutableListOf<SearchResultItem>()
-        for ((id, title, desc) in commands) {
+        for ((id, text) in commands) {
+            val (title, desc) = text
             val match = if (query.isEmpty()) FuzzyMatchResult(100.0, emptyList()) else FuzzyMatcher.match(query, title)
             if (match != null) {
                 results.add(

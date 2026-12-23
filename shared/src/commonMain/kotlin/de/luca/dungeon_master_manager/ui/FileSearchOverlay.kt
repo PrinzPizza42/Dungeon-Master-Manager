@@ -39,6 +39,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.*
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.EntityImageLoader
 import de.luca.dungeon_master_manager.ui.components.GrimoireKeyBadge
 import de.luca.dungeon_master_manager.ui.components.openWithSystem
@@ -196,10 +197,10 @@ fun FileSearchOverlay(
 
     fun handleCopyPath(item: SearchResultItem) {
         val path = item.relativePath ?: item.filePath ?: return
-        NotificationCenter.reportingFailure("Pfad konnte nicht kopiert werden") {
+        NotificationCenter.reportingFailure(strings.finder.pathNotCopied) {
             val selection = StringSelection(path)
             Toolkit.getDefaultToolkit().systemClipboard.setContents(selection, selection)
-            NotificationCenter.info("Pfad kopiert: $path")
+            NotificationCenter.info(strings.finder.pathCopied(path))
             onClose()
         }
     }
@@ -216,7 +217,7 @@ fun FileSearchOverlay(
             "[$title]($relPath)"
         }
 
-        NotificationCenter.reportingFailure("Link konnte nicht kopiert werden") {
+        NotificationCenter.reportingFailure(strings.finder.linkNotCopied) {
             val selection = StringSelection(linkText)
             Toolkit.getDefaultToolkit().systemClipboard.setContents(selection, selection)
             onInsertLinkToActiveEditor?.invoke(title, relPath, isImg)
@@ -375,7 +376,7 @@ fun FileSearchOverlay(
                             Box(contentAlignment = Alignment.CenterStart) {
                                 if (query.isEmpty()) {
                                     Text(
-                                        text = "Search files, entities, markers... (e.g. 'e:' entities, 'pin:' markers, 'm:' maps, 'pdf:' PDF text, '@'/'#' headings, '>' commands)",
+                                        text = strings.finder.hint,
                                         style = TextStyle(
                                             color = GrimoireColors.ParchmentDim,
                                             fontSize = 13.sp
@@ -406,17 +407,17 @@ fun FileSearchOverlay(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         ScopePill(
-                            label = "All",
+                            label = strings.finder.all,
                             isSelected = selectedScope == null,
                             onClick = { selectedScope = null }
                         )
                         ScopePill(
-                            label = "Project",
+                            label = strings.common.project,
                             isSelected = selectedScope == SearchScope.PROJECT,
                             onClick = { selectedScope = SearchScope.PROJECT }
                         )
                         ScopePill(
-                            label = "Global",
+                            label = strings.common.global,
                             isSelected = selectedScope == SearchScope.GLOBAL,
                             onClick = { selectedScope = SearchScope.GLOBAL }
                         )
@@ -443,7 +444,7 @@ fun FileSearchOverlay(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "Keine Treffer gefunden",
+                                    text = strings.finder.noResults,
                                     color = GrimoireColors.ParchmentDim,
                                     fontSize = 13.sp
                                 )
@@ -528,13 +529,13 @@ fun FileSearchOverlay(
                     ) {
                         // Enter: Primary Action
                         val primaryLabel = when (selectedItem?.type) {
-                            SearchItemType.CREATE_NOTE -> "Create note"
-                            SearchItemType.ENTITY -> "Open entity"
-                            SearchItemType.COMMAND -> "Execute"
-                            SearchItemType.MAP_MARKER -> "Zoom to marker"
-                            SearchItemType.HEADING -> "Jump to heading"
-                            SearchItemType.PDF_TEXT -> "Open at this place"
-                            else -> "Open in tab"
+                            SearchItemType.CREATE_NOTE -> strings.finder.createNote
+                            SearchItemType.ENTITY -> strings.finder.openEntity
+                            SearchItemType.COMMAND -> strings.finder.execute
+                            SearchItemType.MAP_MARKER -> strings.finder.zoomToMarker
+                            SearchItemType.HEADING -> strings.finder.jumpToHeading
+                            SearchItemType.PDF_TEXT -> strings.finder.openAtPlace
+                            else -> strings.finder.openInTab
                         }
                         ActionBadgeButton(
                             key = "Enter",
@@ -548,25 +549,25 @@ fun FileSearchOverlay(
                         if (selectedItem?.type == SearchItemType.ENTITY) {
                             ActionBadgeButton(
                                 key = "Alt+P",
-                                label = "Popout",
+                                label = strings.finder.popout,
                                 onClick = { handlePopOut(selectedItem) }
                             )
 
                             if (hasValidFilePath) {
                                 ActionBadgeButton(
                                     key = "Alt+E",
-                                    label = "File manager",
+                                    label = strings.finder.fileManager,
                                     onClick = { handleOpenInOsExplorer(selectedItem) }
                                 )
                                 ActionBadgeButton(
                                     key = "Alt+C",
-                                    label = "Copy path",
+                                    label = strings.finder.copyPath,
                                     onClick = { handleCopyPath(selectedItem) }
                                 )
                                 if (onInsertLinkToActiveEditor != null) {
                                     ActionBadgeButton(
                                         key = "Alt+L",
-                                        label = "Insert link",
+                                        label = strings.finder.insertLink,
                                         onClick = { handleInsertLink(selectedItem) }
                                     )
                                 }
@@ -574,34 +575,34 @@ fun FileSearchOverlay(
                         } else if (hasValidFilePath && selectedItem.type != SearchItemType.COMMAND) {
                             ActionBadgeButton(
                                 key = "Alt+E",
-                                label = "File manager",
+                                label = strings.finder.fileManager,
                                 onClick = { handleOpenInOsExplorer(selectedItem) }
                             )
 
                             if (selectedItem.type != SearchItemType.MAP_MARKER && !FileExtensions.isMap(selectedItem.extension)) {
                                 ActionBadgeButton(
                                     key = "Alt+O",
-                                    label = "Default app",
+                                    label = strings.finder.defaultApp,
                                     onClick = { handleOpenInOsDefaultApp(selectedItem) }
                                 )
                             }
 
                             ActionBadgeButton(
                                 key = "Alt+P",
-                                label = "Popout",
+                                label = strings.finder.popout,
                                 onClick = { handlePopOut(selectedItem) }
                             )
 
                             ActionBadgeButton(
                                 key = "Alt+C",
-                                label = "Copy path",
+                                label = strings.finder.copyPath,
                                 onClick = { handleCopyPath(selectedItem) }
                             )
 
                             if (onInsertLinkToActiveEditor != null) {
                                 ActionBadgeButton(
                                     key = "Alt+L",
-                                    label = "Insert link",
+                                    label = strings.finder.insertLink,
                                     onClick = { handleInsertLink(selectedItem) }
                                 )
                             }
@@ -630,7 +631,7 @@ fun FileSearchOverlay(
                     ) {
                         GrimoireKeyBadge(keyLabel = "Esc", fontSize = 10)
                         Text(
-                            text = "Close",
+                            text = strings.common.close,
                             fontSize = 11.sp,
                             color = if (isEscHovered) GrimoireColors.ParchmentLight else GrimoireColors.ParchmentDim,
                             maxLines = 1,
@@ -739,7 +740,7 @@ private fun SearchResultRow(
                     .padding(horizontal = 5.dp, vertical = 2.dp)
             ) {
                 Text(
-                    text = "Marker",
+                    text = strings.common.marker,
                     fontSize = 10.sp,
                     color = GrimoireColors.GoldPrimary,
                     fontWeight = FontWeight.SemiBold
@@ -754,7 +755,7 @@ private fun SearchResultRow(
                     .padding(horizontal = 5.dp, vertical = 2.dp)
             ) {
                 Text(
-                    text = item.entityType ?: "Entity",
+                    text = item.entityType?.let(strings.entities::typeName) ?: strings.entities.entity,
                     fontSize = 10.sp,
                     color = entityColor,
                     fontWeight = FontWeight.SemiBold
@@ -916,7 +917,7 @@ private fun SearchPreviewPane(
 ) {
     if (item == null) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
-            Text("No preview", fontSize = 12.sp, color = GrimoireColors.ParchmentDim)
+            Text(strings.finder.noPreview, fontSize = 12.sp, color = GrimoireColors.ParchmentDim)
         }
         return
     }
@@ -949,7 +950,7 @@ private fun SearchPreviewPane(
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = item.entityType.uppercase(),
+                            text = strings.entities.typeName(item.entityType).uppercase(),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp,
@@ -1092,7 +1093,7 @@ private fun SearchPreviewPane(
         // Markdown / Text Preview Snippet
         if (item.previewSnippet != null) {
             Text(
-                text = if (item.type == SearchItemType.HEADING) "Section preview:" else "Preview:",
+                text = if (item.type == SearchItemType.HEADING) strings.finder.sectionPreview else strings.finder.preview,
                 style = MaterialTheme.typography.labelSmall,
                 color = GrimoireColors.ParchmentMuted,
                 fontWeight = FontWeight.SemiBold
@@ -1117,21 +1118,21 @@ private fun SearchPreviewPane(
         // Entity Information
         if (item.type == SearchItemType.ENTITY) {
             Text(
-                text = "Entity type: ${item.entityType ?: "Unknown"}",
+                text = strings.finder.entityType(item.entityType?.let(strings.entities::typeName) ?: strings.finder.unknownType),
                 style = MaterialTheme.typography.bodySmall,
                 color = GrimoireColors.ParchmentLight,
                 fontSize = 12.sp
             )
             if (!item.filePath.isNullOrBlank()) {
                 Text(
-                    text = "Linked note: ${item.filePath}",
+                    text = strings.finder.linkedNote(item.filePath),
                     style = MaterialTheme.typography.bodySmall,
                     color = GrimoireColors.ParchmentDim,
                     fontSize = 11.sp
                 )
             } else {
                 Text(
-                    text = "No notes file linked to this entity",
+                    text = strings.finder.noLinkedNote,
                     style = MaterialTheme.typography.bodySmall,
                     color = GrimoireColors.ParchmentDim,
                     fontSize = 11.sp
@@ -1145,13 +1146,13 @@ private fun SearchPreviewPane(
             val hashes = "#".repeat(level)
             val fileName = item.filePath?.let { File(it).name } ?: "note"
             Text(
-                text = "Heading level $level ($hashes) in $fileName",
+                text = strings.finder.headingLevel(level, hashes, fileName),
                 style = MaterialTheme.typography.bodySmall,
                 color = GrimoireColors.ParchmentLight,
                 fontSize = 12.sp
             )
             Text(
-                text = "Press Enter to open file at this heading.",
+                text = strings.finder.enterOpensHeading,
                 style = MaterialTheme.typography.bodySmall,
                 color = GrimoireColors.ParchmentDim,
                 fontSize = 11.sp
@@ -1161,7 +1162,7 @@ private fun SearchPreviewPane(
         // Map Information
         if (FileExtensions.isMap(item.extension) && item.type != SearchItemType.MAP_MARKER) {
             Text(
-                text = "Interactive map with pins and markers",
+                text = strings.finder.mapInfo,
                 style = MaterialTheme.typography.bodySmall,
                 color = GrimoireColors.ParchmentLight,
                 fontSize = 12.sp
@@ -1171,14 +1172,14 @@ private fun SearchPreviewPane(
         // Map Marker Information
         if (item.type == SearchItemType.MAP_MARKER) {
             Text(
-                text = "📍 Map Marker",
+                text = strings.finder.mapMarker,
                 style = MaterialTheme.typography.bodySmall,
                 color = GrimoireColors.GoldPrimary,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp
             )
             Text(
-                text = "Press Enter to open map and zoom to this marker.",
+                text = strings.finder.enterOpensMarker,
                 style = MaterialTheme.typography.bodySmall,
                 color = GrimoireColors.ParchmentDim,
                 fontSize = 11.sp

@@ -36,6 +36,7 @@ import androidx.compose.ui.window.Popup
 import de.luca.dungeon_master_manager.data.AppNotification
 import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.NotificationLevel
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
 import kotlinx.coroutines.delay
@@ -147,7 +148,7 @@ private fun NotificationCard(notification: AppNotification, modifier: Modifier =
         IconButton(onClick = { NotificationCenter.dismiss(notification.id) }, modifier = Modifier.size(24.dp)) {
             Icon(
                 Icons.Default.Close,
-                contentDescription = "Schließen",
+                contentDescription = strings.common.close,
                 tint = GrimoireColors.ParchmentMuted,
                 modifier = Modifier.size(14.dp)
             )

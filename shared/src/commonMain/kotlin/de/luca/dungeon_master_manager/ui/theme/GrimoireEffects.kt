@@ -49,6 +49,7 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.imageResource
 import androidx.compose.runtime.collectAsState
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
+import de.luca.dungeon_master_manager.i18n.strings
 
 /**
  * High-performance GPU-accelerated modifier that tiles a seamless texture across any container size,
@@ -337,7 +338,7 @@ fun TabletopFurPelt(
     val peltBitmap = imageResource(Res.drawable.prop_fur_pelt)
     Image(
         bitmap = peltBitmap,
-        contentDescription = "Fur Pelt Rug",
+        contentDescription = strings.decor.furPelt,
         modifier = modifier
             .offset(x = -peekX, y = tableHeight - peltHeight + peekY)
             .requiredSize(peltWidth, peltHeight)
@@ -648,7 +649,7 @@ fun TabletopPropsDeskLayer(
         // 1. Vintage Metal RPG Dice (lower-right desk area)
         Image(
             bitmap = diceBitmap,
-            contentDescription = "RPG Dice",
+            contentDescription = strings.decor.dice,
             modifier = Modifier
                 .offset(x = mapWidth + 24.dp, y = mapHeight - 85.dp)
                 .requiredSize(145.dp, 82.dp)
@@ -661,7 +662,7 @@ fun TabletopPropsDeskLayer(
         // 2. Hammered Ancient Fantasy Coins (bottom-left desk area)
         Image(
             bitmap = coinsBitmap,
-            contentDescription = "Ancient Coins",
+            contentDescription = strings.decor.ancientCoins,
             modifier = Modifier
                 .offset(x = (-95).dp, y = mapHeight - 90.dp)
                 .requiredSize(115.dp, 115.dp)
@@ -674,7 +675,7 @@ fun TabletopPropsDeskLayer(
         // 3. Raven Feather Quill & Vintage Inkwell (left flank on desk)
         Image(
             bitmap = quillBitmap,
-            contentDescription = "Quill and Ink",
+            contentDescription = strings.decor.quill,
             modifier = Modifier
                 .offset(x = (-135).dp, y = (mapHeight * 0.22f) - 60.dp)
                 .requiredSize(155.dp, 155.dp)
@@ -709,7 +710,7 @@ fun TabletopPropsMapAccentsLayer(
         // 4. Crimson Wax Seal (affixed near top edge of the map)
         Image(
             bitmap = sealBitmap,
-            contentDescription = "Wax Seal",
+            contentDescription = strings.decor.waxSeal,
             modifier = Modifier
                 .offset(x = (mapWidth * 0.28f) - 42.dp, y = (-42).dp)
                 .requiredSize(85.dp, 92.dp)
@@ -722,7 +723,7 @@ fun TabletopPropsMapAccentsLayer(
         // 5. Brass Cartographer Compass / Caliper (pinning down top-right corner)
         Image(
             bitmap = compassBitmap,
-            contentDescription = "Cartographer Compass",
+            contentDescription = strings.decor.compass,
             modifier = Modifier
                 .offset(x = mapWidth - 46.dp, y = (-65).dp)
                 .requiredSize(88.dp, 194.dp)

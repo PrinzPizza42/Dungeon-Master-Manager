@@ -21,6 +21,7 @@ import de.luca.dungeon_master_manager.data.Combatant
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.Encounter
 import de.luca.dungeon_master_manager.data.NotificationCenter
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.rememberEntityViewModel
 import de.luca.dungeon_master_manager.ui.pdf.*
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
@@ -47,10 +48,10 @@ class EncounterState(projectPath: String) {
         } catch (_: FileNotFoundException) {
             Encounter()
         } catch (e: IOException) {
-            NotificationCenter.error("Der gespeicherte Kampf konnte nicht gelesen werden", e)
+            NotificationCenter.error(strings.initiative.fightNotRead, e)
             Encounter()
         } catch (e: SerializationException) {
-            NotificationCenter.error("Der gespeicherte Kampf ist beschädigt", e)
+            NotificationCenter.error(strings.initiative.fightDamaged, e)
             Encounter()
         }
     }
@@ -81,12 +82,12 @@ fun InitiativeScreen(projectPath: String, onOpenEntity: (String) -> Unit) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Runde ${encounter.round}",
+                        strings.initiative.round(encounter.round),
                         style = MaterialTheme.typography.titleLarge,
                         color = GrimoireColors.GoldPrimary,
                         modifier = Modifier.weight(1f)
                     )
-                    ToolbarButton("Zurück", enabled = encounter.activeId != null) { state.update { it.previousTurn() } }
+                    ToolbarButton(strings.initiative.back, enabled = encounter.activeId != null) { state.update { it.previousTurn() } }
                     Button(
                         onClick = { state.update { it.nextTurn() } },
                         enabled = encounter.order.any { it.initiative != null },
@@ -94,7 +95,7 @@ fun InitiativeScreen(projectPath: String, onOpenEntity: (String) -> Unit) {
                         colors = ButtonDefaults.buttonColors(containerColor = GrimoireColors.GoldPrimary, contentColor = GrimoireColors.Background),
                         modifier = Modifier.height(32.dp)
                     ) {
-                        Text(if (encounter.activeId == null) "Kampf starten" else "Nächster Zug")
+                        Text(if (encounter.activeId == null) strings.initiative.start else strings.initiative.nextTurn)
                     }
                 }
                 @OptIn(ExperimentalLayoutApi::class)
@@ -102,11 +103,11 @@ fun InitiativeScreen(projectPath: String, onOpenEntity: (String) -> Unit) {
                     AddCharacterButton(entities.filter { entity -> entity.type == "PC" && encounter.order.none { it.entityId == entity.id } }) { added ->
                         state.update { it.add(added.map { entity -> Combatant(name = entity.name, entityId = entity.id) }) }
                     }
-                    ToolbarButton("+ Gegner") { isAddingEnemies = !isAddingEnemies }
-                    ToolbarButton("Gegner würfeln", enabled = encounter.order.any { it.entityId == null && it.initiative == null }) {
+                    ToolbarButton(strings.initiative.addEnemies) { isAddingEnemies = !isAddingEnemies }
+                    ToolbarButton(strings.initiative.rollEnemies, enabled = encounter.order.any { it.entityId == null && it.initiative == null }) {
                         state.update { it.rollForEnemies() }
                     }
-                    if (encounter.order.isNotEmpty()) ConfirmButton("Kampf beenden", "Gegner entfernen?") { state.update { it.end() } }
+                    if (encounter.order.isNotEmpty()) ConfirmButton(strings.initiative.end, strings.initiative.endQuestion) { state.update { it.end() } }
                 }
                 if (isAddingEnemies) EnemyForm { name, count, bonus, armorClass, hp ->
                     state.update { it.addEnemies(name, count, bonus, armorClass, hp) }
@@ -116,7 +117,7 @@ fun InitiativeScreen(projectPath: String, onOpenEntity: (String) -> Unit) {
 
             if (encounter.order.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Text("Füge Charaktere und Gegner hinzu und trage die Initiative ein.", color = GrimoireColors.ParchmentMuted)
+                    Text(strings.initiative.empty, color = GrimoireColors.ParchmentMuted)
                 }
             } else {
                 LazyColumn(contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -142,13 +143,13 @@ fun InitiativeScreen(projectPath: String, onOpenEntity: (String) -> Unit) {
 private fun AddCharacterButton(available: List<Entity>, onAdd: (List<Entity>) -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
     Box {
-        ToolbarButton("+ Charakter", enabled = available.isNotEmpty()) { isOpen = true }
+        ToolbarButton(strings.initiative.addCharacter, enabled = available.isNotEmpty()) { isOpen = true }
         DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
             fun add(entities: List<Entity>) {
                 isOpen = false
                 onAdd(entities)
             }
-            if (available.size > 1) DropdownMenuItem(text = { Text("Alle hinzufügen") }, onClick = { add(available) })
+            if (available.size > 1) DropdownMenuItem(text = { Text(strings.initiative.addAll) }, onClick = { add(available) })
             available.forEach { entity -> DropdownMenuItem(text = { Text(entity.name) }, onClick = { add(listOf(entity)) }) }
         }
     }
@@ -171,12 +172,12 @@ private fun EnemyForm(onAdd: (name: String, count: Int, bonus: Int, armorClass: 
         hp = ""
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        SmallField(name, { name = it }, "Name", Modifier.weight(1f), ::add)
-        SmallField(count, { count = numberInput(it) }, "Anzahl", Modifier.width(62.dp), ::add)
-        SmallField(bonus, { bonus = numberInput(it, isSigned = true) }, "Bonus", Modifier.width(58.dp), ::add)
-        SmallField(armorClass, { armorClass = numberInput(it) }, "RK", Modifier.width(44.dp), ::add)
-        SmallField(hp, { hp = numberInput(it) }, "TP", Modifier.width(48.dp), ::add)
-        ToolbarButton("Hinzufügen", enabled = name.isNotBlank()) { add() }
+        SmallField(name, { name = it }, strings.common.name, Modifier.weight(1f), ::add)
+        SmallField(count, { count = numberInput(it) }, strings.initiative.count, Modifier.width(62.dp), ::add)
+        SmallField(bonus, { bonus = numberInput(it, isSigned = true) }, strings.initiative.bonus, Modifier.width(58.dp), ::add)
+        SmallField(armorClass, { armorClass = numberInput(it) }, strings.initiative.armorClass, Modifier.width(44.dp), ::add)
+        SmallField(hp, { hp = numberInput(it) }, strings.initiative.hitPoints, Modifier.width(48.dp), ::add)
+        ToolbarButton(strings.initiative.add, enabled = name.isNotBlank()) { add() }
     }
 }
 
@@ -209,11 +210,11 @@ private fun CombatantRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        CommitField(combatant.initiative?.toString().orEmpty(), "Ini", Modifier.width(46.dp), { numberInput(it, isSigned = true) }) { text ->
+        CommitField(combatant.initiative?.toString().orEmpty(), strings.initiative.initiativeShort, Modifier.width(46.dp), { numberInput(it, isSigned = true) }) { text ->
             onUpdate { it.copy(initiative = text.toIntOrNull()) }
         }
         if (combatant.initiative == null) {
-            ToolbarButton("Würfeln") { onUpdate { it.copy(initiative = Random.nextInt(1, 21) + it.bonus) } }
+            ToolbarButton(strings.initiative.roll) { onUpdate { it.copy(initiative = Random.nextInt(1, 21) + it.bonus) } }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
@@ -229,12 +230,12 @@ private fun CombatantRow(
                 },
                 modifier = if (entity != null) Modifier.clickable { onOpenEntity(entity.name) } else Modifier
             )
-            CommitField(combatant.notes, "Notiz oder Zustand", Modifier.fillMaxWidth(), { it.take(120) }) { text ->
+            CommitField(combatant.notes, strings.initiative.notesHint, Modifier.fillMaxWidth(), { it.take(120) }) { text ->
                 onUpdate { it.copy(notes = text) }
             }
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            (values?.armorClass ?: combatant.armorClass)?.let { Text("RK $it", fontSize = 13.sp, color = GrimoireColors.ParchmentMuted) }
+            (values?.armorClass ?: combatant.armorClass)?.let { Text(strings.pdf.armorClass(it), fontSize = 13.sp, color = GrimoireColors.ParchmentMuted) }
             val hp = combatant.hp
             when {
                 sheet != null && values?.hp != null ->

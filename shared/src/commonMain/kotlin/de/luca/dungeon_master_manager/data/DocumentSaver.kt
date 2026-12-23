@@ -1,5 +1,6 @@
 package de.luca.dungeon_master_manager.data
 
+import de.luca.dungeon_master_manager.i18n.strings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -141,7 +142,7 @@ object DocumentSaver {
      */
     suspend fun <T> withSavedFile(path: String, block: (File) -> T): T = withContext(Dispatchers.IO) {
         diskLock.withLock {
-            writePending(keyOf(path))?.let { throw IOException("Die letzten Änderungen konnten nicht gespeichert werden: ${it.message}") }
+            writePending(keyOf(path))?.let { throw IOException(strings.errors.lastChangesNotSaved(it.message)) }
             block(File(path))
         }
     }
@@ -155,7 +156,7 @@ object DocumentSaver {
     suspend fun <T> relocate(from: String, to: String, move: suspend () -> T): T = withContext(Dispatchers.IO) {
         diskLock.withLock {
             val failures = pendingKeys().filter { isSameOrInside(it, from) }.mapNotNull { writePending(it) }
-            if (failures.isNotEmpty()) throw IOException("Unsaved changes could not be written")
+            if (failures.isNotEmpty()) throw IOException(strings.errors.unsavedChangesNotWritten)
             move().also {
                 PdfHistory.onMoved(File(from), File(to))
                 dropPending(to)

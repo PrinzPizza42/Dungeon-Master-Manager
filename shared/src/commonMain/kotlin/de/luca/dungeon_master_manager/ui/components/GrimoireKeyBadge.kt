@@ -13,6 +13,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.KeybindingRegistry
+import de.luca.dungeon_master_manager.i18n.shortcutLabel
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 
 @Composable
@@ -37,7 +39,7 @@ fun GrimoireKeyBadge(
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = keyLabel,
+            text = shortcutLabel(keyLabel),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             fontSize = fontSize.sp,
@@ -56,7 +58,7 @@ fun GrimoireShortcutDisplay(
     val tokens = KeybindingRegistry.parseShortcutTokens(shortcutString)
     if (tokens.isEmpty()) {
         Text(
-            text = "Unbound",
+            text = strings.settings.unbound,
             style = MaterialTheme.typography.labelSmall,
             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
             fontSize = 11.sp,

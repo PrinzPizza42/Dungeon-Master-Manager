@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import de.luca.dungeon_master_manager.data.EditorTab
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.TabItem
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import java.awt.Window
@@ -105,7 +106,7 @@ fun EditorUnifiedTopBar(
                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
             ) {
                 Text(
-                    "← Campaigns",
+                    strings.files.backToCampaigns,
                     style = MaterialTheme.typography.bodyMedium,
                     color = GrimoireColors.ParchmentMuted
                 )
@@ -138,7 +139,7 @@ fun EditorUnifiedTopBar(
                 ) {
                     Icon(
                         imageVector = if (isExplorerVisible) Icons.Default.ChevronLeft else Icons.Default.ChevronRight,
-                        contentDescription = if (isExplorerVisible) "Hide Explorer" else "Show Explorer",
+                        contentDescription = if (isExplorerVisible) strings.files.hideExplorer else strings.files.showExplorer,
                         tint = if (isExplorerVisible) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentMuted,
                         modifier = Modifier.size(16.dp)
                     )

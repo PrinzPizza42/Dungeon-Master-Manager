@@ -1,5 +1,7 @@
 package de.luca.dungeon_master_manager.data
 
+import de.luca.dungeon_master_manager.i18n.PdfStrings
+import de.luca.dungeon_master_manager.i18n.strings
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.cos.COSDictionary
 import org.apache.pdfbox.cos.COSName
@@ -29,6 +31,18 @@ import java.io.IOException
 import java.util.IdentityHashMap
 import java.util.logging.Level
 import java.util.logging.Logger
+
+/** Why a PDF cannot be filled in here. */
+enum class ViewOnlyReason(private val textIn: (PdfStrings) -> String) {
+    NO_FIELDS({ it.noFields }),
+    ENCRYPTED({ it.encrypted }),
+    SIGNED({ it.signed }),
+    XFA_FORM({ it.xfaForm }),
+    TOO_LARGE({ it.tooLarge }),
+    WRITE_PROTECTED({ it.writeProtected });
+
+    val text: String get() = textIn(strings.pdf)
+}
 
 enum class PdfFieldKind { TEXT, TOGGLE, CHOICE }
 
@@ -71,18 +85,18 @@ data class PdfLayout(
     val pages: List<PdfPage>,
     val fields: Map<String, PdfField>,
     /** Why no field can be edited, or null if the form can be filled in. */
-    val viewOnlyReason: String?
+    val viewOnlyReason: ViewOnlyReason?
 )
 
 /** An open PDF and its form fields. Not thread safe. */
 class PdfForm private constructor(
     private val document: PDDocument,
-    private val fileRestriction: String?
+    private val fileRestriction: ViewOnlyReason?
 ) : Closeable {
     private val acroForm: PDAcroForm? = document.documentCatalog.acroForm
     private val renderer = PdfPageRenderer(document)
     private val charsByFont = HashMap<COSName, Set<Char>>()
-    private val viewOnlyReason: String? = findViewOnlyReason()
+    private val viewOnlyReason: ViewOnlyReason? = findViewOnlyReason()
     private val scripts: PdfScripts? = acroForm?.let { PdfScripts(document, it) }
     /** Calculated fields whose script fails, or null if that is not known yet. */
     private var failedCalculations: Set<String>? = null
@@ -152,7 +166,7 @@ class PdfForm private constructor(
     private fun setValue(fieldName: String, value: String) {
         fieldBeingSet = fieldName
         val field = acroForm?.getField(fieldName)
-            ?: throw IOException("Das Formularfeld '$fieldName' fehlt in der Datei")
+            ?: throw IOException(strings.pdf.fieldMissing(fieldName))
         if (field is PDComboBox) {
             // PDFBox would draw the stored value, but the form is meant to show its label
             val label = optionsOf(field).firstOrNull { it.value == value }?.label ?: value
@@ -190,11 +204,11 @@ class PdfForm private constructor(
     private fun terminalFields(): List<PDTerminalField> =
         acroForm?.fieldTree?.filterIsInstance<PDTerminalField>().orEmpty()
 
-    private fun findViewOnlyReason(): String? = when {
-        terminalFields().isEmpty() -> "Dieses PDF hat keine ausfüllbaren Felder."
-        document.isEncrypted -> "Dieses PDF ist geschützt und kann hier nur angesehen werden."
-        document.signatureDictionaries.isNotEmpty() -> "Dieses PDF ist signiert. Änderungen würden die Signatur ungültig machen."
-        acroForm!!.hasXFA() -> "Diese Formularart (XFA) kann hier nur angesehen werden."
+    private fun findViewOnlyReason(): ViewOnlyReason? = when {
+        terminalFields().isEmpty() -> ViewOnlyReason.NO_FIELDS
+        document.isEncrypted -> ViewOnlyReason.ENCRYPTED
+        document.signatureDictionaries.isNotEmpty() -> ViewOnlyReason.SIGNED
+        acroForm!!.hasXFA() -> ViewOnlyReason.XFA_FORM
         else -> fileRestriction
     }
 
@@ -315,19 +329,19 @@ class PdfForm private constructor(
         fun open(file: File): PdfForm = try {
             if (file.length() > MAX_EDITABLE_BYTES) {
                 // Rulebooks can be larger than the memory available for loading them completely
-                PdfForm(Loader.loadPDF(file), "Dieses PDF ist sehr groß und kann hier nur angesehen werden.")
+                PdfForm(Loader.loadPDF(file), ViewOnlyReason.TOO_LARGE)
             } else {
                 // Read completely, so that the open viewer does not lock the file on Windows
-                PdfForm(Loader.loadPDF(file.readBytes()), if (file.canWrite()) null else "Diese Datei ist schreibgeschützt.")
+                PdfForm(Loader.loadPDF(file.readBytes()), if (file.canWrite()) null else ViewOnlyReason.WRITE_PROTECTED)
             }
         } catch (_: InvalidPasswordException) {
-            throw IOException("Das PDF ist mit einem Passwort geschützt.")
+            throw IOException(strings.pdf.passwordProtected)
         }
 
         /** Sets [values] in the current version of [file]. Apart from calculated fields, everything else stays as it is. */
         fun update(file: File, values: Map<String, String>) {
             val updated = open(file).use { form ->
-                form.viewOnlyReason?.let { throw IOException(it) }
+                form.viewOnlyReason?.let { throw IOException(it.text) }
                 form.setValues(values)
                 form.toByteArray()
             }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.luca.dungeon_master_manager.data.ProjectInfo
 import de.luca.dungeon_master_manager.data.ProjectRepository
+import de.luca.dungeon_master_manager.i18n.strings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -52,7 +53,7 @@ class ProjectLauncherViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 val isDeleted = repository.deleteProject(project)
-                if (!isDeleted) _error.value = "Some files of '${project.config.name}' could not be deleted"
+                if (!isDeleted) _error.value = strings.launcher.notFullyDeleted(project.config.name)
                 loadProjects()
             } catch (e: Exception) {
                 _error.value = e.message

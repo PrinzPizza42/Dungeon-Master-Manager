@@ -1,5 +1,6 @@
 package de.luca.dungeon_master_manager.data
 
+import de.luca.dungeon_master_manager.i18n.strings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,9 +92,9 @@ object NotificationCenter {
             DocumentSaver.failures.collect { failure ->
                 show(
                     level = NotificationLevel.ERROR,
-                    message = "'${File(failure.path).name}' konnte nicht gespeichert werden: ${failure.message}",
+                    message = strings.errors.couldNotSave(File(failure.path).name, failure.message),
                     key = saveKey(failure.path),
-                    action = NotificationAction("Erneut versuchen") {
+                    action = NotificationAction(strings.common.retry) {
                         this@coroutineScope.launch { DocumentSaver.flush(failure.path) }
                     }
                 )
@@ -107,15 +108,15 @@ object NotificationCenter {
 
 /** What went wrong. The message of file system errors is often only the path, which does not explain anything. */
 fun Throwable.reason(): String = when (this) {
-    is AccessDeniedException -> "Zugriff verweigert"
-    is NoSuchFileException -> "Datei oder Ordner nicht gefunden"
+    is AccessDeniedException -> strings.errors.accessDenied
+    is NoSuchFileException -> strings.errors.notFound
     is FileSystemException -> reason ?: toString()
     else -> message ?: toString()
 }
 
-/** "'a.md', 'b.md' und 3 weitere" */
+/** "'a.md', 'b.md' and 3 more" */
 fun quotedNames(names: List<String>, limit: Int = 3): String {
     val shown = names.take(limit).joinToString { "'$it'" }
     val hiddenCount = names.size - limit
-    return if (hiddenCount > 0) "$shown und $hiddenCount weitere" else shown
+    return if (hiddenCount > 0) "$shown ${strings.common.andMore(hiddenCount)}" else shown
 }

@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 
@@ -107,12 +108,12 @@ fun MarkdownTimelineSidebar(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Toc,
-                        contentDescription = "Timeline",
+                        contentDescription = strings.editor.timeline,
                         tint = GrimoireColors.GoldPrimary,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        "TIMELINE",
+                        strings.editor.timelineTitle,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = GrimoireColors.GoldPrimary,
@@ -133,7 +134,7 @@ fun MarkdownTimelineSidebar(
                 ) {
                     Icon(
                         imageVector = Icons.Default.ChevronRight,
-                        contentDescription = "Hide Timeline",
+                        contentDescription = strings.editor.hideTimeline,
                         tint = GrimoireColors.ParchmentMuted,
                         modifier = Modifier.size(18.dp)
                     )
@@ -160,14 +161,14 @@ fun MarkdownTimelineSidebar(
                             modifier = Modifier.size(32.dp)
                         )
                         Text(
-                            "No headings found",
+                            strings.editor.noHeadings,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
                             color = GrimoireColors.ParchmentDim,
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            "Use '# Heading' in your notes to build an outline timeline.",
+                            strings.editor.noHeadingsHint,
                             style = MaterialTheme.typography.labelSmall,
                             color = GrimoireColors.ParchmentDim.copy(alpha = 0.75f),
                             textAlign = TextAlign.Center,

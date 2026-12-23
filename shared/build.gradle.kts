@@ -48,4 +48,6 @@ tasks.withType<Test> {
     systemProperty("java.awt.headless", "true")
     // Keep tests away from the real ~/.dungeon-master-manager
     systemProperty("user.home", layout.buildDirectory.dir("test-home").get().asFile.absolutePath)
+    // Same texts on every computer. Tests that need German select it themselves
+    systemProperty("user.language", "en")
 }

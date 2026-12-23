@@ -41,6 +41,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dungeonmastermanager.database.Entity
 import de.luca.dungeon_master_manager.data.MapMarker
+import de.luca.dungeon_master_manager.i18n.I18n
+import de.luca.dungeon_master_manager.i18n.Strings
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.EntityImageLoader
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
@@ -50,16 +53,30 @@ import java.io.File
 
 val MAP_MARKER_SIDEBAR_WIDTH = 350.dp
 
-enum class MarkerFilterCategory(val label: String) {
-    ALL("All"),
-    ENTITIES("Entities"),
-    PINS("Pins")
+enum class MarkerFilterCategory(private val text: (Strings) -> String) {
+    ALL({ it.map.filterAll }),
+    ENTITIES({ it.entities.entities }),
+    PINS({ it.map.pins });
+
+    val label: String get() = text(strings)
 }
 
-enum class MarkerSortOrder(val label: String) {
-    VISIBLE_FIRST("Visible First"),
-    NAME_ASC("Name (A–Z)"),
-    NAME_DESC("Name (Z–A)")
+enum class MarkerSortOrder(private val text: (Strings) -> String) {
+    VISIBLE_FIRST({ it.map.sortVisibleFirst }),
+    NAME_ASC({ it.map.sortNameAscending }),
+    NAME_DESC({ it.map.sortNameDescending });
+
+    val label: String get() = text(strings)
+}
+
+// Identify groups of markers. Entities are grouped by their type.
+private const val PINS_GROUP = "Pins"
+private const val UNKNOWN_ENTITIES_GROUP = "Entity"
+
+private fun groupTitle(group: String): String = when (group) {
+    PINS_GROUP -> strings.map.pins
+    UNKNOWN_ENTITIES_GROUP -> strings.entities.entity
+    else -> strings.entities.typeName(group)
 }
 
 data class SidebarMarkerItem(
@@ -132,7 +149,7 @@ fun MapMarkerSidebar(
     }
 
     // Build items with icons and colors
-    val allItems = remember(markers, entityById, iconsLoadedTrigger, projectPath) {
+    val allItems = remember(markers, entityById, iconsLoadedTrigger, projectPath, I18n.language) {
         markers.map { marker ->
             var markerColor = Color.Red
             var linkedEnt: Entity? = null
@@ -162,13 +179,13 @@ fun MapMarkerSidebar(
             } else null
 
             val title = if (marker.isEntityLinked) {
-                entityName ?: "Unknown Entity"
+                entityName ?: strings.entities.unknownEntity
             } else {
-                marker.title.takeUnless { it.isNullOrBlank() } ?: "Custom Pin"
+                marker.title.takeUnless { it.isNullOrBlank() } ?: strings.map.customPin
             }
 
             val subtitle = if (marker.isEntityLinked) {
-                linkedEnt?.type
+                linkedEnt?.let { strings.entities.typeName(it.type) }
             } else {
                 marker.notes?.takeUnless { it.isBlank() }
             }
@@ -177,7 +194,7 @@ fun MapMarkerSidebar(
                 marker = marker,
                 title = title,
                 subtitle = subtitle,
-                entityTypeName = linkedEnt?.type,
+                entityTypeName = linkedEnt?.let { strings.entities.typeName(it.type) },
                 color = markerColor,
                 iconBitmap = iconBmp,
                 tokenBitmap = tokenBmp,
@@ -213,9 +230,9 @@ fun MapMarkerSidebar(
         val groups = LinkedHashMap<String, MutableList<SidebarMarkerItem>>()
         for (item in filteredItems) {
             val categoryName = if (item.isEntityLinked) {
-                item.linkedEntity?.type?.takeUnless { it.isBlank() } ?: "Entity"
+                item.linkedEntity?.type?.takeUnless { it.isBlank() } ?: UNKNOWN_ENTITIES_GROUP
             } else {
-                "Pins"
+                PINS_GROUP
             }
             groups.getOrPut(categoryName) { mutableListOf() }.add(item)
         }
@@ -274,7 +291,7 @@ fun MapMarkerSidebar(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Map Markers",
+                    text = strings.map.mapMarkers,
                     color = GrimoireColors.GoldPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp
@@ -306,7 +323,7 @@ fun MapMarkerSidebar(
                     ) {
                         Icon(
                             imageVector = if (allMarkersHidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = if (allMarkersHidden) "Show all markers on map" else "Hide all markers on map",
+                            contentDescription = if (allMarkersHidden) strings.map.showAllMarkers else strings.map.hideAllMarkers,
                             tint = if (allMarkersHidden) GrimoireColors.ParchmentDim else GrimoireColors.GoldPrimary,
                             modifier = Modifier.size(17.dp)
                         )
@@ -319,7 +336,7 @@ fun MapMarkerSidebar(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Close Sidebar",
+                        contentDescription = strings.map.closeSidebar,
                         tint = GrimoireColors.ParchmentMuted,
                         modifier = Modifier.size(18.dp)
                     )
@@ -359,7 +376,7 @@ fun MapMarkerSidebar(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Search,
-                            contentDescription = "Search",
+                            contentDescription = strings.common.search,
                             tint = if (isSearchFocused) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentMuted,
                             modifier = Modifier.size(16.dp)
                         )
@@ -370,7 +387,7 @@ fun MapMarkerSidebar(
                         ) {
                             if (searchQuery.isEmpty()) {
                                 Text(
-                                    text = "Search markers...",
+                                    text = strings.map.searchMarkers,
                                     color = GrimoireColors.ParchmentDim,
                                     fontSize = 13.sp
                                 )
@@ -396,7 +413,7 @@ fun MapMarkerSidebar(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Clear",
+                                    contentDescription = strings.common.clear,
                                     tint = GrimoireColors.ParchmentMuted,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -463,13 +480,13 @@ fun MapMarkerSidebar(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.Sort,
-                                    contentDescription = "Sort order",
+                                    contentDescription = strings.map.sortOrder,
                                     tint = GrimoireColors.GoldPrimary,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
                                     text = when (sortOrder) {
-                                        MarkerSortOrder.VISIBLE_FIRST -> "Visible"
+                                        MarkerSortOrder.VISIBLE_FIRST -> strings.map.sortVisibleShort
                                         MarkerSortOrder.NAME_ASC -> "A–Z"
                                         MarkerSortOrder.NAME_DESC -> "Z–A"
                                     },
@@ -518,7 +535,7 @@ fun MapMarkerSidebar(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (markers.isEmpty()) "No markers placed on this map yet." else "No markers match your search.",
+                        text = if (markers.isEmpty()) strings.map.noMarkers else strings.map.noMatchingMarkers,
                         color = GrimoireColors.ParchmentMuted,
                         fontSize = 13.sp
                     )
@@ -563,13 +580,13 @@ fun MapMarkerSidebar(
                                 ) {
                                     Icon(
                                         imageVector = if (isExpanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
-                                        contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                        contentDescription = if (isExpanded) strings.common.collapse else strings.common.expand,
                                         tint = GrimoireColors.GoldPrimary,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        text = categoryName,
+                                        text = groupTitle(categoryName),
                                         color = GrimoireColors.GoldPrimary,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp
@@ -601,7 +618,7 @@ fun MapMarkerSidebar(
                                     ) {
                                         Icon(
                                             imageVector = if (allCategoryHidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                            contentDescription = if (allCategoryHidden) "Show all in $categoryName" else "Hide all in $categoryName",
+                                            contentDescription = if (allCategoryHidden) strings.map.showAllIn(groupTitle(categoryName)) else strings.map.hideAllIn(groupTitle(categoryName)),
                                             tint = when {
                                                 allCategoryHidden -> GrimoireColors.ParchmentDim
                                                 allCategoryVisible -> GrimoireColors.GoldPrimary
@@ -711,7 +728,7 @@ fun MapMarkerSidebar(
                                                     border = BorderStroke(0.5.dp, GrimoireColors.BorderBronzeSubtle)
                                                 ) {
                                                     Text(
-                                                        text = "Hidden",
+                                                        text = strings.map.hidden,
                                                         color = GrimoireColors.ParchmentDim,
                                                         fontSize = 8.sp,
                                                         fontWeight = FontWeight.SemiBold,
@@ -772,7 +789,7 @@ fun MapMarkerSidebar(
                                         ) {
                                             Icon(
                                                 imageVector = if (isHidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                                contentDescription = if (isHidden) "Show on Map" else "Hide on Map",
+                                                contentDescription = if (isHidden) strings.map.showOnMap else strings.map.hideOnMap,
                                                 tint = if (isHidden) GrimoireColors.ParchmentDim else GrimoireColors.GoldPrimary,
                                                 modifier = Modifier.size(14.dp)
                                             )
@@ -785,7 +802,7 @@ fun MapMarkerSidebar(
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Default.OpenInFull,
-                                                    contentDescription = "Open Popout",
+                                                    contentDescription = strings.map.openPopout,
                                                     tint = GrimoireColors.GoldPrimary,
                                                     modifier = Modifier.size(13.dp)
                                                 )
@@ -798,7 +815,7 @@ fun MapMarkerSidebar(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Edit,
-                                                contentDescription = "Edit Marker",
+                                                contentDescription = strings.map.editMarker,
                                                 tint = GrimoireColors.ParchmentMuted,
                                                 modifier = Modifier.size(13.dp)
                                             )

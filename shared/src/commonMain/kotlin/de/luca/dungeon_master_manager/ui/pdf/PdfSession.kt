@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.PdfForm
 import de.luca.dungeon_master_manager.data.PdfLayout
+import de.luca.dungeon_master_manager.i18n.strings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +56,7 @@ class PdfSession(private val file: File) {
                 if (file.isFile) file.lastModified() to file.length() else null
             }
             if (version == null) {
-                state = PdfViewState.Failed("Datei nicht gefunden: ${file.path}")
+                state = PdfViewState.Failed(strings.pdf.fileNotFound(file.path))
             } else if (version != loadedVersion) {
                 load()
             }
@@ -77,7 +78,7 @@ class PdfSession(private val file: File) {
         } catch (e: Exception) {
             // Another program may still be writing the file, so keep showing the last good version
             if (state !is PdfViewState.Open) {
-                state = PdfViewState.Failed("Das PDF konnte nicht gelesen werden: ${e.message ?: e}")
+                state = PdfViewState.Failed(strings.pdf.notRead(e.message ?: e.toString()))
             }
         }
     }

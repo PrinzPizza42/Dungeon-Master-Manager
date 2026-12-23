@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import de.luca.dungeon_master_manager.data.*
+import de.luca.dungeon_master_manager.i18n.I18n
 import de.luca.dungeon_master_manager.ui.components.NotificationHost
 import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
 import de.luca.dungeon_master_manager.viewmodel.ProjectEditorViewModel
@@ -27,12 +28,14 @@ class NotificationTest {
 
     @BeforeTest
     fun setUp() {
+        I18n.use("de")
         dir = Files.createTempDirectory("dmm_notification_test").toFile()
         clear()
     }
 
     @AfterTest
     fun tearDown() {
+        I18n.use(null)
         dir.deleteRecursively()
         clear()
     }

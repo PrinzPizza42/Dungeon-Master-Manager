@@ -38,6 +38,7 @@ import de.luca.dungeon_master_manager.colorElement
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
 import de.luca.dungeon_master_manager.data.NotificationCenter
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.rememberEntityImage
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
@@ -96,7 +97,7 @@ fun EntityManagerDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "Entity Bestiary & Dramatis Personae",
+                        strings.entities.dialogTitle,
                         style = MaterialTheme.typography.titleLarge,
                         color = GrimoireColors.GoldPrimary
                     )
@@ -113,7 +114,7 @@ fun EntityManagerDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.List,
-                                contentDescription = "List View",
+                                contentDescription = strings.entities.listView,
                                 tint = if (viewMode == EntityViewMode.LIST) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentMuted
                             )
                         }
@@ -126,7 +127,7 @@ fun EntityManagerDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.GridView,
-                                contentDescription = "Gallery View",
+                                contentDescription = strings.entities.galleryView,
                                 tint = if (viewMode == EntityViewMode.GRID) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentMuted
                             )
                         }
@@ -134,7 +135,7 @@ fun EntityManagerDialog(
                         IconButton(onClick = onDismiss) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Close",
+                                contentDescription = strings.common.close,
                                 tint = GrimoireColors.ParchmentMuted
                             )
                         }
@@ -158,7 +159,7 @@ fun EntityManagerDialog(
                             onClick = { selectedTab = 0 },
                             text = {
                                 Text(
-                                    "Project Entities",
+                                    strings.entities.projectEntities,
                                     color = if (selectedTab == 0) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentMuted,
                                     fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal
                                 )
@@ -169,7 +170,7 @@ fun EntityManagerDialog(
                             onClick = { selectedTab = 1 },
                             text = {
                                 Text(
-                                    "Global Entities",
+                                    strings.entities.globalEntities,
                                     color = if (selectedTab == 1) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentMuted,
                                     fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal
                                 )
@@ -187,7 +188,7 @@ fun EntityManagerDialog(
 
                     if (entitiesToShow.isEmpty()) {
                         Text(
-                            "No entities recorded yet.",
+                            strings.entities.none,
                             modifier = Modifier.align(Alignment.Center),
                             color = GrimoireColors.ParchmentMuted
                         )
@@ -198,7 +199,7 @@ fun EntityManagerDialog(
                                 grouped.forEach { (type, entities) ->
                                     item {
                                         Text(
-                                            text = type.uppercase(),
+                                            text = strings.entities.typeName(type).uppercase(),
                                             style = MaterialTheme.typography.titleSmall,
                                             color = GrimoireColors.GoldPrimary,
                                             fontWeight = FontWeight.Bold,
@@ -239,7 +240,7 @@ fun EntityManagerDialog(
                                 grouped.forEach { (type, entities) ->
                                     item(span = { GridItemSpan(maxLineSpan) }) {
                                         Text(
-                                            text = type.uppercase(),
+                                            text = strings.entities.typeName(type).uppercase(),
                                             style = MaterialTheme.typography.titleSmall,
                                             color = GrimoireColors.GoldPrimary,
                                             fontWeight = FontWeight.Bold,
@@ -292,7 +293,7 @@ fun EntityManagerDialog(
                         ),
                         shape = RoundedCornerShape(6.dp)
                     ) {
-                        Text("+ Create Entity", fontWeight = FontWeight.Bold)
+                        Text(strings.entities.createEntity, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -325,11 +326,11 @@ fun EntityManagerDialog(
         AlertDialog(
             onDismissRequest = { entityToDelete = null },
             title = {
-                Text("Delete Entity", color = GrimoireColors.CrimsonError, fontWeight = FontWeight.Bold)
+                Text(strings.entities.deleteEntity, color = GrimoireColors.CrimsonError, fontWeight = FontWeight.Bold)
             },
             text = {
                 Text(
-                    "Are you sure you want to delete '${targetEntity.name}'? Any associated map markers will also be removed.",
+                    strings.entities.deleteQuestion(targetEntity.name),
                     color = GrimoireColors.ParchmentLight
                 )
             },
@@ -346,12 +347,12 @@ fun EntityManagerDialog(
                         contentColor = GrimoireColors.ParchmentLight
                     )
                 ) {
-                    Text("Delete", fontWeight = FontWeight.Bold)
+                    Text(strings.common.delete, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { entityToDelete = null }) {
-                    Text("Cancel", color = GrimoireColors.ParchmentMuted)
+                    Text(strings.common.cancel, color = GrimoireColors.ParchmentMuted)
                 }
             }
         )
@@ -417,7 +418,7 @@ private fun EntityRow(
                 )
                 if (!entity.notesFilePath.isNullOrBlank()) {
                     Text(
-                        text = "Notes: ${entity.notesFilePath}",
+                        text = strings.common.notesFile(entity.notesFilePath),
                         style = MaterialTheme.typography.bodySmall,
                         color = GrimoireColors.ParchmentMuted
                     )
@@ -425,22 +426,22 @@ private fun EntityRow(
             }
             if (onOpen != null) {
                 TextButton(onClick = onOpen) {
-                    Text("Open", color = GrimoireColors.GoldPrimary, fontWeight = FontWeight.Bold)
+                    Text(strings.common.open, color = GrimoireColors.GoldPrimary, fontWeight = FontWeight.Bold)
                 }
             }
             TextButton(onClick = { onEdit(entity) }) {
-                Text("Edit", color = GrimoireColors.GoldPrimary)
+                Text(strings.common.edit, color = GrimoireColors.GoldPrimary)
             }
             if (canCopy) {
                 TextButton(onClick = { onCopy(entity) }) {
-                    Text(if (isGlobal) "Copy to Campaign" else "Copy to Global", color = GrimoireColors.ParchmentLight)
+                    Text(if (isGlobal) strings.entities.copyToCampaign else strings.entities.copyToGlobal, color = GrimoireColors.ParchmentLight)
                 }
             }
             TextButton(
                 onClick = { onDelete(entity) },
                 colors = ButtonDefaults.textButtonColors(contentColor = GrimoireColors.CrimsonError)
             ) {
-                Text("Delete")
+                Text(strings.common.delete)
             }
         }
     }
@@ -540,7 +541,7 @@ private fun EntityGridCard(
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = entity.type.uppercase(),
+                        text = strings.entities.typeName(entity.type).uppercase(),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colorVal
@@ -549,7 +550,7 @@ private fun EntityGridCard(
 
                 if (!entity.notesFilePath.isNullOrBlank()) {
                     Text(
-                        text = "📝 Note",
+                        text = strings.entities.noteBadge,
                         fontSize = 10.sp,
                         color = GrimoireColors.ParchmentMuted,
                         fontWeight = FontWeight.Medium
@@ -573,7 +574,7 @@ private fun EntityGridCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit",
+                        contentDescription = strings.common.edit,
                         tint = GrimoireColors.GoldPrimary,
                         modifier = Modifier.size(16.dp)
                     )
@@ -586,7 +587,7 @@ private fun EntityGridCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.ContentCopy,
-                            contentDescription = if (isGlobal) "Copy to Campaign" else "Copy to Global",
+                            contentDescription = if (isGlobal) strings.entities.copyToCampaign else strings.entities.copyToGlobal,
                             tint = GrimoireColors.ParchmentLight,
                             modifier = Modifier.size(16.dp)
                         )
@@ -599,7 +600,7 @@ private fun EntityGridCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete",
+                        contentDescription = strings.common.delete,
                         tint = GrimoireColors.CrimsonError,
                         modifier = Modifier.size(16.dp)
                     )
@@ -634,7 +635,7 @@ fun CreateEntityDialog(
         onDismissRequest = onDismiss,
         title = { 
             Text(
-                if (initialEntity != null) "Edit ${if (isGlobal) "Global " else ""}Entity" else "New ${if (isGlobal) "Global " else ""}Entity",
+                strings.entities.editorTitle(isNew = initialEntity == null, isGlobal = isGlobal),
                 style = MaterialTheme.typography.titleLarge,
                 color = GrimoireColors.GoldPrimary
             ) 
@@ -646,7 +647,7 @@ fun CreateEntityDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name", color = GrimoireColors.ParchmentMuted) },
+                    label = { Text(strings.common.name, color = GrimoireColors.ParchmentMuted) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -657,13 +658,13 @@ fun CreateEntityDialog(
                     )
                 )
                 Spacer(Modifier.height(10.dp))
-                Text("Type:", style = MaterialTheme.typography.labelMedium, color = GrimoireColors.ParchmentMuted)
+                Text(strings.entities.type, style = MaterialTheme.typography.labelMedium, color = GrimoireColors.ParchmentMuted)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 4.dp)) {
                     types.forEach { t ->
                         FilterChip(
                             selected = type == t,
                             onClick = { type = t },
-                            label = { Text(t) },
+                            label = { Text(strings.entities.typeName(t)) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = GrimoireColors.GoldPrimary,
                                 selectedLabelColor = GrimoireColors.Background,
@@ -679,7 +680,7 @@ fun CreateEntityDialog(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Text("Color:", style = MaterialTheme.typography.labelMedium, color = GrimoireColors.ParchmentMuted)
+                Text(strings.entities.color, style = MaterialTheme.typography.labelMedium, color = GrimoireColors.ParchmentMuted)
                 colorElement(
                     Color(color.toULong()),
                     showColorPicker,
@@ -689,7 +690,7 @@ fun CreateEntityDialog(
                 )
                 Spacer(Modifier.height(12.dp))
                 
-                Text("Portrait / Image:", style = MaterialTheme.typography.labelMedium, color = GrimoireColors.ParchmentMuted)
+                Text(strings.entities.portrait, style = MaterialTheme.typography.labelMedium, color = GrimoireColors.ParchmentMuted)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -705,14 +706,14 @@ fun CreateEntityDialog(
                         if (imageBitmap != null) {
                             Image(
                                 bitmap = imageBitmap,
-                                contentDescription = "Entity Image Preview",
+                                contentDescription = strings.entities.imagePreview,
                                 contentScale = ContentScale.Crop,
                                 alignment = Alignment.TopCenter,
                                 modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp))
                             )
                         } else {
                             Text(
-                                "No Image",
+                                strings.entities.noImage,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = GrimoireColors.ParchmentDim
                             )
@@ -724,7 +725,7 @@ fun CreateEntityDialog(
                             onClick = {
                                 val file = pickExternalImageFile()
                                 if (file != null && file.exists()) {
-                                    NotificationCenter.reportingFailure("Bild konnte nicht importiert werden") {
+                                    NotificationCenter.reportingFailure(strings.entities.imageNotImported) {
                                         imagePath = viewModel.importEntityImage(file, isGlobal, name.ifBlank { "entity" })
                                     }
                                 }
@@ -732,7 +733,7 @@ fun CreateEntityDialog(
                             border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = GrimoireColors.GoldPrimary)
                         ) {
-                            Text(if (imagePath.isNullOrBlank()) "Select Image..." else "Change Image...")
+                            Text(if (imagePath.isNullOrBlank()) strings.entities.selectImage else strings.entities.changeImage)
                         }
 
                         if (!imagePath.isNullOrBlank()) {
@@ -740,7 +741,7 @@ fun CreateEntityDialog(
                                 onClick = { imagePath = null },
                                 colors = ButtonDefaults.textButtonColors(contentColor = GrimoireColors.CrimsonError)
                             ) {
-                                Text("Remove Image")
+                                Text(strings.entities.removeImage)
                             }
                         }
                     }
@@ -748,14 +749,14 @@ fun CreateEntityDialog(
 
                 Spacer(Modifier.height(12.dp))
 
-                Text("Notes File:", style = MaterialTheme.typography.labelMedium, color = GrimoireColors.ParchmentMuted)
+                Text(strings.entities.notes, style = MaterialTheme.typography.labelMedium, color = GrimoireColors.ParchmentMuted)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
                         value = notesPath,
                         onValueChange = { notesPath = it },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
-                        placeholder = { Text("No file selected", color = GrimoireColors.ParchmentDim) },
+                        placeholder = { Text(strings.entities.noFileSelected, color = GrimoireColors.ParchmentDim) },
                         readOnly = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = GrimoireColors.GoldPrimary,
@@ -770,7 +771,7 @@ fun CreateEntityDialog(
                         border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = GrimoireColors.GoldPrimary)
                     ) {
-                        Text("Browse")
+                        Text(strings.entities.browse)
                     }
                 }
             }
@@ -786,11 +787,11 @@ fun CreateEntityDialog(
                     containerColor = GrimoireColors.GoldPrimary,
                     contentColor = GrimoireColors.Background
                 )
-            ) { Text(if (initialEntity != null) "Save" else "Create") }
+            ) { Text(if (initialEntity != null) strings.common.save else strings.common.create) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { 
-                Text("Cancel", color = GrimoireColors.ParchmentMuted) 
+                Text(strings.common.cancel, color = GrimoireColors.ParchmentMuted) 
             }
         }
     )
@@ -825,7 +826,7 @@ fun NotesFilePickerDialog(
         onDismissRequest = onDismiss,
         title = { 
             Text(
-                "Select Notes File",
+                strings.entities.selectNotesFile,
                 style = MaterialTheme.typography.titleLarge,
                 color = GrimoireColors.GoldPrimary
             ) 
@@ -837,8 +838,8 @@ fun NotesFilePickerDialog(
                 Button(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
                     onClick = {
-                        NotificationCenter.reportingFailure("Notizdatei konnte nicht erstellt werden") {
-                            viewModel.createTemplateFile(isGlobal, entityName.ifBlank { "Unnamed" }, entityType)
+                        NotificationCenter.reportingFailure(strings.entities.notesNotCreated) {
+                            viewModel.createTemplateFile(isGlobal, entityName.ifBlank { strings.entities.unnamed }, entityType)
                         }?.let(onFileSelected)
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -847,7 +848,7 @@ fun NotesFilePickerDialog(
                     ),
                     border = BorderStroke(1.dp, GrimoireColors.BorderGold)
                 ) {
-                    Text("+ Create New Template File in ${entityType}s/")
+                    Text(strings.entities.createTemplateIn("${entityType}s/"))
                 }
 
                 OutlinedButton(
@@ -855,7 +856,7 @@ fun NotesFilePickerDialog(
                     onClick = {
                         val file = pickExternalFile()
                         if (file != null && file.exists()) {
-                            NotificationCenter.reportingFailure("'${file.name}' konnte nicht importiert werden") {
+                            NotificationCenter.reportingFailure(strings.entities.fileNotImported(file.name)) {
                                 viewModel.importExternalMdFile(file, isGlobal, entityType)
                             }?.let(onFileSelected)
                         }
@@ -863,13 +864,13 @@ fun NotesFilePickerDialog(
                     border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = GrimoireColors.GoldPrimary)
                 ) {
-                    Text("Import External .md File...")
+                    Text(strings.entities.importMarkdown)
                 }
                 
                 GrimoireDivider(modifier = Modifier.padding(vertical = 6.dp))
                 
                 if (availableFiles.isEmpty()) {
-                    Text("No markdown files found.", color = GrimoireColors.ParchmentMuted)
+                    Text(strings.entities.noMarkdownFiles, color = GrimoireColors.ParchmentMuted)
                 } else {
                     val typePrefix = "${entityType}s${File.separator}"
                     val typePrefixSlash = "${entityType}s/"
@@ -898,14 +899,14 @@ fun NotesFilePickerDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { 
-                Text("Close", color = GrimoireColors.ParchmentMuted) 
+                Text(strings.common.close, color = GrimoireColors.ParchmentMuted) 
             }
         }
     )
 }
 
 private fun pickExternalFile(): File? {
-    val dialog = java.awt.FileDialog(null as java.awt.Frame?, "Select Markdown File", java.awt.FileDialog.LOAD)
+    val dialog = java.awt.FileDialog(null as java.awt.Frame?, strings.entities.selectMarkdownTitle, java.awt.FileDialog.LOAD)
     dialog.setFilenameFilter { _, name -> name.lowercase().endsWith(".md") }
     dialog.isVisible = true
     val dir = dialog.directory
@@ -914,7 +915,7 @@ private fun pickExternalFile(): File? {
 }
 
 private fun pickExternalImageFile(): File? {
-    val dialog = java.awt.FileDialog(null as java.awt.Frame?, "Select Entity Image", java.awt.FileDialog.LOAD)
+    val dialog = java.awt.FileDialog(null as java.awt.Frame?, strings.entities.selectImageTitle, java.awt.FileDialog.LOAD)
     dialog.setFilenameFilter { _, name ->
         val lower = name.lowercase()
         lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".webp") || lower.endsWith(".svg")

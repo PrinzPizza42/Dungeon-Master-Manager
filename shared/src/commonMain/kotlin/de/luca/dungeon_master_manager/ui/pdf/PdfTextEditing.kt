@@ -43,6 +43,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.PdfField
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.EditorFontSizeControl
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import kotlinx.coroutines.launch
@@ -187,7 +188,7 @@ internal fun EnlargeButton(editing: PdfEditing, fieldTop: Dp, fieldRight: Dp, fi
     val top = if (fieldTop >= EnlargeButtonHeight) fieldTop - EnlargeButtonHeight else fieldTop + fieldHeight
     Box(Modifier.offset(y = top).width(fieldRight).height(EnlargeButtonHeight)) {
         Text(
-            "⤢ Groß bearbeiten",
+            strings.pdf.enlarge,
             fontSize = 11.sp,
             lineHeight = 14.sp,
             maxLines = 1,
@@ -274,7 +275,7 @@ internal fun PdfTextDialog(editing: PdfEditing, onChange: (String) -> Unit, onCl
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val problem = editing.problem
                     Text(
-                        problem ?: "${editing.input.text.length} Zeichen · wird automatisch gespeichert",
+                        problem ?: strings.pdf.charactersSaved(editing.input.text.length),
                         fontSize = 12.sp,
                         color = if (problem != null) MaterialTheme.colorScheme.error else GrimoireColors.ParchmentMuted,
                         modifier = Modifier.weight(1f)
@@ -291,7 +292,7 @@ internal fun PdfTextDialog(editing: PdfEditing, onChange: (String) -> Unit, onCl
                             disabledContentColor = GrimoireColors.ParchmentDim
                         )
                     ) {
-                        Text("Änderungen verwerfen")
+                        Text(strings.pdf.discardChanges)
                     }
                     Button(
                         onClick = onClose,
@@ -300,7 +301,7 @@ internal fun PdfTextDialog(editing: PdfEditing, onChange: (String) -> Unit, onCl
                             contentColor = GrimoireColors.Background
                         )
                     ) {
-                        Text("Fertig")
+                        Text(strings.common.done)
                     }
                 }
             }

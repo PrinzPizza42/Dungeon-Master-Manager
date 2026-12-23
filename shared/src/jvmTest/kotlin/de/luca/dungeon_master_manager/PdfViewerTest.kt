@@ -13,6 +13,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import de.luca.dungeon_master_manager.data.PdfForm
 import de.luca.dungeon_master_manager.data.PdfWidget
+import de.luca.dungeon_master_manager.i18n.I18n
 import de.luca.dungeon_master_manager.ui.pdf.PdfViewer
 import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
 import kotlinx.coroutines.Dispatchers
@@ -33,12 +34,14 @@ class PdfViewerTest {
 
     @BeforeTest
     fun setUp() {
+        I18n.use("de")
         dir = Files.createTempDirectory("dmm_pdf_viewer_test").toFile()
         sheet = File(dir, "sheet.pdf").also(TestPdf::writeSheet)
     }
 
     @AfterTest
     fun tearDown() {
+        I18n.use(null)
         dir.deleteRecursively()
     }
 

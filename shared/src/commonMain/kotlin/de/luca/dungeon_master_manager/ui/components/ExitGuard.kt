@@ -10,6 +10,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.SaveFailure
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
 import kotlinx.coroutines.CoroutineScope
@@ -55,14 +56,14 @@ fun ExitDialog(guard: ExitGuard, window: Window? = null) {
         AlertDialog(
             onDismissRequest = { guard.stay() },
             title = {
-                Text("Änderungen nicht gespeichert", style = MaterialTheme.typography.titleLarge, color = GrimoireColors.GoldPrimary)
+                Text(strings.errors.exitTitle, style = MaterialTheme.typography.titleLarge, color = GrimoireColors.GoldPrimary)
             },
             containerColor = GrimoireColors.SurfaceCard,
             shape = RoundedCornerShape(8.dp),
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Wenn du jetzt schließt, gehen die letzten Änderungen an diesen Dateien verloren:",
+                        strings.errors.exitText,
                         color = GrimoireColors.ParchmentLight,
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -79,7 +80,7 @@ fun ExitDialog(guard: ExitGuard, window: Window? = null) {
                     }
                     val hiddenCount = guard.unsaved.size - MAX_LISTED_FILES
                     if (hiddenCount > 0) {
-                        Text("und $hiddenCount weitere", color = GrimoireColors.ParchmentMuted, style = MaterialTheme.typography.bodySmall)
+                        Text(strings.common.andMore(hiddenCount), color = GrimoireColors.ParchmentMuted, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             },
@@ -92,7 +93,7 @@ fun ExitDialog(guard: ExitGuard, window: Window? = null) {
                             contentColor = GrimoireColors.Background
                         )
                     ) {
-                        Text("Erneut versuchen")
+                        Text(strings.common.retry)
                     }
                     Button(
                         onClick = { guard.exitAnyway() },
@@ -101,13 +102,13 @@ fun ExitDialog(guard: ExitGuard, window: Window? = null) {
                             contentColor = Color.White
                         )
                     ) {
-                        Text("Trotzdem schließen")
+                        Text(strings.errors.exitAnyway)
                     }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { guard.stay() }) {
-                    Text("Abbrechen", color = GrimoireColors.ParchmentMuted)
+                    Text(strings.common.cancel, color = GrimoireColors.ParchmentMuted)
                 }
             }
         )

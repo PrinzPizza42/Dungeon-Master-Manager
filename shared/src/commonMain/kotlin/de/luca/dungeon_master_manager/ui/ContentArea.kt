@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.EditorTab
 import de.luca.dungeon_master_manager.data.FileExtensions
+import de.luca.dungeon_master_manager.i18n.formatFileSize
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.openWithSystem
 import de.luca.dungeon_master_manager.ui.pdf.PdfViewer
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
@@ -55,7 +57,7 @@ fun ContentArea(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            "Open a file from the sidebar",
+                            strings.files.openFromSidebar,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -69,7 +71,7 @@ fun ContentArea(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        "Loading...",
+                        strings.common.loading,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -82,7 +84,7 @@ fun ContentArea(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        "Could not read '${activeTab.fileName}': $loadError",
+                        strings.files.couldNotRead(activeTab.fileName, loadError),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -171,14 +173,9 @@ fun ExternalFileContentView(
     val ext = file.extension.lowercase()
     val exists = file.exists()
     val fileSizeFormatted = if (exists) {
-        val bytes = file.length()
-        when {
-            bytes >= 1024 * 1024 -> String.format("%.1f MB", bytes / (1024.0 * 1024.0))
-            bytes >= 1024 -> String.format("%.1f KB", bytes / 1024.0)
-            else -> "$bytes Bytes"
-        }
+        formatFileSize(file.length())
     } else {
-        "Datei nicht gefunden"
+        strings.errors.fileNotFound
     }
 
     val icon = when {
@@ -213,13 +210,13 @@ fun ExternalFileContentView(
                 )
 
                 Text(
-                    text = "Format: .${ext.uppercase()} • $fileSizeFormatted",
+                    text = strings.files.format(".${ext.uppercase()} • $fileSizeFormatted"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = GrimoireColors.ParchmentMuted
                 )
 
                 Text(
-                    text = "Dieser Dateityp kann nicht direkt im Grimoire editiert werden.",
+                    text = strings.files.notEditable,
                     style = MaterialTheme.typography.bodySmall,
                     color = GrimoireColors.ParchmentDim
                 )
@@ -237,7 +234,7 @@ fun ExternalFileContentView(
                         ),
                         shape = RoundedCornerShape(4.dp)
                     ) {
-                        Text("Im Standardprogramm öffnen", fontWeight = FontWeight.SemiBold)
+                        Text(strings.files.openInDefaultApp, fontWeight = FontWeight.SemiBold)
                     }
 
                     OutlinedButton(
@@ -250,7 +247,7 @@ fun ExternalFileContentView(
                         shape = RoundedCornerShape(4.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, GrimoireColors.BorderBronze)
                     ) {
-                        Text("Ordner anzeigen")
+                        Text(strings.files.showFolder)
                     }
                 }
             }

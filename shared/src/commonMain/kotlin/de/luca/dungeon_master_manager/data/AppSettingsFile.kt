@@ -1,5 +1,6 @@
 package de.luca.dungeon_master_manager.data
 
+import de.luca.dungeon_master_manager.i18n.strings
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -20,10 +21,7 @@ internal class AppSettingsFile(private val file: File) {
         } catch (e: Exception) {
             e.printStackTrace()
             needsBackup = true
-            NotificationCenter.error(
-                "Einstellungen konnten nicht gelesen werden, es gelten die Standardwerte. " +
-                    "Die alte Datei wird vor dem Überschreiben als '${backup.name}' gesichert."
-            )
+            NotificationCenter.error(strings.errors.settingsNotRead(backup.name))
             AppSettings()
         }
     }

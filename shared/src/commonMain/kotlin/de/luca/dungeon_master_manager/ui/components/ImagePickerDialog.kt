@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import de.luca.dungeon_master_manager.data.FileExtensions
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
@@ -79,7 +80,7 @@ fun ImagePickerDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Bild verlinken",
+                        text = strings.editor.linkImage,
                         style = MaterialTheme.typography.titleLarge,
                         color = GrimoireColors.GoldPrimary,
                         fontWeight = FontWeight.Bold
@@ -104,7 +105,7 @@ fun ImagePickerDialog(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         placeholder = {
-                            Text("Bilder filtern...", color = GrimoireColors.ParchmentMuted, fontSize = 13.sp)
+                            Text(strings.editor.filterImages, color = GrimoireColors.ParchmentMuted, fontSize = 13.sp)
                         },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
@@ -142,7 +143,7 @@ fun ImagePickerDialog(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier.height(48.dp)
                     ) {
-                        Text("+ Import...", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(strings.editor.importButton, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
@@ -166,7 +167,7 @@ fun ImagePickerDialog(
                             verticalArrangement = Arrangement.Center
                         ) {
                             Text(
-                                "Keine Bilder im Projekt gefunden.",
+                                strings.editor.noImagesInProject,
                                 color = GrimoireColors.ParchmentMuted,
                                 fontSize = 13.sp
                             )
@@ -192,7 +193,7 @@ fun ImagePickerDialog(
                                 border = BorderStroke(1.dp, GrimoireColors.BorderGold),
                                 shape = RoundedCornerShape(6.dp)
                             ) {
-                                Text("+ Externes Bild importieren", fontSize = 12.sp)
+                                Text(strings.editor.importExternalImage, fontSize = 12.sp)
                             }
                         }
                     } else if (filteredImages.isEmpty()) {
@@ -201,7 +202,7 @@ fun ImagePickerDialog(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                "Keine passenden Bilder für '$searchQuery' gefunden.",
+                                strings.editor.noMatchingImages(searchQuery),
                                 color = GrimoireColors.ParchmentMuted,
                                 fontSize = 13.sp
                             )
@@ -299,10 +300,10 @@ fun ImagePickerDialog(
                     value = titleText,
                     onValueChange = { titleText = it },
                     label = {
-                        Text("Link-Titel", color = GrimoireColors.GoldPrimary, fontSize = 11.sp)
+                        Text(strings.editor.linkTitle, color = GrimoireColors.GoldPrimary, fontSize = 11.sp)
                     },
                     placeholder = {
-                        Text(selectedFile?.nameWithoutExtension ?: "Bildtitel eingeben...", color = GrimoireColors.ParchmentMuted, fontSize = 13.sp)
+                        Text(selectedFile?.nameWithoutExtension ?: strings.editor.linkTitleHint, color = GrimoireColors.ParchmentMuted, fontSize = 13.sp)
                     },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -329,7 +330,7 @@ fun ImagePickerDialog(
                         onClick = onDismiss,
                         colors = ButtonDefaults.textButtonColors(contentColor = GrimoireColors.ParchmentMuted)
                     ) {
-                        Text("Abbrechen", fontSize = 13.sp)
+                        Text(strings.common.cancel, fontSize = 13.sp)
                     }
 
                     Spacer(Modifier.width(8.dp))
@@ -352,7 +353,7 @@ fun ImagePickerDialog(
                         ),
                         shape = RoundedCornerShape(6.dp)
                     ) {
-                        Text("Einfügen", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(strings.editor.insert, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
             }
@@ -361,7 +362,7 @@ fun ImagePickerDialog(
 }
 
 private fun pickExternalImageFileDialog(): File? {
-    val dialog = java.awt.FileDialog(null as java.awt.Frame?, "Select Image", java.awt.FileDialog.LOAD)
+    val dialog = java.awt.FileDialog(null as java.awt.Frame?, strings.editor.selectImage, java.awt.FileDialog.LOAD)
     dialog.setFilenameFilter { _, name ->
         val ext = name.substringAfterLast('.', "").lowercase()
         FileExtensions.isImage(ext)

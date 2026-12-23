@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.MapMarker
 import de.luca.dungeon_master_manager.data.ProjectRepository
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.EntityImageLoader
 import de.luca.dungeon_master_manager.ui.components.rememberEntityImage
 import de.luca.dungeon_master_manager.ui.parseMarkdown
@@ -77,14 +78,14 @@ fun PlayerMarkerCard(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = entity?.name ?: marker.title.orEmpty().ifBlank { "Marker" },
+                        text = entity?.name ?: marker.title.orEmpty().ifBlank { strings.common.marker },
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = GrimoireColors.ParchmentLight
                     )
                     if (entity != null) {
                         Text(
-                            text = entity.type.uppercase(),
+                            text = strings.entities.typeName(entity.type).uppercase(),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp,
@@ -93,7 +94,7 @@ fun PlayerMarkerCard(
                     }
                 }
                 IconButton(onClick = onClose) {
-                    Icon(Icons.Default.Close, contentDescription = "Close", tint = GrimoireColors.ParchmentMuted)
+                    Icon(Icons.Default.Close, contentDescription = strings.common.close, tint = GrimoireColors.ParchmentMuted)
                 }
             }
 
@@ -127,7 +128,7 @@ fun PlayerMarkerCard(
 
             if (hasNotes) {
                 TextButton(onClick = { areNotesShown = !areNotesShown }, modifier = Modifier.align(Alignment.End)) {
-                    Text(if (areNotesShown) "Hide notes" else "Show notes")
+                    Text(if (areNotesShown) strings.map.hideNotes else strings.map.showNotes)
                 }
             }
         }
@@ -154,7 +155,7 @@ private fun PlayerNotes(file: File?, markerNotes: String, entities: List<Entity>
     val result = loaded ?: return
     val text = result.getOrNull()
     if (text == null) {
-        Text("The notes could not be read.", style = style, color = MaterialTheme.colorScheme.error)
+        Text(strings.map.notesNotRead, style = style, color = MaterialTheme.colorScheme.error)
     } else {
         Text(
             remember(text, entities, fantasyFamily) {

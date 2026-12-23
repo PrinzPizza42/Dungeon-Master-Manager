@@ -1,5 +1,6 @@
 package de.luca.dungeon_master_manager.data
 
+import de.luca.dungeon_master_manager.i18n.strings
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
@@ -37,7 +38,7 @@ object PdfHistory {
     fun keep(pdf: File, label: String): PdfVersion {
         val cleanLabel = label.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_").trim().take(MAX_LABEL_LENGTH).trim()
         val folder = folderOf(pdf)
-        if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Der Ordner für Versionen konnte nicht angelegt werden")
+        if (!folder.isDirectory && !folder.mkdirs()) throw IOException(strings.pdf.versionFolderNotCreated)
         val taken = versionsOf(pdf).map { it.createdAt }.toSet()
         var time = LocalDateTime.now().withNano(0)
         while (time in taken) time = time.plusSeconds(1)

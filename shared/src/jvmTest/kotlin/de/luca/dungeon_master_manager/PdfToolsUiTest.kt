@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import de.luca.dungeon_master_manager.data.*
+import de.luca.dungeon_master_manager.i18n.I18n
 import de.luca.dungeon_master_manager.ui.FileSearchOverlay
 import de.luca.dungeon_master_manager.ui.InitiativeScreen
 import de.luca.dungeon_master_manager.ui.pdf.PdfViewer
@@ -21,11 +22,13 @@ class PdfToolsUiTest {
 
     @BeforeTest
     fun setUp() {
+        I18n.use("de")
         dir = Files.createTempDirectory("dmm_pdf_tools").toFile()
     }
 
     @AfterTest
     fun tearDown() {
+        I18n.use(null)
         dir.deleteRecursively()
     }
 
@@ -169,7 +172,7 @@ class PdfToolsUiTest {
                 )
             }) {
                 type("Amulett")
-                waitForText("Create note 'Amulett.md'")
+                waitForText("Notiz 'Amulett.md' erstellen")
                 frames(60)
                 // The text gets into the index only now
                 PdfForm.update(file, mapOf("Notes" to "Amulett von Tante Gerda"))

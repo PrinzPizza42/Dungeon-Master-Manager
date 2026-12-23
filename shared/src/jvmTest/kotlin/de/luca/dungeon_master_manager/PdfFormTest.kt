@@ -145,7 +145,7 @@ class PdfFormTest {
 
         TestPdf.writeSheet(sheet)
         TestPdf.protect(sheet, userPassword = "secret")
-        assertTrue("Passwort" in assertFailsWith<IOException> { PdfForm.open(sheet) }.message!!)
+        assertTrue("password" in assertFailsWith<IOException> { PdfForm.open(sheet) }.message!!)
     }
 
     // --- Autosave ---

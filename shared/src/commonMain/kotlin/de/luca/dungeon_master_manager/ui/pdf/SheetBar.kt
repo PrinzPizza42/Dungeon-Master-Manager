@@ -24,6 +24,7 @@ import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.SheetTemplate
 import de.luca.dungeon_master_manager.data.SheetValues
 import de.luca.dungeon_master_manager.data.SpellSlots
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -113,7 +114,7 @@ fun SheetBar(file: File) {
             HpControls(hp, values.maxHp, values.tempHp, sheet.canChangeHp, onDamage = sheet::damage, onHeal = sheet::heal)
         }
         if (values.slots.isNotEmpty()) {
-            Text("Zauberplätze", fontSize = 12.sp, color = GrimoireColors.ParchmentMuted)
+            Text(strings.pdf.spellSlots, fontSize = 12.sp, color = GrimoireColors.ParchmentMuted)
             values.slots.forEach { slots -> SlotRow(slots) { sheet.setUsedSlots(slots.level, it) } }
         }
     }
@@ -128,13 +129,13 @@ internal fun HpControls(hp: Int, maxHp: Int?, tempHp: Int, canChange: Boolean, o
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            "TP $hp" + (maxHp?.let { "/$it" } ?: ""),
+            strings.pdf.hitPoints("$hp" + (maxHp?.let { "/$it" } ?: "")),
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             color = if (hp * 2 <= (maxHp ?: 0) || hp == 0) GrimoireColors.CrimsonError else GrimoireColors.ParchmentLight
         )
-        if (tempHp > 0) Text("+$tempHp temporär", fontSize = 12.sp, maxLines = 1, color = GrimoireColors.GoldPrimary)
+        if (tempHp > 0) Text(strings.pdf.temporary(tempHp), fontSize = 12.sp, maxLines = 1, color = GrimoireColors.GoldPrimary)
         if (canChange) {
             ToolbarButton("−") { apply(onDamage) }
             SmallField(
@@ -153,13 +154,13 @@ internal fun HpControls(hp: Int, maxHp: Int?, tempHp: Int, canChange: Boolean, o
 @Composable
 private fun SlotRow(slots: SpellSlots, onUsedChange: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Grad ${slots.level}", fontSize = 12.sp, color = GrimoireColors.ParchmentLight, modifier = Modifier.padding(end = 3.dp))
+        Text(strings.pdf.slotLevel(slots.level), fontSize = 12.sp, color = GrimoireColors.ParchmentLight, modifier = Modifier.padding(end = 3.dp))
         repeat(slots.total) { index ->
             val isAvailable = index < slots.total - slots.used
-            val action = if (isAvailable) "verbrauchen" else "zurückholen"
+            val action = if (isAvailable) strings.pdf.useSlot(slots.level) else strings.pdf.regainSlot(slots.level)
             Box(
                 Modifier
-                    .semantics { contentDescription = "Zauberplatz Grad ${slots.level} $action" }
+                    .semantics { contentDescription = action }
                     .clip(CircleShape)
                     .clickable { onUsedChange(if (isAvailable) slots.used + 1 else slots.used - 1) }
                     .padding(3.dp)

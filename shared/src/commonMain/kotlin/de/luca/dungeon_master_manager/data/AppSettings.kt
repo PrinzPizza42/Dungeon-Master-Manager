@@ -4,6 +4,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class AppSettings(
+    /** Code of an AppLanguage, or null to follow the system. Not an enum: an unknown value would make the whole file unreadable. */
+    val language: String? = null,
     val isBatterySaverMode: Boolean = false,
     val editorFontSize: Int = 16,
     val entityViewMode: String = "GRID",

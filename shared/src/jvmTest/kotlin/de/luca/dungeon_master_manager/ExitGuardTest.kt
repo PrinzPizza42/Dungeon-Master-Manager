@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import de.luca.dungeon_master_manager.data.DocumentSaver
+import de.luca.dungeon_master_manager.i18n.I18n
 import de.luca.dungeon_master_manager.ui.components.ExitDialog
 import de.luca.dungeon_master_manager.ui.components.ExitGuard
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,7 @@ class ExitGuardTest {
 
     @BeforeTest
     fun setUp() {
+        I18n.use("de")
         forgetPendingEdits()
         dir = Files.createTempDirectory("dmm_exit_test").toFile()
         note = File(dir, "folder/note.md").apply { parentFile.mkdirs() }
@@ -34,6 +36,7 @@ class ExitGuardTest {
 
     @AfterTest
     fun tearDown() {
+        I18n.use(null)
         forgetPendingEdits()
         dir.deleteRecursively()
     }

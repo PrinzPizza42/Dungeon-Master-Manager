@@ -2,6 +2,7 @@ package de.luca.dungeon_master_manager
 
 import de.luca.dungeon_master_manager.data.PdfProgram
 import de.luca.dungeon_master_manager.data.PdfPrograms
+import de.luca.dungeon_master_manager.i18n.I18n
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -10,8 +11,12 @@ import kotlin.test.*
 class PdfProgramsTest {
     private val dir: File = Files.createTempDirectory("dmm_programs").toFile()
 
+    @BeforeTest
+    fun useGerman() = I18n.use("de")
+
     @AfterTest
     fun tearDown() {
+        I18n.use(null)
         dir.deleteRecursively()
     }
 

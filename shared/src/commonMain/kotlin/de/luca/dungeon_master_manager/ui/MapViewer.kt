@@ -72,6 +72,7 @@ import de.luca.dungeon_master_manager.data.MapFog
 import de.luca.dungeon_master_manager.data.MapMarker
 import de.luca.dungeon_master_manager.random
 import de.luca.dungeon_master_manager.data.DefaultMarkerIcons
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.map.*
 import de.luca.dungeon_master_manager.ui.components.EntityImageLoader
 import de.luca.dungeon_master_manager.ui.components.openWithSystem
@@ -124,7 +125,7 @@ fun MapViewer(
         // Must not fall back to an empty map: the next save would wipe all markers
         Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
             Text(
-                "This map file is damaged and was left unchanged. Open it in a text editor to repair it.",
+                strings.map.damaged,
                 color = MaterialTheme.colorScheme.error
             )
         }
@@ -190,13 +191,13 @@ fun MapViewer(
     if (!imageFile.exists()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Image not found: ${mapData.imagePath}", color = MaterialTheme.colorScheme.error)
+                Text(strings.map.imageNotFound(mapData.imagePath), color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = {
                     mapData = mapData.copy(imagePath = "")
                     saveMap()
                 }) {
-                    Text("Select another image")
+                    Text(strings.map.selectOtherImage)
                 }
             }
         }
@@ -579,7 +580,7 @@ fun MapViewer(
                     // 2. Grand War Table Surface (Cropped pure wood & carved border)
                     Image(
                         painter = painterResource(Res.drawable.tabletop_hero),
-                        contentDescription = "Grand War Table",
+                        contentDescription = strings.decor.warTable,
                         contentScale = ContentScale.FillBounds,
                         modifier = Modifier
                             .fillMaxSize()
@@ -765,7 +766,7 @@ fun MapViewer(
                         color = GrimoireColors.GoldPrimary
                     )
                     Text(
-                        "Optimiere Kartensektoren… ${(tileState.generationProgress * 100).toInt()}%",
+                        strings.map.optimizing((tileState.generationProgress * 100).toInt()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -795,11 +796,11 @@ fun MapViewer(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.List,
-                            contentDescription = "Open Marker List",
+                            contentDescription = strings.map.openMarkerList,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text("Markers (${visibleMarkers.size})")
+                        Text(strings.map.markers(visibleMarkers.size))
                     }
                 }
             }
@@ -844,7 +845,7 @@ fun MapViewer(
         ) {
             if (isPlayerPreview) {
                 Button(onClick = { isPlayerPreview = false }, modifier = Modifier.padding(8.dp)) {
-                    Text("Exit preview (Esc)")
+                    Text(strings.map.exitPreview)
                 }
             } else Column(
                 modifier = Modifier.padding(8.dp),
@@ -923,7 +924,7 @@ fun MapViewer(
                             containerColor = if (addPinMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
                         )
                     ) {
-                        Text(if (addPinMode) "Click Map to Place" else "Add Pin")
+                        Text(if (addPinMode) strings.map.clickMapToPlace else strings.map.addPin)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -932,11 +933,11 @@ fun MapViewer(
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (isFogEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
                         )
-                    ) { Text(if (isFogEnabled) "Fog: On" else "Fog: Off") }
+                    ) { Text(if (isFogEnabled) strings.map.fogOn else strings.map.fogOff) }
                     Button(
                         onClick = { startPlayerPreview() },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
-                    ) { Text("Preview as player") }
+                    ) { Text(strings.map.previewAsPlayer) }
                 }
                 if (isFogEnabled) {
                     MapFogToolRow(
@@ -1075,7 +1076,7 @@ fun MapViewer(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            "Lade Portrait...",
+                                            strings.common.loadingPortrait,
                                             color = GrimoireColors.ParchmentMuted,
                                             fontSize = 11.sp
                                         )
@@ -1114,7 +1115,7 @@ fun MapViewer(
                                         }
                                         Spacer(Modifier.height(6.dp))
                                         Text(
-                                            text = "Kein Portrait hinterlegt",
+                                            text = strings.common.noPortrait,
                                             color = GrimoireColors.ParchmentMuted,
                                             fontSize = 10.sp
                                         )
@@ -1146,7 +1147,7 @@ fun MapViewer(
                                             .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(4.dp))
                                             .padding(horizontal = 4.dp, vertical = 2.dp)
                                     ) {
-                                        Text("HIDDEN", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = GrimoireColors.ParchmentDim)
+                                        Text(strings.map.hiddenBadge, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = GrimoireColors.ParchmentDim)
                                     }
                                     Spacer(Modifier.width(4.dp))
                                 }
@@ -1157,7 +1158,7 @@ fun MapViewer(
                                         .padding(horizontal = 5.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        text = ent.type.uppercase(),
+                                        text = strings.entities.typeName(ent.type).uppercase(),
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 0.5.sp,
@@ -1169,7 +1170,7 @@ fun MapViewer(
                             if (!ent.notesFilePath.isNullOrBlank()) {
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "Notizen: ${File(ent.notesFilePath).name}",
+                                    text = strings.common.notesFile(File(ent.notesFilePath).name),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = GrimoireColors.ParchmentMuted,
                                     fontSize = 10.sp,
@@ -1183,7 +1184,7 @@ fun MapViewer(
                             GrimoireDivider(thickness = 0.5.dp, color = GrimoireColors.BorderBronze.copy(alpha = 0.4f))
                             Spacer(Modifier.height(5.dp))
                             Text(
-                                text = "Klicken zum Öffnen",
+                                text = strings.common.clickToOpen,
                                 color = GrimoireColors.GoldPrimary.copy(alpha = 0.85f),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium,
@@ -1191,7 +1192,7 @@ fun MapViewer(
                             )
                         } else {
                             // --- STANDALONE MARKER ---
-                            val title = activeHoverMarker.labelText ?: "Marker"
+                            val title = activeHoverMarker.labelText ?: strings.common.marker
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
@@ -1220,7 +1221,7 @@ fun MapViewer(
                                             .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(4.dp))
                                             .padding(horizontal = 4.dp, vertical = 2.dp)
                                     ) {
-                                        Text("HIDDEN", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = GrimoireColors.ParchmentDim)
+                                        Text(strings.map.hiddenBadge, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = GrimoireColors.ParchmentDim)
                                     }
                                 }
                             }
@@ -1242,7 +1243,7 @@ fun MapViewer(
                             GrimoireDivider(thickness = 0.5.dp, color = GrimoireColors.BorderBronze.copy(alpha = 0.4f))
                             Spacer(Modifier.height(5.dp))
                             Text(
-                                text = "Klicken zum Bearbeiten",
+                                text = strings.map.clickToEdit,
                                 color = GrimoireColors.GoldPrimary.copy(alpha = 0.85f),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium,
@@ -1272,10 +1273,10 @@ fun ImageSelector(projectPath: String, onSelect: (String) -> Unit) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Card(modifier = Modifier.fillMaxWidth(0.8f).fillMaxHeight(0.8f)) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("Select Map Image", style = MaterialTheme.typography.titleLarge)
+                Text(strings.map.selectMapImage, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(16.dp))
                 if (images.isEmpty()) {
-                    Text("No images found in project folder.")
+                    Text(strings.map.noImages)
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(images) { img ->
@@ -1329,7 +1330,7 @@ fun ThumbnailImage(file: File, modifier: Modifier = Modifier) {
             Box(modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Default.BrokenImage,
-                    contentDescription = "Failed to load image",
+                    contentDescription = strings.map.imageLoadFailed,
                     modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1340,7 +1341,7 @@ fun ThumbnailImage(file: File, modifier: Modifier = Modifier) {
 
 private fun pickAndImportMarkerIcon(onSuccess: (String) -> Unit) {
     try {
-        val dialog = java.awt.FileDialog(null as java.awt.Frame?, "Select Marker Icon", java.awt.FileDialog.LOAD)
+        val dialog = java.awt.FileDialog(null as java.awt.Frame?, strings.map.selectMarkerIcon, java.awt.FileDialog.LOAD)
         dialog.setFilenameFilter { _, name ->
             val ext = name.substringAfterLast('.', "").lowercase()
             ext in MarkerIconCache.SUPPORTED_EXTENSIONS
@@ -1408,15 +1409,15 @@ fun MapMarkerDialog(
 
     AlertDialog(
         onDismissRequest = onDismissRequest@{ onDismiss() },
-        title = { Text(if (initialMarker.title.isNullOrBlank() && initialMarker.entityId.isNullOrBlank()) "New Map Marker" else "Edit Marker") },
+        title = { Text(if (initialMarker.title.isNullOrBlank() && initialMarker.entityId.isNullOrBlank()) strings.map.newMarker else strings.map.editMarker) },
         text = {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = isEntityLinked, onCheckedChange = { isEntityLinked = it })
-                    Text("Link to Entity")
+                    Text(strings.map.linkToEntity)
                     Spacer(Modifier.width(16.dp))
                     Checkbox(checked = isHidden, onCheckedChange = { isHidden = it })
-                    Text("Hidden")
+                    Text(strings.map.hidden)
                 }
 
                 if (isEntityLinked) {
@@ -1436,7 +1437,7 @@ fun MapMarkerDialog(
                                 val perfectMatch = allEntities.find { e -> e.name.equals(it, ignoreCase = true) }
                                 selectedEntityId = perfectMatch?.id
                             },
-                            label = { Text("Search Entity") },
+                            label = { Text(strings.map.searchEntity) },
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1452,7 +1453,7 @@ fun MapMarkerDialog(
                         ) {
                             filteredEntities.take(5).forEach { ent ->
                                 DropdownMenuItem(
-                                    text = { Text("${ent.name} (${ent.type})") },
+                                    text = { Text("${ent.name} (${strings.entities.typeName(ent.type)})") },
                                     onClick = {
                                         entitySearch = ent.name
                                         selectedEntityId = ent.id
@@ -1466,7 +1467,7 @@ fun MapMarkerDialog(
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it },
-                        label = { Text("Marker Title") },
+                        label = { Text(strings.map.markerTitle) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1474,7 +1475,7 @@ fun MapMarkerDialog(
                     OutlinedTextField(
                         value = notes,
                         onValueChange = { notes = it },
-                        label = { Text("Notes (Optional)") },
+                        label = { Text(strings.map.notesOptional) },
                         modifier = Modifier.fillMaxWidth().height(100.dp)
                     )
                 }
@@ -1513,7 +1514,7 @@ fun MapMarkerDialog(
                 // 1. Color Picker Row (Only for standalone markers)
                 if (!isEntityLinked) {
                     Spacer(Modifier.height(14.dp))
-                    Text("Marker Color", style = MaterialTheme.typography.labelLarge)
+                    Text(strings.map.markerColor, style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(6.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1536,7 +1537,7 @@ fun MapMarkerDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Marker Icon", style = MaterialTheme.typography.labelLarge)
+                    Text(strings.map.markerIcon, style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.weight(1f))
                     IconButton(
                         onClick = {
@@ -1549,7 +1550,7 @@ fun MapMarkerDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Add,
-                            contentDescription = "Icon hinzufügen",
+                            contentDescription = strings.map.addIcon,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1559,7 +1560,7 @@ fun MapMarkerDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Default.FolderOpen,
-                            contentDescription = "Icon-Ordner öffnen",
+                            contentDescription = strings.map.openIconFolder,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1569,7 +1570,7 @@ fun MapMarkerDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Icons neu laden",
+                            contentDescription = strings.map.reloadIcons,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1649,12 +1650,12 @@ fun MapMarkerDialog(
                 },
                 enabled = if (isEntityLinked) selectedEntityId != null else true
             ) {
-                Text("Save Marker")
+                Text(strings.map.saveMarker)
             }
         },
         dismissButton = {
             TextButton(onClick = { onDelete(initialMarker) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                Text("Delete")
+                Text(strings.common.delete)
             }
         }
     )

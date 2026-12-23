@@ -29,6 +29,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import dungeon_master_manager.shared.generated.resources.Res
 import dungeon_master_manager.shared.generated.resources.fog_of_war
@@ -213,20 +214,20 @@ fun MapFogToolRow(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FogTool.entries.forEach { tool ->
             FogChoiceButton(
-                text = if (tool == FogTool.REVEAL) "Reveal" else "Hide",
+                text = if (tool == FogTool.REVEAL) strings.map.reveal else strings.map.hide,
                 isActive = activeTool == tool,
                 onClick = { onToolChange(if (activeTool == tool) null else tool) }
             )
         }
-        FogIconButton(Icons.AutoMirrored.Filled.Undo, "Undo fog change", canUndo, onUndo)
-        FogIconButton(Icons.AutoMirrored.Filled.Redo, "Redo fog change", canRedo, onRedo)
-        TextButton(onClick = { pendingFill = false }) { Text("Reveal all") }
-        TextButton(onClick = { pendingFill = true }) { Text("Cover all") }
+        FogIconButton(Icons.AutoMirrored.Filled.Undo, strings.map.undoFog, canUndo, onUndo)
+        FogIconButton(Icons.AutoMirrored.Filled.Redo, strings.map.redoFog, canRedo, onRedo)
+        TextButton(onClick = { pendingFill = false }) { Text(strings.map.revealAll) }
+        TextButton(onClick = { pendingFill = true }) { Text(strings.map.coverAll) }
     }
     if (activeTool != null) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (shape == FogShape.BRUSH) {
-                Text("Brush size", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(strings.map.brushSize, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Slider(
                     value = brushRadiusDp,
                     onValueChange = onBrushRadiusChange,
@@ -236,7 +237,7 @@ fun MapFogToolRow(
             }
             FogShape.entries.forEach { option ->
                 FogChoiceButton(
-                    text = if (option == FogShape.BRUSH) "Brush" else "Rectangle",
+                    text = if (option == FogShape.BRUSH) strings.map.brush else strings.map.rectangle,
                     isActive = shape == option,
                     onClick = { onShapeChange(option) }
                 )
@@ -247,15 +248,15 @@ fun MapFogToolRow(
     pendingFill?.let { isCovered ->
         AlertDialog(
             onDismissRequest = { pendingFill = null },
-            title = { Text(if (isCovered) "Cover the whole map?" else "Reveal the whole map?") },
-            text = { Text("This replaces everything painted so far. You can undo it while the map stays open.") },
+            title = { Text(if (isCovered) strings.map.coverQuestion else strings.map.revealQuestion) },
+            text = { Text(strings.map.fillWarning) },
             confirmButton = {
                 Button(onClick = {
                     pendingFill = null
                     onFillAll(isCovered)
-                }) { Text(if (isCovered) "Cover all" else "Reveal all") }
+                }) { Text(if (isCovered) strings.map.coverAll else strings.map.revealAll) }
             },
-            dismissButton = { TextButton(onClick = { pendingFill = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { pendingFill = null }) { Text(strings.common.cancel) } }
         )
     }
 }

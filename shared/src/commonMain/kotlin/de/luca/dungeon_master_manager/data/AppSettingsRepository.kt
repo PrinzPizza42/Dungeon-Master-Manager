@@ -1,5 +1,7 @@
 package de.luca.dungeon_master_manager.data
 
+import de.luca.dungeon_master_manager.i18n.I18n
+import de.luca.dungeon_master_manager.i18n.strings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +30,12 @@ object AppSettingsRepository {
 
     const val ENTITY_VIEW_MODE_GRID = "GRID"
     const val ENTITY_VIEW_MODE_LIST = "LIST"
+
+    /** [code] is the code of an AppLanguage, or null to follow the system. */
+    suspend fun setLanguage(code: String?) {
+        I18n.use(code)
+        updateSettings { it.copy(language = code) }
+    }
 
     suspend fun setBatterySaverMode(enabled: Boolean) {
         updateSettings { it.copy(isBatterySaverMode = enabled) }
@@ -100,7 +108,7 @@ object AppSettingsRepository {
             try {
                 settingsFile.write(updated)
             } catch (e: Exception) {
-                NotificationCenter.error("Einstellungen konnten nicht gespeichert werden", e)
+                NotificationCenter.error(strings.errors.settingsNotSaved, e)
             }
         }
     }

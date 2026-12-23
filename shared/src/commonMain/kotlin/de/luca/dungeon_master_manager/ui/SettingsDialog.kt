@@ -26,6 +26,9 @@ import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.KeybindingDefinition
 import de.luca.dungeon_master_manager.data.KeybindingRegistry
 import de.luca.dungeon_master_manager.data.KeybindingScope
+import de.luca.dungeon_master_manager.i18n.AppLanguage
+import de.luca.dungeon_master_manager.i18n.shortcutLabel
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.EditorFontSizeControl
 import de.luca.dungeon_master_manager.ui.components.GrimoireShortcutDisplay
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
@@ -122,7 +125,7 @@ fun SettingsDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Settings",
+                        text = strings.common.settings,
                         style = MaterialTheme.typography.titleLarge,
                         color = GrimoireColors.GoldPrimary,
                         fontWeight = FontWeight.Bold
@@ -133,6 +136,36 @@ fun SettingsDialog(
                 GrimoireDivider(showDiamond = true, color = GrimoireColors.BorderBronze)
                 Spacer(Modifier.height(20.dp))
 
+                // Setting: Language
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                        Text(
+                            text = strings.settings.language,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = GrimoireColors.ParchmentLight,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = strings.settings.languageHint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = GrimoireColors.ParchmentMuted
+                        )
+                    }
+
+                    LanguageSelector(settings.language) { code ->
+                        scope.launch { AppSettingsRepository.setLanguage(code) }
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+                GrimoireDivider(showDiamond = false, color = GrimoireColors.BorderBronzeSubtle)
+                Spacer(Modifier.height(16.dp))
+
                 // Setting: Battery Saver Mode
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -141,14 +174,14 @@ fun SettingsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
                         Text(
-                            text = "Battery Saver / Performance Mode",
+                            text = strings.settings.batterySaver,
                             style = MaterialTheme.typography.titleSmall,
                             color = GrimoireColors.ParchmentLight,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Disables heavy tabletop textures, stone floors, 3D shadows, and desk props for maximum performance and battery life.",
+                            text = strings.settings.batterySaverHint,
                             style = MaterialTheme.typography.bodySmall,
                             color = GrimoireColors.ParchmentMuted
                         )
@@ -182,14 +215,14 @@ fun SettingsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
                         Text(
-                            text = "Editor Font Size",
+                            text = strings.settings.fontSize,
                             style = MaterialTheme.typography.titleSmall,
                             color = GrimoireColors.ParchmentLight,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Adjusts the base text size for the Markdown and Plaintext document editors.",
+                            text = strings.settings.fontSizeHint,
                             style = MaterialTheme.typography.bodySmall,
                             color = GrimoireColors.ParchmentMuted
                         )
@@ -211,14 +244,14 @@ fun SettingsDialog(
 
                 // Section: Keyboard Shortcuts
                 Text(
-                    text = "Keyboard Shortcuts",
+                    text = strings.settings.shortcuts,
                     style = MaterialTheme.typography.titleMedium,
                     color = GrimoireColors.GoldPrimary,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Customize shortcuts to your preferences. Context scopes prevent conflicts between editor formatting and window commands.",
+                    text = strings.settings.shortcutsHint,
                     style = MaterialTheme.typography.bodySmall,
                     color = GrimoireColors.ParchmentMuted
                 )
@@ -228,7 +261,7 @@ fun SettingsDialog(
 
                 for ((scopeType, bindings) in groupedShortcuts) {
                     Text(
-                        text = "${scopeType.displayName} Shortcuts",
+                        text = strings.settings.shortcutsOfScope(scopeType.displayName),
                         style = MaterialTheme.typography.titleSmall,
                         color = GrimoireColors.GoldBright,
                         fontWeight = FontWeight.SemiBold
@@ -304,7 +337,7 @@ fun SettingsDialog(
                                             .padding(horizontal = 10.dp, vertical = 6.dp)
                                     ) {
                                         Text(
-                                            text = "Press keys... (Esc to cancel)",
+                                            text = strings.settings.pressKeys,
                                             fontSize = 12.sp,
                                             color = GrimoireColors.GoldBright,
                                             fontWeight = FontWeight.SemiBold
@@ -332,7 +365,7 @@ fun SettingsDialog(
                                         ),
                                         modifier = Modifier.height(28.dp)
                                     ) {
-                                        Text("Change", fontSize = 11.5.sp)
+                                        Text(strings.settings.change, fontSize = 11.5.sp)
                                     }
 
                                     if (!isUnbound) {
@@ -346,7 +379,7 @@ fun SettingsDialog(
                                             modifier = Modifier.height(28.dp)
                                         ) {
                                             Text(
-                                                "Clear",
+                                                strings.settings.clearShortcut,
                                                 fontSize = 11.sp,
                                                 color = GrimoireColors.ParchmentDim
                                             )
@@ -364,7 +397,7 @@ fun SettingsDialog(
                                             modifier = Modifier.height(28.dp)
                                         ) {
                                             Text(
-                                                "Reset",
+                                                strings.settings.reset,
                                                 fontSize = 11.sp,
                                                 color = GrimoireColors.GoldMuted
                                             )
@@ -395,7 +428,7 @@ fun SettingsDialog(
                         ),
                         shape = RoundedCornerShape(6.dp)
                     ) {
-                        Text("Done")
+                        Text(strings.common.done)
                     }
                 }
             }
@@ -418,7 +451,7 @@ fun SettingsDialog(
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text(
-                        text = "Tastenkombination bereits vergeben",
+                        text = strings.settings.conflictTitle,
                         style = MaterialTheme.typography.titleMedium,
                         color = GrimoireColors.GoldPrimary,
                         fontWeight = FontWeight.Bold
@@ -427,7 +460,11 @@ fun SettingsDialog(
                     Spacer(Modifier.height(10.dp))
 
                     Text(
-                        text = "Die Kombination '${conflict.newShortcut}' ist im Bereich '${conflict.targetDefinition.scope.displayName}' bereits der Aktion '${conflict.conflictingDefinition.title}' zugewiesen.",
+                        text = strings.settings.conflictText(
+                            shortcut = shortcutLabel(conflict.newShortcut),
+                            scope = conflict.targetDefinition.scope.displayName,
+                            action = conflict.conflictingDefinition.title
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = GrimoireColors.ParchmentLight
                     )
@@ -435,7 +472,7 @@ fun SettingsDialog(
                     Spacer(Modifier.height(8.dp))
 
                     Text(
-                        text = "Möchtest du sie neu zuweisen? Die bisherige Zuweisung für '${conflict.conflictingDefinition.title}' wird dabei aufgehoben.",
+                        text = strings.settings.conflictQuestion(conflict.conflictingDefinition.title),
                         style = MaterialTheme.typography.bodySmall,
                         color = GrimoireColors.ParchmentMuted
                     )
@@ -453,7 +490,7 @@ fun SettingsDialog(
                                 recordingActionId = null
                             }
                         ) {
-                            Text("Abbrechen", color = GrimoireColors.ParchmentDim)
+                            Text(strings.common.cancel, color = GrimoireColors.ParchmentDim)
                         }
 
                         Spacer(Modifier.width(8.dp))
@@ -475,11 +512,39 @@ fun SettingsDialog(
                             ),
                             shape = RoundedCornerShape(4.dp)
                         ) {
-                            Text("Neu zuweisen", fontWeight = FontWeight.Bold)
+                            Text(strings.settings.reassign, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun LanguageSelector(selectedCode: String?, onSelect: (String?) -> Unit) {
+    val options = listOf(null to strings.settings.followSystem) + AppLanguage.entries.map { it.code to it.displayName }
+    // An unknown code is treated like the system language
+    val selected = AppLanguage.fromCode(selectedCode)?.code
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for ((code, label) in options) {
+            FilterChip(
+                selected = code == selected,
+                onClick = { onSelect(code) },
+                label = { Text(label) },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = GrimoireColors.GoldPrimary,
+                    selectedLabelColor = GrimoireColors.Background,
+                    containerColor = GrimoireColors.SurfaceLow,
+                    labelColor = GrimoireColors.ParchmentLight
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = code == selected,
+                    borderColor = GrimoireColors.BorderBronze
+                )
+            )
         }
     }
 }

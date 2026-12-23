@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import de.luca.dungeon_master_manager.i18n.strings
 import kotlin.random.Random
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -89,7 +90,7 @@ fun DropdownString(
             trailingIcon = {
                 Icon(
                     imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = "Dropdown öffnen",
+                    contentDescription = strings.common.openDropdown,
                     modifier = Modifier.clickable { expanded = !expanded }
                 )
             },
@@ -166,7 +167,7 @@ fun <T> listPopupStructure(
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     IconButton(
                         onClick = { showPopup.value = false },
-                        content = { Icon(Icons.Default.Close, "Close") }
+                        content = { Icon(Icons.Default.Close, strings.common.close) }
                     )
                 }
             }
@@ -177,15 +178,15 @@ fun <T> listPopupStructure(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 10.dp),
-                    placeholder = { Text("Suchen...") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Suche") },
+                    placeholder = { Text(strings.common.searchHint) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = strings.common.search) },
                     singleLine = true
                 )
             }
 
             if (filteredList.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(if (list.isEmpty()) "Keine Elemente gefunden" else "Keine Treffer für die Suche")
+                    Text(if (list.isEmpty()) strings.common.noElements else strings.common.noSearchMatches)
                 }
             } else {
                 LazyColumn(Modifier.fillMaxSize()) {
@@ -257,14 +258,14 @@ fun colorElement(
                                 .padding(5.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Color Picker", style = MaterialTheme.typography.titleLargeEmphasized)
+                                Text(strings.common.colorPicker, style = MaterialTheme.typography.titleLargeEmphasized)
                                 Box(Modifier.weight(1f))
                                 IconButton(
                                     onClick = { showPopup.value = false },
                                     content = {
                                         Icon(
                                             imageVector = Icons.Default.Close,
-                                            contentDescription = "Schließen"
+                                            contentDescription = strings.common.close
                                         )
                                     },
                                     modifier = Modifier.padding(8.dp)
@@ -311,7 +312,7 @@ fun colorElement(
                                         showPopup.value = false
                                         onClick(color.value)
                                     },
-                                    content = { Text("Save") },
+                                    content = { Text(strings.common.save) },
                                     modifier = Modifier.padding(5.dp)
                                 )
                             }
@@ -320,7 +321,7 @@ fun colorElement(
                 }
             }
 
-            Text("Click on color to change it")
+            Text(strings.common.clickColorToChange)
         }
     }
 }
@@ -444,7 +445,7 @@ fun VerticalSliderColumn(
 
         Spacer(modifier = Modifier.height(8.dp))
         Text(text = label)
-        Text(if(value <= 1) String.format("%.2f", value) else String.format("%.0f", value))
+        Text(if(value <= 1) String.format(strings.locale, "%.2f", value) else String.format(strings.locale, "%.0f", value))
     }
 }
 

@@ -1,5 +1,6 @@
 package de.luca.dungeon_master_manager.data
 
+import de.luca.dungeon_master_manager.i18n.strings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -84,7 +85,7 @@ class ProjectRepository {
                         ProjectInfo(config, dir.absolutePath)
                     } catch (e: Exception) {
                         // Otherwise the campaign would just be missing from the list
-                        NotificationCenter.error("Kampagne '${dir.name}' konnte nicht gelesen werden", e)
+                        NotificationCenter.error(strings.launcher.couldNotRead(dir.name), e)
                         null
                     }
                 } else null
@@ -96,7 +97,7 @@ class ProjectRepository {
     /** Create a new project folder with default structure. */
     suspend fun createProject(name: String): ProjectInfo = withContext(Dispatchers.IO) {
         val projectDir = File(baseDir, name)
-        require(!projectDir.exists()) { "Project '$name' already exists" }
+        require(!projectDir.exists()) { strings.launcher.alreadyExists(name) }
         projectDir.mkdirs()
 
         // Create default subfolders
@@ -104,7 +105,7 @@ class ProjectRepository {
         File(projectDir, "Images/Entities").mkdirs()
 
         // Starter story file
-        File(projectDir, "Story/main.md").writeText("# Kapitel 1\n\nDein Abenteuer beginnt...\n")
+        File(projectDir, "Story/main.md").writeText(strings.launcher.starterChapter)
 
         // Write .project config
         val config = ProjectConfig(name = name)

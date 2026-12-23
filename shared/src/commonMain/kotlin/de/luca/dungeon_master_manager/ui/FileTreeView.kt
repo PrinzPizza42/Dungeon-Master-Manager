@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.FileExtensions
 import de.luca.dungeon_master_manager.data.FileNode
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.ExplorerDropPayload
 import de.luca.dungeon_master_manager.ui.components.InternalFileDragData
 import de.luca.dungeon_master_manager.ui.components.InternalFileTransferable
@@ -250,7 +251,7 @@ private fun FileTreeNodeRow(
                     )
                     Icon(
                         imageVector = Icons.Default.ChevronRight,
-                        contentDescription = if (isExpanded) "Collapse" else "Expand",
+                        contentDescription = if (isExpanded) strings.common.collapse else strings.common.expand,
                         tint = if (isHovered || isActive) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentMuted,
                         modifier = Modifier
                             .size(14.dp)
@@ -291,14 +292,14 @@ private fun FileTreeNodeRow(
                 if (!node.isVirtualHeading) {
                     if (node.isDirectory) {
                         DropdownMenuItem(
-                            text = { Text("New File...", color = GrimoireColors.GoldPrimary) },
+                            text = { Text(strings.files.newFileMenu, color = GrimoireColors.GoldPrimary) },
                             onClick = {
                                 showMenu = false
                                 onNewFileClick?.invoke(node)
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("New Folder...", color = GrimoireColors.GoldPrimary) },
+                            text = { Text(strings.files.newFolderMenu, color = GrimoireColors.GoldPrimary) },
                             onClick = {
                                 showMenu = false
                                 onNewFolderClick?.invoke(node)
@@ -306,7 +307,7 @@ private fun FileTreeNodeRow(
                         )
                     } else {
                         DropdownMenuItem(
-                            text = { Text("Open as window", color = GrimoireColors.ParchmentLight) },
+                            text = { Text(strings.common.openAsWindow, color = GrimoireColors.ParchmentLight) },
                             onClick = {
                                 showMenu = false
                                 onPopOutClick(node)
@@ -314,21 +315,21 @@ private fun FileTreeNodeRow(
                         )
                     }
                     DropdownMenuItem(
-                        text = { Text("Rename", color = GrimoireColors.ParchmentLight) },
+                        text = { Text(strings.common.rename, color = GrimoireColors.ParchmentLight) },
                         onClick = {
                             showMenu = false
                             onRenameClick(node)
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Move", color = GrimoireColors.ParchmentLight) },
+                        text = { Text(strings.common.move, color = GrimoireColors.ParchmentLight) },
                         onClick = {
                             showMenu = false
                             onMoveClick(node)
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Delete", color = GrimoireColors.CrimsonError) },
+                        text = { Text(strings.common.delete, color = GrimoireColors.CrimsonError) },
                         onClick = {
                             showMenu = false
                             onDeleteClick(node)

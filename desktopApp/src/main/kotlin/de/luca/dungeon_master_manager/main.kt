@@ -5,8 +5,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
+import de.luca.dungeon_master_manager.i18n.I18n
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.ExitDialog
 import de.luca.dungeon_master_manager.ui.components.ExitGuard
 import de.luca.dungeon_master_manager.ui.components.GrimoireWindowFrame
@@ -23,6 +26,7 @@ fun main() {
         System.setProperty("skiko.renderApi", "OPENGL")
     }
 
+    I18n.use(AppSettingsRepository.settings.value.language)
     DocumentSaver.flushOnExit()
 
     application {
@@ -83,8 +87,8 @@ fun main() {
             val entityState = rememberWindowState(width = 750.dp, height = 580.dp)
             val campaignName = if (entry.request.projectPath.isNotBlank()) {
                 File(entry.request.projectPath).name
-            } else "Global"
-            val entityTitle = "${entry.request.entityName} - Entity ($campaignName)"
+            } else strings.common.global
+            val entityTitle = strings.entities.windowTitle(entry.request.entityName, campaignName)
 
             Window(
                 onCloseRequest = { openEntityWindows.removeAll { it.request == entry.request } },

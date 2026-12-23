@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.luca.dungeon_master_manager.data.EditorTab
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 
 /**
@@ -133,7 +134,7 @@ internal fun TabItem(
             ) {
                 Icon(
                     imageVector = Icons.Default.OpenInFull,
-                    contentDescription = "Open as window",
+                    contentDescription = strings.common.openAsWindow,
                     tint = if (isActive) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentDim,
                     modifier = Modifier.size(15.dp)
                 )
@@ -156,7 +157,7 @@ internal fun TabItem(
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "Close Tab",
+                    contentDescription = strings.files.closeTab,
                     tint = if (isHovered || isActive) GrimoireColors.ParchmentMuted else GrimoireColors.ParchmentDim,
                     modifier = Modifier.size(15.dp)
                 )

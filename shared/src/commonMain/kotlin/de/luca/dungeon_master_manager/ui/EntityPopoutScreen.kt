@@ -28,6 +28,7 @@ import de.luca.dungeon_master_manager.data.EntityPopoutRequest
 import de.luca.dungeon_master_manager.data.GlobalFileOpener
 import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.ProjectRepository
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.GrimoireTitleBar
 import de.luca.dungeon_master_manager.ui.components.rememberEntityImage
 import de.luca.dungeon_master_manager.ui.components.rememberEntityViewModel
@@ -142,7 +143,7 @@ fun EntityPopoutScreen(
                 } else if (entity == null) {
                     Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Text(
-                            "Entity '${request.entityName}' not found.",
+                            strings.entities.notFound(request.entityName),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -230,7 +231,7 @@ fun EntityPopoutScreen(
                                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                                         ) {
                                             Text(
-                                                text = entity.type.uppercase(),
+                                                text = strings.entities.typeName(entity.type).uppercase(),
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 letterSpacing = 0.5.sp,
@@ -240,7 +241,7 @@ fun EntityPopoutScreen(
                                     }
                                     if (isGlobalEntity) {
                                         Text(
-                                            text = "Globales Entity",
+                                            text = strings.entities.globalEntity,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = GrimoireColors.ParchmentMuted,
                                             fontSize = 11.sp
@@ -256,7 +257,7 @@ fun EntityPopoutScreen(
                                     contentColor = GrimoireColors.Background
                                 )
                             ) {
-                                Text("Edit")
+                                Text(strings.common.edit)
                             }
                         }
                     }
@@ -280,7 +281,7 @@ fun EntityPopoutScreen(
                             onClick = { selectedTabIndex = 0 },
                             text = {
                                 Text(
-                                    "Notizen",
+                                    strings.entities.notesTab,
                                     color = if (selectedTabIndex == 0) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentMuted,
                                     fontWeight = if (selectedTabIndex == 0) FontWeight.Bold else FontWeight.Normal
                                 )
@@ -291,7 +292,7 @@ fun EntityPopoutScreen(
                             onClick = { selectedTabIndex = 1 },
                             text = {
                                 Text(
-                                    "Portrait / Bild",
+                                    strings.entities.portraitTab,
                                     color = if (selectedTabIndex == 1) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentMuted,
                                     fontWeight = if (selectedTabIndex == 1) FontWeight.Bold else FontWeight.Normal
                                 )
@@ -348,7 +349,7 @@ fun EntityPopoutScreen(
                         } else if (loadError != null) {
                             Box(modifier = Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Text(
-                                    "Could not read the notes file: $loadError",
+                                    strings.entities.notesNotRead(loadError.orEmpty()),
                                     color = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.padding(24.dp)
                                 )
@@ -361,7 +362,7 @@ fun EntityPopoutScreen(
                                     modifier = Modifier.padding(24.dp)
                                 ) {
                                     Text(
-                                        "No notes file linked to this entity, or file does not exist.",
+                                        strings.entities.noNotes,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.bodyLarge
                                     )
@@ -369,7 +370,7 @@ fun EntityPopoutScreen(
                                         Button(
                                             onClick = {
                                                 coroutineScope.launch {
-                                                    val newPath = NotificationCenter.reportingFailure("Notizdatei konnte nicht erstellt werden") {
+                                                    val newPath = NotificationCenter.reportingFailure(strings.entities.notesNotCreated) {
                                                         viewModel.createTemplateFile(
                                                             isGlobal = isGlobalEntity,
                                                             entityName = entity.name,
@@ -398,7 +399,7 @@ fun EntityPopoutScreen(
                                                 contentColor = GrimoireColors.Background
                                             )
                                         ) {
-                                            Text("+ Create Notes File")
+                                            Text(strings.entities.createNotes)
                                         }
 
                                         OutlinedButton(
@@ -406,7 +407,7 @@ fun EntityPopoutScreen(
                                             border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
                                             colors = ButtonDefaults.outlinedButtonColors(contentColor = GrimoireColors.GoldPrimary)
                                         ) {
-                                            Text("Link Existing File")
+                                            Text(strings.entities.linkNotes)
                                         }
                                     }
                                 }
@@ -470,7 +471,7 @@ fun EntityPopoutScreen(
                                             onClick = {
                                                 val file = pickExternalImageFile()
                                                 if (file != null && file.exists()) {
-                                                    val importedPath = NotificationCenter.reportingFailure("Bild konnte nicht importiert werden") {
+                                                    val importedPath = NotificationCenter.reportingFailure(strings.entities.imageNotImported) {
                                                         viewModel.importEntityImage(file, isGlobalEntity, entity.name)
                                                     } ?: return@OutlinedButton
                                                     targetEntityId = entity.id
@@ -488,7 +489,7 @@ fun EntityPopoutScreen(
                                             border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
                                             colors = ButtonDefaults.outlinedButtonColors(contentColor = GrimoireColors.GoldPrimary)
                                         ) {
-                                            Text("Change Image...")
+                                            Text(strings.entities.changeImage)
                                         }
 
                                         TextButton(
@@ -506,7 +507,7 @@ fun EntityPopoutScreen(
                                             },
                                             colors = ButtonDefaults.textButtonColors(contentColor = GrimoireColors.CrimsonError)
                                         ) {
-                                            Text("Remove Image")
+                                            Text(strings.entities.removeImage)
                                         }
                                     }
                                 }
@@ -517,7 +518,7 @@ fun EntityPopoutScreen(
                                     modifier = Modifier.padding(24.dp)
                                 ) {
                                     Text(
-                                        "No portrait or image set for this entity.",
+                                        strings.entities.noPortraitSet,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.bodyLarge
                                     )
@@ -525,7 +526,7 @@ fun EntityPopoutScreen(
                                         onClick = {
                                             val file = pickExternalImageFile()
                                             if (file != null && file.exists()) {
-                                                val importedPath = NotificationCenter.reportingFailure("Bild konnte nicht importiert werden") {
+                                                val importedPath = NotificationCenter.reportingFailure(strings.entities.imageNotImported) {
                                                     viewModel.importEntityImage(file, isGlobalEntity, entity.name)
                                                 } ?: return@Button
                                                 targetEntityId = entity.id
@@ -545,7 +546,7 @@ fun EntityPopoutScreen(
                                             contentColor = GrimoireColors.Background
                                         )
                                     ) {
-                                        Text("+ Select Image...")
+                                        Text(strings.entities.addImage)
                                     }
                                 }
                             }
@@ -595,7 +596,7 @@ fun EntityPopoutScreen(
 }
 
 private fun pickExternalImageFile(): File? {
-    val dialog = java.awt.FileDialog(null as java.awt.Frame?, "Select Entity Image", java.awt.FileDialog.LOAD)
+    val dialog = java.awt.FileDialog(null as java.awt.Frame?, strings.entities.selectImageTitle, java.awt.FileDialog.LOAD)
     dialog.setFilenameFilter { _, name ->
         val lower = name.lowercase()
         lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".webp") || lower.endsWith(".svg")

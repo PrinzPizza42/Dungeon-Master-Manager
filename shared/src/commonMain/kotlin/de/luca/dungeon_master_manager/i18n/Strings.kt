@@ -1,0 +1,570 @@
+package de.luca.dungeon_master_manager.i18n
+
+import java.util.Locale
+
+/** A name with an explanation, for example of a command or a file type. */
+data class LabeledText(val title: String, val description: String)
+
+/**
+ * All texts of the app. Each language implements this completely, so a missing translation does not compile.
+ * Names of folders and values stored in files or the database are not texts and must not come from here.
+ */
+interface Strings {
+    val locale: Locale
+    /** Patterns for java.time and SimpleDateFormat. */
+    val datePattern: String
+    val dateTimePattern: String
+
+    val common: CommonStrings
+    val errors: ErrorStrings
+    val settings: SettingsStrings
+    val shortcuts: ShortcutStrings
+    val launcher: LauncherStrings
+    val decor: DecorStrings
+    val files: FileStrings
+    val editor: EditorStrings
+    val entities: EntityStrings
+    val map: MapStrings
+    val finder: SearchStrings
+    val initiative: InitiativeStrings
+    val pdf: PdfStrings
+}
+
+interface CommonStrings {
+    val cancel: String
+    val close: String
+    val delete: String
+    val edit: String
+    val save: String
+    val create: String
+    val open: String
+    val rename: String
+    val move: String
+    val clear: String
+    val retry: String
+    val done: String
+    val search: String
+    val searchHint: String
+    val settings: String
+    val name: String
+    val project: String
+    val global: String
+    val marker: String
+    val projectRoot: String
+    val openAsWindow: String
+    val collapse: String
+    val expand: String
+    val loading: String
+    val loadingPortrait: String
+    val noPortrait: String
+    fun notesFile(fileName: String): String
+    val clickToOpen: String
+    fun andMore(count: Int): String
+    val openDropdown: String
+    val noElements: String
+    val noSearchMatches: String
+    val colorPicker: String
+    val clickColorToChange: String
+    val copy: String
+    val cut: String
+    val paste: String
+    val selectAll: String
+}
+
+interface ErrorStrings {
+    val accessDenied: String
+    val notFound: String
+    val fileNotFound: String
+    val notSupportedBySystem: String
+    val programNotStarted: String
+    val programMissing: String
+    val programCannotOpenFiles: String
+    fun couldNotOpen(fileName: String): String
+    fun checkProgram(problem: String): String
+    fun couldNotSave(fileName: String, reason: String): String
+    fun lastChangesNotSaved(reason: String): String
+    val unsavedChangesNotWritten: String
+    val settingsNotSaved: String
+    fun settingsNotRead(backupName: String): String
+    val exitTitle: String
+    val exitText: String
+    val exitAnyway: String
+}
+
+interface SettingsStrings {
+    val language: String
+    val languageHint: String
+    val followSystem: String
+    val batterySaver: String
+    val batterySaverHint: String
+    val fontSize: String
+    val fontSizeHint: String
+    val shortcuts: String
+    val shortcutsHint: String
+    fun shortcutsOfScope(scope: String): String
+    val pressKeys: String
+    val change: String
+    val clearShortcut: String
+    val reset: String
+    val unbound: String
+    val conflictTitle: String
+    fun conflictText(shortcut: String, scope: String, action: String): String
+    fun conflictQuestion(action: String): String
+    val reassign: String
+}
+
+interface ShortcutStrings {
+    fun keyName(key: String): String
+    val globalScope: LabeledText
+    val editorScope: LabeledText
+    val explorerScope: LabeledText
+    val mapScope: LabeledText
+    val searchFiles: LabeledText
+    val toggleExplorer: LabeledText
+    val closeTab: LabeledText
+    val nextTab: LabeledText
+    val prevTab: LabeledText
+    val openSettings: LabeledText
+    val openEntities: LabeledText
+    val newFile: LabeledText
+    val saveFile: LabeledText
+    val formatBold: LabeledText
+    val formatItalic: LabeledText
+    val toggleFog: LabeledText
+    val fogReveal: LabeledText
+    val fogHide: LabeledText
+    val fogSwitchShape: LabeledText
+    val fogUndo: LabeledText
+    val fogRedo: LabeledText
+    val playerPreview: LabeledText
+}
+
+interface LauncherStrings {
+    val selectCampaign: String
+    val newCampaign: String
+    val campaignName: String
+    fun recordedOn(date: String): String
+    val noCampaigns: String
+    val noCampaignsHint: String
+    val deleteCampaign: String
+    fun deleteQuestion(name: String): String
+    val dismiss: String
+    val nameEmpty: String
+    val nameInvalidChars: String
+    val nameStartsWithDot: String
+    fun alreadyExists(name: String): String
+    fun notFullyDeleted(name: String): String
+    fun couldNotRead(name: String): String
+    val starterChapter: String
+}
+
+interface DecorStrings {
+    val warTable: String
+    val quill: String
+    val dice: String
+    val coins: String
+    val ancientCoins: String
+    val waxSeal: String
+    val compass: String
+    val furPelt: String
+}
+
+interface FileStrings {
+    val explorerTitle: String
+    val showExplorer: String
+    val hideExplorer: String
+    val backToCampaigns: String
+    val closeTab: String
+    val searchFiles: String
+    val dropInProjectRoot: String
+    val noTabOpen: String
+    val noTabOpenHint: String
+    val openFromSidebar: String
+    fun couldNotRead(fileName: String, reason: String): String
+    fun format(details: String): String
+    val notEditable: String
+    val openInDefaultApp: String
+    val showFolder: String
+    val newFileMenu: String
+    val newFolderMenu: String
+    val newFile: String
+    val newFolder: String
+    val file: String
+    val folder: String
+    val fileName: String
+    val folderName: String
+    val fileType: String
+    val destinationFolder: String
+    val createInFolder: String
+    val exampleMarkdown: String
+    val exampleMap: String
+    val exampleText: String
+    val exampleJson: String
+    val exampleOther: String
+    val exampleFolders: String
+    val folderNamePlaceholder: String
+    val willCreate: String
+    val createFile: String
+    val createFolder: String
+    val renameFile: String
+    val renameFolder: String
+    fun newName(name: String): String
+    val moveFile: String
+    fun moveTo(name: String): String
+    val deleteFile: String
+    fun deleteQuestion(name: String): String
+    val conflictTitle: String
+    fun conflictText(folder: String, fileName: String): String
+    val conflictQuestion: String
+    fun applyToRemaining(count: Int): String
+    val overwrite: String
+    val skip: String
+    fun closedBecauseMissing(names: String): String
+    fun fileExists(name: String): String
+    fun folderExists(name: String): String
+    fun nameTaken(name: String): String
+    fun fileCreated(name: String): String
+    fun folderCreated(name: String): String
+    val fileNotCreated: String
+    val folderNotCreated: String
+    fun couldNotCreateFolder(name: String): String
+    fun notFullyDeleted(name: String): String
+    val deleteFailed: String
+    fun couldNotRename(name: String): String
+    val renameFailed: String
+    val moveFailed: String
+    val foldersNotImported: String
+    val hiddenFilesNotImported: String
+    val nothingToImport: String
+    fun importFailed(names: String): String
+    fun imported(count: Int): String
+    fun skippedOnImport(folders: Int, systemFiles: Int): String
+    val markdownType: LabeledText
+    val mapType: LabeledText
+    val textType: LabeledText
+    val jsonType: LabeledText
+}
+
+interface EditorStrings {
+    val headingButton: String
+    val entityButton: String
+    val imageButton: String
+    val timeline: String
+    val timelineTitle: String
+    val toggleTimeline: String
+    val showTimeline: String
+    val hideTimeline: String
+    val noHeadings: String
+    val noHeadingsHint: String
+    val bold: String
+    val italic: String
+    val underline: String
+    val insertImage: String
+    fun openEntity(name: String): String
+    fun imageNotFound(path: String): String
+    val clickOrCtrlClick: String
+    val ctrlClick: String
+    fun textSize(lines: Int, chars: Int): String
+    val copyAll: String
+    val copied: String
+    val linkImage: String
+    val filterImages: String
+    val importButton: String
+    val noImagesInProject: String
+    val importExternalImage: String
+    fun noMatchingImages(query: String): String
+    val linkTitle: String
+    val linkTitleHint: String
+    val insert: String
+    val selectImage: String
+    fun imageMissing(path: String): String
+    fun imageNotLoaded(fileName: String): String
+    fun optimizing(percent: Int): String
+    val fit: String
+    val center: String
+}
+
+interface EntityStrings {
+    fun typeName(type: String): String
+    val entity: String
+    val unknownEntity: String
+    val entities: String
+    val dialogTitle: String
+    val listView: String
+    val galleryView: String
+    val projectEntities: String
+    val globalEntities: String
+    val globalEntity: String
+    val none: String
+    val createEntity: String
+    val deleteEntity: String
+    fun deleteQuestion(name: String): String
+    val copyToCampaign: String
+    val copyToGlobal: String
+    val noteBadge: String
+    fun editorTitle(isNew: Boolean, isGlobal: Boolean): String
+    val type: String
+    val color: String
+    val portrait: String
+    val imagePreview: String
+    val noImage: String
+    val selectImage: String
+    val changeImage: String
+    val removeImage: String
+    val selectImageTitle: String
+    val notes: String
+    val noFileSelected: String
+    val browse: String
+    val selectNotesFile: String
+    fun createTemplateIn(folder: String): String
+    val importMarkdown: String
+    val selectMarkdownTitle: String
+    val noMarkdownFiles: String
+    val unnamed: String
+    fun notFound(name: String): String
+    val notesTab: String
+    val portraitTab: String
+    fun notesNotRead(reason: String): String
+    val noNotes: String
+    val createNotes: String
+    val linkNotes: String
+    val noPortraitSet: String
+    val addImage: String
+    fun windowTitle(name: String, campaign: String): String
+    fun notesTemplate(name: String): String
+    val imageNotImported: String
+    val notesNotCreated: String
+    fun fileNotImported(name: String): String
+    fun notCreated(name: String): String
+    fun changesNotSaved(name: String): String
+    val notFullyDeleted: String
+    fun markersNotRemoved(maps: String): String
+    val pdfNotUnlinked: String
+    fun notCopied(name: String): String
+    fun copiedToGlobal(name: String): String
+    fun copiedToCampaign(name: String): String
+}
+
+interface MapStrings {
+    val damaged: String
+    fun imageNotFound(path: String): String
+    val selectOtherImage: String
+    val selectMapImage: String
+    val noImages: String
+    val imageLoadFailed: String
+    fun optimizing(percent: Int): String
+    val openMarkerList: String
+    fun markers(count: Int): String
+    val exitPreview: String
+    val clickMapToPlace: String
+    val addPin: String
+    val addPinHere: String
+    val fogOn: String
+    val fogOff: String
+    val previewAsPlayer: String
+    val hiddenBadge: String
+    val clickToEdit: String
+    val newMarker: String
+    val editMarker: String
+    val saveMarker: String
+    val linkToEntity: String
+    val hidden: String
+    val searchEntity: String
+    val markerTitle: String
+    val notesOptional: String
+    val markerColor: String
+    val markerIcon: String
+    val selectMarkerIcon: String
+    val addIcon: String
+    val openIconFolder: String
+    val reloadIcons: String
+    val openEntity: String
+    val showNotes: String
+    val hideNotes: String
+    val notesNotRead: String
+    val filterAll: String
+    val pins: String
+    val sortVisibleFirst: String
+    val sortNameAscending: String
+    val sortNameDescending: String
+    val sortVisibleShort: String
+    val sortOrder: String
+    val customPin: String
+    val mapMarkers: String
+    val showAllMarkers: String
+    val hideAllMarkers: String
+    val closeSidebar: String
+    val searchMarkers: String
+    val noMarkers: String
+    val noMatchingMarkers: String
+    fun showAllIn(category: String): String
+    fun hideAllIn(category: String): String
+    val showOnMap: String
+    val hideOnMap: String
+    val openPopout: String
+    val reveal: String
+    val hide: String
+    val undoFog: String
+    val redoFog: String
+    val revealAll: String
+    val coverAll: String
+    val brushSize: String
+    val brush: String
+    val rectangle: String
+    val coverQuestion: String
+    val revealQuestion: String
+    val fillWarning: String
+}
+
+interface SearchStrings {
+    val hint: String
+    val all: String
+    val noResults: String
+    val createNote: String
+    val openEntity: String
+    val execute: String
+    val zoomToMarker: String
+    val jumpToHeading: String
+    val openAtPlace: String
+    val openInTab: String
+    val popout: String
+    val fileManager: String
+    val copyPath: String
+    val insertLink: String
+    val defaultApp: String
+    val noPreview: String
+    val sectionPreview: String
+    val preview: String
+    fun entityType(type: String): String
+    val unknownType: String
+    fun linkedNote(path: String): String
+    val noLinkedNote: String
+    fun headingLevel(level: Int, hashes: String, fileName: String): String
+    val enterOpensHeading: String
+    val mapInfo: String
+    val mapMarker: String
+    val enterOpensMarker: String
+    val pathNotCopied: String
+    fun pathCopied(path: String): String
+    val linkNotCopied: String
+    fun linkCopied(link: String): String
+    fun page(number: Int): String
+    fun mapFile(fileName: String): String
+    fun activeTab(scope: String): String
+    fun createNoteNamed(fileName: String): String
+    val createNoteHint: String
+    val commandNewNote: LabeledText
+    val commandNewMap: LabeledText
+    val commandInitiative: LabeledText
+    val commandFileManager: LabeledText
+    val commandSettings: LabeledText
+    val commandBatterySaver: LabeledText
+}
+
+interface InitiativeStrings {
+    val title: String
+    val fightNotRead: String
+    val fightDamaged: String
+    fun round(number: Int): String
+    val back: String
+    val start: String
+    val nextTurn: String
+    val addCharacter: String
+    val addEnemies: String
+    val rollEnemies: String
+    val end: String
+    val endQuestion: String
+    val empty: String
+    val addAll: String
+    val count: String
+    val bonus: String
+    val armorClass: String
+    val hitPoints: String
+    val add: String
+    val initiativeShort: String
+    val roll: String
+    val notesHint: String
+}
+
+interface PdfStrings {
+    val noFields: String
+    val encrypted: String
+    val signed: String
+    val xfaForm: String
+    val tooLarge: String
+    val writeProtected: String
+    val passwordProtected: String
+    fun fieldMissing(name: String): String
+    fun fileNotFound(path: String): String
+    fun notRead(reason: String): String
+    val pageWidth: String
+    val wholePage: String
+    val openExternally: String
+    val more: String
+    val openWith: String
+    val takeOverCopyMenu: String
+    val versionsMenu: String
+    fun fieldOutdated(name: String): String
+    fun fieldCalculated(name: String): String
+    fun fieldNotEditable(name: String): String
+    fun fieldMultiline(name: String): String
+    val hintOutdated: String
+    val hintCalculated: String
+    val hintEdit: String
+    val emptyOption: String
+    fun unsupportedChars(chars: String): String
+    fun tooLong(maxLength: Int): String
+    val selectPdf: String
+    fun notAPdf(fileName: String): String
+    fun notLinked(reason: String): String
+    val linkOther: String
+    val unlink: String
+    val noneLinked: String
+    val link: String
+    val enlarge: String
+    fun charactersSaved(count: Int): String
+    val discardChanges: String
+    val openWithHint: String
+    val systemDefault: String
+    val otherProgram: String
+    val selectProgram: String
+    fun copyNotRead(reason: String): String
+    val takeOverCopy: String
+    val searchingDownloads: String
+    fun noCopyFound(fileName: String): String
+    val copyHasNoFields: String
+    fun copyLacksFields(missing: Int, total: Int): String
+    val now: String
+    val copy: String
+    val version: String
+    val chooseFile: String
+    val chooseOtherFile: String
+    val takeOver: String
+    val labelBeforeCopy: String
+    val copyTakenOver: String
+    val versions: String
+    val versionsHint: String
+    val saved: String
+    val savedAutomatically: String
+    val versionNameHint: String
+    val saveVersion: String
+    val noVersions: String
+    val compare: String
+    val restore: String
+    val labelBeforeRestoring: String
+    fun versionRestored(date: String): String
+    val deleteQuestion: String
+    val noDifferences: String
+    fun differences(before: String, after: String): String
+    val emptyValue: String
+    fun moreDifferences(fields: Int, calculated: Int): String
+    fun notReplaced(reason: String): String
+    val versionFolderNotCreated: String
+    val spellSlots: String
+    fun hitPoints(value: String): String
+    fun armorClass(value: Int): String
+    fun temporary(value: Int): String
+    fun slotLevel(level: Int): String
+    fun useSlot(level: Int): String
+    fun regainSlot(level: Int): String
+}

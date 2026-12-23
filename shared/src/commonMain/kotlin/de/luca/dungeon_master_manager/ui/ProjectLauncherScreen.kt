@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.luca.dungeon_master_manager.data.ProjectInfo
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
+import de.luca.dungeon_master_manager.i18n.I18n
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.*
 import de.luca.dungeon_master_manager.ui.components.rememberEntityViewModel
 import de.luca.dungeon_master_manager.viewmodel.ProjectLauncherViewModel
@@ -83,7 +85,7 @@ fun ProjectLauncherScreen(
                     // 2. Grand War Table Surface (Cropped pure wood & carved border)
                     Image(
                         painter = painterResource(Res.drawable.tabletop_hero),
-                        contentDescription = "Grand War Table",
+                        contentDescription = strings.decor.warTable,
                         contentScale = ContentScale.FillBounds,
                         modifier = Modifier
                             .fillMaxSize()
@@ -94,7 +96,7 @@ fun ProjectLauncherScreen(
                     val quillBitmap = imageResource(Res.drawable.prop_quill)
                     Image(
                         bitmap = quillBitmap,
-                        contentDescription = "Quill and Ink",
+                        contentDescription = strings.decor.quill,
                         modifier = Modifier
                             .align(Alignment.CenterStart)
                             .offset(x = 12.dp, y = (-20).dp)
@@ -108,7 +110,7 @@ fun ProjectLauncherScreen(
                     val diceBitmap = imageResource(Res.drawable.dnd_dice)
                     Image(
                         bitmap = diceBitmap,
-                        contentDescription = "RPG Dice",
+                        contentDescription = strings.decor.dice,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .offset(x = (-28).dp, y = (-36).dp)
@@ -122,7 +124,7 @@ fun ProjectLauncherScreen(
                     val coinsBitmap = imageResource(Res.drawable.prop_coins)
                     Image(
                         bitmap = coinsBitmap,
-                        contentDescription = "Coins",
+                        contentDescription = strings.decor.coins,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .offset(x = (-36).dp, y = 44.dp)
@@ -136,7 +138,7 @@ fun ProjectLauncherScreen(
                     val sealBitmap = imageResource(Res.drawable.prop_seal)
                     Image(
                         bitmap = sealBitmap,
-                        contentDescription = "Wax Seal",
+                        contentDescription = strings.decor.waxSeal,
                         modifier = Modifier
                             .align(Alignment.BottomStart)
                             .offset(x = 44.dp, y = (-36).dp)
@@ -252,14 +254,14 @@ fun ProjectLauncherScreen(
             onDismissRequest = { projectToDelete = null },
             title = {
                 Text(
-                    "Delete Campaign",
+                    strings.launcher.deleteCampaign,
                     style = MaterialTheme.typography.titleLarge,
                     color = GrimoireColors.GoldPrimary
                 )
             },
             text = {
                 Text(
-                    "Delete \"${project.config.name}\"? This cannot be undone.",
+                    strings.launcher.deleteQuestion(project.config.name),
                     color = GrimoireColors.ParchmentLight
                 )
             },
@@ -270,12 +272,12 @@ fun ProjectLauncherScreen(
                     viewModel.deleteProject(project)
                     projectToDelete = null
                 }) {
-                    Text("Delete", color = GrimoireColors.CrimsonError)
+                    Text(strings.common.delete, color = GrimoireColors.CrimsonError)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { projectToDelete = null }) {
-                    Text("Cancel", color = GrimoireColors.ParchmentMuted)
+                    Text(strings.common.cancel, color = GrimoireColors.ParchmentMuted)
                 }
             },
         )
@@ -298,7 +300,7 @@ private fun ProjectCard(
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
+    val dateFormat = remember(I18n.language) { SimpleDateFormat(strings.datePattern, strings.locale) }
 
     GrimoireFolioCard(
         modifier = Modifier.fillMaxWidth(),
@@ -327,7 +329,7 @@ private fun ProjectCard(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Campaign recorded on ${dateFormat.format(Date(project.config.createdAt))}",
+                    strings.launcher.recordedOn(dateFormat.format(Date(project.config.createdAt))),
                     style = MaterialTheme.typography.bodySmall,
                     color = GrimoireColors.ParchmentDim,
                 )
@@ -340,7 +342,7 @@ private fun ProjectCard(
             ) {
                 Icon(
                     imageVector = Icons.Default.Delete,
-                    contentDescription = "Delete",
+                    contentDescription = strings.common.delete,
                     tint = GrimoireColors.ParchmentMuted
                 )
             }
@@ -360,9 +362,9 @@ private fun CreateProjectDialog(
 
     fun validateName(input: String): String? {
         return when {
-            input.isBlank() -> "Name cannot be empty"
-            input.any { it in invalidChars } -> "Name cannot contain: / \\ : * ? \" < > |"
-            input.startsWith(".") -> "Name cannot start with a dot"
+            input.isBlank() -> strings.launcher.nameEmpty
+            input.any { it in invalidChars } -> strings.launcher.nameInvalidChars
+            input.startsWith(".") -> strings.launcher.nameStartsWithDot
             else -> null
         }
     }
@@ -371,7 +373,7 @@ private fun CreateProjectDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                "New Campaign",
+                strings.launcher.newCampaign,
                 style = MaterialTheme.typography.titleLarge,
                 color = GrimoireColors.GoldPrimary
             )
@@ -386,7 +388,7 @@ private fun CreateProjectDialog(
                         name = it
                         nameError = if (it.isNotBlank()) validateName(it) else null
                     },
-                    label = { Text("Campaign Name", color = GrimoireColors.ParchmentMuted) },
+                    label = { Text(strings.launcher.campaignName, color = GrimoireColors.ParchmentMuted) },
                     singleLine = true,
                     isError = nameError != null,
                     supportingText = nameError?.let { { Text(it, color = GrimoireColors.CrimsonError) } },
@@ -413,14 +415,14 @@ private fun CreateProjectDialog(
                 enabled = name.isNotBlank() && nameError == null,
             ) {
                 Text(
-                    "Create",
+                    strings.common.create,
                     color = if (name.isNotBlank() && nameError == null) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentDim
                 )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = GrimoireColors.ParchmentMuted)
+                Text(strings.common.cancel, color = GrimoireColors.ParchmentMuted)
             }
         },
     )
@@ -461,7 +463,7 @@ private fun LauncherFolioContent(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Select a campaign",
+                    strings.launcher.selectCampaign,
                     style = MaterialTheme.typography.bodyMedium,
                     color = GrimoireColors.ParchmentMuted,
                     maxLines = 1
@@ -481,7 +483,7 @@ private fun LauncherFolioContent(
                     shape = RoundedCornerShape(6.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                 ) {
-                    Text("Global Entities", maxLines = 1, softWrap = false)
+                    Text(strings.entities.globalEntities, maxLines = 1, softWrap = false)
                 }
 
                 OutlinedButton(
@@ -493,7 +495,7 @@ private fun LauncherFolioContent(
                     shape = RoundedCornerShape(6.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                 ) {
-                    Text("Settings", maxLines = 1, softWrap = false)
+                    Text(strings.common.settings, maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -526,7 +528,7 @@ private fun LauncherFolioContent(
                         color = GrimoireColors.OnErrorContainer,
                     )
                     TextButton(onClick = onClearError) {
-                        Text("Dismiss", color = GrimoireColors.OnErrorContainer)
+                        Text(strings.launcher.dismiss, color = GrimoireColors.OnErrorContainer)
                     }
                 }
             }
@@ -540,13 +542,13 @@ private fun LauncherFolioContent(
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        "No campaigns yet",
+                        strings.launcher.noCampaigns,
                         style = MaterialTheme.typography.titleLarge,
                         color = GrimoireColors.ParchmentLight,
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Create your first campaign to begin your adventure",
+                        strings.launcher.noCampaignsHint,
                         style = MaterialTheme.typography.bodyMedium,
                         color = GrimoireColors.ParchmentMuted,
                     )
@@ -578,7 +580,7 @@ private fun LauncherFolioContent(
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
         ) {
             Text(
-                "+ New Campaign",
+                "+ ${strings.launcher.newCampaign}",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
             )

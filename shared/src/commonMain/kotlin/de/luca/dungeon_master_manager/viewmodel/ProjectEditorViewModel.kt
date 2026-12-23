@@ -12,6 +12,7 @@ import de.luca.dungeon_master_manager.data.MapData
 import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.ProjectInfo
 import de.luca.dungeon_master_manager.data.quotedNames
+import de.luca.dungeon_master_manager.i18n.strings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -208,7 +209,7 @@ class ProjectEditorViewModel(
         // Our own changes update or close their editors themselves, so these were removed by another program
         val missingNames = missingTabs.map { it.fileName } + missingPopped.map { it.tab.fileName }
         if (missingNames.isNotEmpty()) {
-            NotificationCenter.warning("Geschlossen, weil nicht mehr vorhanden: ${quotedNames(missingNames)}")
+            NotificationCenter.warning(strings.files.closedBecauseMissing(quotedNames(missingNames)))
         }
     }
 
@@ -448,7 +449,7 @@ class ProjectEditorViewModel(
                 val newFile = File(targetDir, safeName)
                 
                 if (newFile.exists()) {
-                    NotificationCenter.warning("Datei '$safeName' existiert bereits.")
+                    NotificationCenter.warning(strings.files.fileExists(safeName))
                     return@launch
                 }
 
@@ -474,9 +475,9 @@ class ProjectEditorViewModel(
                     isDirectory = false
                 )
                 openFile(newNode)
-                NotificationCenter.success("Datei '$safeName' erstellt.")
+                NotificationCenter.success(strings.files.fileCreated(safeName))
             } catch (e: Exception) {
-                NotificationCenter.error("Fehler beim Erstellen der Datei", e)
+                NotificationCenter.error(strings.files.fileNotCreated, e)
             }
         }
     }
@@ -496,19 +497,19 @@ class ProjectEditorViewModel(
 
                 val newDir = File(targetDir, cleanName)
                 if (newDir.exists()) {
-                    NotificationCenter.warning("Ordner '$cleanName' existiert bereits.")
+                    NotificationCenter.warning(strings.files.folderExists(cleanName))
                     return@launch
                 }
 
                 if (newDir.mkdirs()) {
                     loadFileTree()
                     expandTargetDir(newDir.absolutePath)
-                    NotificationCenter.success("Ordner '$cleanName' erstellt.")
+                    NotificationCenter.success(strings.files.folderCreated(cleanName))
                 } else {
-                    NotificationCenter.error("Konnte Ordner '$cleanName' nicht erstellen.")
+                    NotificationCenter.error(strings.files.couldNotCreateFolder(cleanName))
                 }
             } catch (e: Exception) {
-                NotificationCenter.error("Fehler beim Erstellen des Ordners", e)
+                NotificationCenter.error(strings.files.folderNotCreated, e)
             }
         }
     }
@@ -529,9 +530,9 @@ class ProjectEditorViewModel(
 
                 val file = File(node.path)
                 val deleted = DocumentSaver.replaceOnDisk(node.path) { file.deleteRecursively() }
-                if (!deleted) NotificationCenter.error("'${node.name}' konnte nicht vollständig gelöscht werden.")
+                if (!deleted) NotificationCenter.error(strings.files.notFullyDeleted(node.name))
             } catch (e: Exception) {
-                NotificationCenter.error("Fehler beim Löschen", e)
+                NotificationCenter.error(strings.files.deleteFailed, e)
             }
             loadFileTree()
         }
@@ -547,16 +548,16 @@ class ProjectEditorViewModel(
                         // renameTo replaces an existing file without asking on Linux and macOS.
                         // The same file is fine: that is a change of upper/lower case only.
                         if (newFile.exists() && !Files.isSameFile(oldFile.toPath(), newFile.toPath())) {
-                            throw IOException("'$newName' existiert bereits.")
+                            throw IOException(strings.files.nameTaken(newName))
                         }
-                        if (!oldFile.renameTo(newFile)) throw IOException("'${node.name}' konnte nicht umbenannt werden.")
+                        if (!oldFile.renameTo(newFile)) throw IOException(strings.files.couldNotRename(node.name))
                     }
                     closeEditorsIn(node.path)
                     DocumentSaver.retarget(oldFile.path, newFile.path)
                 }
                 loadFileTree()
             } catch (e: Exception) {
-                NotificationCenter.error("Fehler beim Umbenennen", e)
+                NotificationCenter.error(strings.files.renameFailed, e)
             }
         }
     }
@@ -585,7 +586,7 @@ class ProjectEditorViewModel(
 
             var destination = File(targetDir, sourceFile.name)
             val targetFolderDisplayName = if (try { targetDir.canonicalFile == File(project.path).canonicalFile } catch(_: Exception) { false }) {
-                "Projekt-Root"
+                strings.common.projectRoot
             } else {
                 targetDir.name
             }
@@ -660,7 +661,7 @@ class ProjectEditorViewModel(
                 loadFileTree()
                 expandTargetDir(targetDirPath)
             } catch (e: Exception) {
-                NotificationCenter.error("Fehler beim Verschieben", e)
+                NotificationCenter.error(strings.files.moveFailed, e)
             }
         }
     }
@@ -672,19 +673,19 @@ class ProjectEditorViewModel(
 
             if (validation.validFiles.isEmpty()) {
                 if (validation.skippedDirectories > 0 && rawFiles.all { it.isDirectory }) {
-                    NotificationCenter.warning("Ordner können nicht per Drag & Drop importiert werden.")
+                    NotificationCenter.warning(strings.files.foldersNotImported)
                 } else if (validation.skippedDotFiles > 0 && rawFiles.all { it.name.startsWith(".") }) {
-                    NotificationCenter.warning("Versteckte Systemdateien können nicht importiert werden.")
+                    NotificationCenter.warning(strings.files.hiddenFilesNotImported)
                 } else if (validation.skippedSameDirectory > 0) {
                     // Same directory no-op
                 } else {
-                    NotificationCenter.warning("Keine gültigen Dateien zum Importieren gefunden.")
+                    NotificationCenter.warning(strings.files.nothingToImport)
                 }
                 return@launch
             }
 
             val targetFolderDisplayName = if (try { targetDir.canonicalFile == File(project.path).canonicalFile } catch(_: Exception) { false }) {
-                "Projekt-Root"
+                strings.common.projectRoot
             } else {
                 targetDir.name
             }
@@ -758,21 +759,19 @@ class ProjectEditorViewModel(
             }
 
             if (failedNames.isNotEmpty()) {
-                NotificationCenter.error("Import fehlgeschlagen: ${quotedNames(failedNames)}")
+                NotificationCenter.error(strings.files.importFailed(quotedNames(failedNames)))
             }
 
             if (successfullyImported.isNotEmpty()) {
                 loadFileTree()
                 expandTargetDir(targetDirPath)
 
-                val skipped = listOfNotNull(
-                    "${validation.skippedDirectories} Ordner".takeIf { validation.skippedDirectories > 0 },
-                    "${validation.skippedDotFiles} Systemdatei(en)".takeIf { validation.skippedDotFiles > 0 }
-                )
-                if (skipped.isNotEmpty()) {
-                    NotificationCenter.warning("${successfullyImported.size} Datei(en) importiert – ${skipped.joinToString(" und ")} übersprungen.")
+                val imported = strings.files.imported(successfullyImported.size)
+                if (validation.skippedDirectories > 0 || validation.skippedDotFiles > 0) {
+                    val skipped = strings.files.skippedOnImport(validation.skippedDirectories, validation.skippedDotFiles)
+                    NotificationCenter.warning("$imported $skipped")
                 } else if (successfullyImported.size > 1) {
-                    NotificationCenter.success("${successfullyImported.size} Dateien importiert.")
+                    NotificationCenter.success(imported)
                 }
 
                 // If exactly 1 file was imported, open it
@@ -781,7 +780,7 @@ class ProjectEditorViewModel(
                     openFile(FileNode(name = single.name, path = single.absolutePath, isDirectory = false))
                 }
             } else if (validation.skippedDirectories > 0) {
-                NotificationCenter.warning("Ordner können nicht per Drag & Drop importiert werden.")
+                NotificationCenter.warning(strings.files.foldersNotImported)
             }
         }
     }

@@ -23,6 +23,7 @@ import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 
 import de.luca.dungeon_master_manager.data.MapData
+import de.luca.dungeon_master_manager.i18n.strings
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -82,7 +83,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
     }
 
     fun addEntity(isGlobal: Boolean, name: String, type: String, color: String?, notesFilePath: String?, imageFilePath: String? = null) {
-        launchWrite("Entity '$name' konnte nicht erstellt werden") {
+        launchWrite(strings.entities.notCreated(name)) {
             val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
             db.entityQueries.insertEntity(UUID.randomUUID().toString(), name, type, color, notesFilePath, imageFilePath, null)
             viewModel?.loadEntityColors()
@@ -90,7 +91,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
     }
 
     fun updateEntity(isGlobal: Boolean, id: String, name: String, type: String, color: String?, notesFilePath: String?, imageFilePath: String? = null) {
-        launchWrite("Änderungen an '$name' konnten nicht gespeichert werden") {
+        launchWrite(strings.entities.changesNotSaved(name)) {
             val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
             db.entityQueries.updateEntity(name, type, color, notesFilePath, imageFilePath, id)
             viewModel?.loadEntityColors()
@@ -98,7 +99,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
     }
 
     fun deleteEntity(isGlobal: Boolean, id: String) {
-        launchWrite("Entity konnte nicht vollständig gelöscht werden") {
+        launchWrite(strings.entities.notFullyDeleted) {
             val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
             db.entityQueries.deleteEntity(id)
             deleteMarkersForEntity(isGlobal, id)
@@ -149,7 +150,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
             }
         }
         if (failedMaps.isNotEmpty()) {
-            NotificationCenter.warning("Markierungen der gelöschten Entity konnten nicht entfernt werden aus: ${quotedNames(failedMaps)}")
+            NotificationCenter.warning(strings.entities.markersNotRemoved(quotedNames(failedMaps)))
         }
     }
 
@@ -199,7 +200,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
 
     /** Removes the link only, the file is kept. */
     fun unlinkPdf(isGlobal: Boolean, entityId: String) {
-        launchWrite("PDF-Verknüpfung konnte nicht gelöst werden") {
+        launchWrite(strings.entities.pdfNotUnlinked) {
             val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
             db.entityQueries.updateEntityPdf(null, entityId)
         }
@@ -220,7 +221,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
     }
 
     fun copyEntity(entity: Entity, toGlobal: Boolean) {
-        launchWrite("'${entity.name}' konnte nicht kopiert werden") {
+        launchWrite(strings.entities.notCopied(entity.name)) {
             // Copy what the user sees, not what the last autosave wrote
             DocumentSaver.flushAll()
             var targetNotesPath = entity.notesFilePath
@@ -283,7 +284,9 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
             val destDb = if (toGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
             destDb.entityQueries.insertEntity(UUID.randomUUID().toString(), entity.name, entity.type, entity.color, targetNotesPath, targetImagePath, targetPdfPath)
             // The copy is on the other tab, so nothing else shows that it worked
-            NotificationCenter.success("'${entity.name}' in ${if (toGlobal) "die globalen Entities" else "die Kampagne"} kopiert.")
+            NotificationCenter.success(
+                if (toGlobal) strings.entities.copiedToGlobal(entity.name) else strings.entities.copiedToCampaign(entity.name)
+            )
 
             if (!toGlobal) {
                 viewModel?.loadFileTree()
@@ -378,15 +381,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
         val safeName = entityName.replace(Regex("[^a-zA-Z0-9.-]"), "_").ifBlank { "unnamed" }
         val file = resolveNonConflictingFile(typeFolder, safeName, "md")
 
-        val template = """
-            # $entityName
-            
-            ## Description
-            
-            ## Details
-            
-        """.trimIndent()
-        file.writeText(template)
+        file.writeText(strings.entities.notesTemplate(entityName))
 
         if (!isGlobal) {
             viewModel?.loadFileTree()

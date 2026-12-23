@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.MapMarker
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.EntityImageLoader
 import de.luca.dungeon_master_manager.ui.components.rememberEntityImage
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
@@ -610,7 +611,7 @@ fun MapMarkersCanvas(
                     onDismissRequest = { contextMenuMarker = null }
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Edit") },
+                        text = { Text(strings.common.edit) },
                         onClick = {
                             val m = target.marker
                             contextMenuMarker = null
@@ -618,7 +619,7 @@ fun MapMarkersCanvas(
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Delete") },
+                        text = { Text(strings.common.delete) },
                         onClick = {
                             val m = target.marker
                             contextMenuMarker = null
@@ -629,7 +630,7 @@ fun MapMarkersCanvas(
                         val ent = entityById[target.marker.entityId]
                         if (ent != null) {
                             DropdownMenuItem(
-                                text = { Text("Open entity") },
+                                text = { Text(strings.map.openEntity) },
                                 onClick = {
                                     contextMenuMarker = null
                                     onOpenEntityPopout(ent.name)
@@ -655,7 +656,7 @@ fun MapMarkersCanvas(
                     onDismissRequest = { emptySpaceContextMenuPos = null }
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Add Pin here") },
+                        text = { Text(strings.map.addPinHere) },
                         onClick = {
                             emptySpaceContextMenuPos = null
                             onAddPin(p.x, p.y)

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.KeybindingAction
 import de.luca.dungeon_master_manager.data.KeybindingRegistry
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.EditorFontSizeControl
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -119,7 +120,7 @@ fun PlainTextEditor(
                 Spacer(Modifier.width(16.dp))
 
                 Text(
-                    "$lineCount ${if (lineCount == 1) "line" else "lines"}, $charCount chars",
+                    strings.editor.textSize(lineCount, charCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -151,7 +152,7 @@ fun PlainTextEditor(
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
                     modifier = Modifier.height(30.dp)
                 ) {
-                    Text(if (justCopied) "Copied!" else "Copy All", fontSize = 12.sp)
+                    Text(if (justCopied) strings.editor.copied else strings.editor.copyAll, fontSize = 12.sp)
                 }
             }
         }

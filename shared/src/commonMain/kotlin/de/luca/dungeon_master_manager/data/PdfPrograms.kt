@@ -1,5 +1,6 @@
 package de.luca.dungeon_master_manager.data
 
+import de.luca.dungeon_master_manager.i18n.strings
 import java.io.File
 import java.io.IOException
 
@@ -30,10 +31,10 @@ object PdfPrograms {
     /** The command that opens [file] with the program at [path]. */
     fun commandFor(path: String, file: File): List<String> {
         val program = File(path)
-        if (!program.exists()) throw IOException("Das gewählte Programm gibt es nicht mehr")
+        if (!program.exists()) throw IOException(strings.errors.programMissing)
         return when {
             path.endsWith(".desktop") -> readDesktopEntry(program)?.commandFor(file)
-                ?: throw IOException("Das gewählte Programm kann keine Dateien öffnen")
+                ?: throw IOException(strings.errors.programCannotOpenFiles)
             system == System.MAC && program.isDirectory -> listOf("open", "-a", path, file.absolutePath)
             else -> listOf(path, file.absolutePath)
         }
@@ -78,7 +79,7 @@ object PdfPrograms {
         val exec = values["Exec"]
         if (exec.isNullOrBlank() || values["Hidden"] == "true" || values["Terminal"] == "true") return null
         return DesktopEntry(
-            name = values["Name[de]"] ?: values["Name"] ?: file.nameWithoutExtension,
+            name = values["Name[${strings.locale.language}]"] ?: values["Name"] ?: file.nameWithoutExtension,
             exec = exec,
             opensPdfs = "application/pdf" in values["MimeType"].orEmpty().split(';')
         )

@@ -9,6 +9,9 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import de.luca.dungeon_master_manager.i18n.LabeledText
+import de.luca.dungeon_master_manager.i18n.ShortcutStrings
+import de.luca.dungeon_master_manager.i18n.strings
 
 object KeybindingAction {
     const val SEARCH_FILES = "search_files"
@@ -31,154 +34,123 @@ object KeybindingAction {
     const val PLAYER_PREVIEW = "player_preview"
 }
 
-enum class KeybindingScope(val displayName: String, val description: String) {
-    GLOBAL("Global", "Gilt anwendungsweit im Hauptfenster"),
-    EDITOR("Editor", "Gilt beim Bearbeiten von Dokumenten"),
-    EXPLORER("Explorer", "Gilt im Datei-Explorer"),
-    MAP("Map", "Gilt in der Kartenansicht")
+enum class KeybindingScope(private val text: (ShortcutStrings) -> LabeledText) {
+    GLOBAL({ it.globalScope }),
+    EDITOR({ it.editorScope }),
+    EXPLORER({ it.explorerScope }),
+    MAP({ it.mapScope });
+
+    val displayName: String get() = text(strings.shortcuts).title
+    val description: String get() = text(strings.shortcuts).description
 }
 
 data class KeybindingDefinition(
     val id: String,
-    val title: String,
-    val description: String,
     val defaultShortcut: String,
-    val scope: KeybindingScope = KeybindingScope.GLOBAL
-)
+    val scope: KeybindingScope = KeybindingScope.GLOBAL,
+    private val text: (ShortcutStrings) -> LabeledText
+) {
+    val title: String get() = text(strings.shortcuts).title
+    val description: String get() = text(strings.shortcuts).description
+}
 
 object KeybindingRegistry {
     val ALL: List<KeybindingDefinition> = listOf(
         // Global
         KeybindingDefinition(
             id = KeybindingAction.SEARCH_FILES,
-            title = "Open file search",
-            description = "Opens the global file and quick search in the project",
             defaultShortcut = "Ctrl+F",
             scope = KeybindingScope.GLOBAL
-        ),
+        ) { it.searchFiles },
         KeybindingDefinition(
             id = KeybindingAction.TOGGLE_EXPLORER,
-            title = "Toggle file explorer",
-            description = "Shows or hides the file explorer sidebar",
             defaultShortcut = "Ctrl+B",
             scope = KeybindingScope.GLOBAL
-        ),
+        ) { it.toggleExplorer },
         KeybindingDefinition(
             id = KeybindingAction.CLOSE_TAB,
-            title = "Close active tab",
-            description = "Closes the current document or file tab",
             defaultShortcut = "Ctrl+W",
             scope = KeybindingScope.GLOBAL
-        ),
+        ) { it.closeTab },
         KeybindingDefinition(
             id = KeybindingAction.NEXT_TAB,
-            title = "Next tab",
-            description = "Switches to the next open tab",
             defaultShortcut = "Ctrl+Tab",
             scope = KeybindingScope.GLOBAL
-        ),
+        ) { it.nextTab },
         KeybindingDefinition(
             id = KeybindingAction.PREV_TAB,
-            title = "Previous tab",
-            description = "Switches to the previous open tab",
             defaultShortcut = "Ctrl+Shift+Tab",
             scope = KeybindingScope.GLOBAL
-        ),
+        ) { it.prevTab },
         KeybindingDefinition(
             id = KeybindingAction.OPEN_SETTINGS,
-            title = "Open settings",
-            description = "Opens the application settings dialog",
             defaultShortcut = "Ctrl+,",
             scope = KeybindingScope.GLOBAL
-        ),
+        ) { it.openSettings },
         KeybindingDefinition(
             id = KeybindingAction.OPEN_ENTITIES,
-            title = "Manage entities",
-            description = "Opens the entity management dialog",
             defaultShortcut = "Ctrl+E",
             scope = KeybindingScope.GLOBAL
-        ),
+        ) { it.openEntities },
         KeybindingDefinition(
             id = KeybindingAction.NEW_FILE,
-            title = "New file",
-            description = "Opens the dialog to create a new file",
             defaultShortcut = "Ctrl+N",
             scope = KeybindingScope.GLOBAL
-        ),
+        ) { it.newFile },
 
         // Editor
         KeybindingDefinition(
             id = KeybindingAction.SAVE_FILE,
-            title = "Save document",
-            description = "Explicitly saves the active document immediately",
             defaultShortcut = "Ctrl+S",
             scope = KeybindingScope.EDITOR
-        ),
+        ) { it.saveFile },
         KeybindingDefinition(
             id = KeybindingAction.FORMAT_BOLD,
-            title = "Format bold",
-            description = "Applies or removes bold formatting on selection",
             defaultShortcut = "Ctrl+B",
             scope = KeybindingScope.EDITOR
-        ),
+        ) { it.formatBold },
         KeybindingDefinition(
             id = KeybindingAction.FORMAT_ITALIC,
-            title = "Format italic",
-            description = "Applies or removes italic formatting on selection",
             defaultShortcut = "Ctrl+I",
             scope = KeybindingScope.EDITOR
-        ),
+        ) { it.formatItalic },
 
         // Map
         KeybindingDefinition(
             id = KeybindingAction.TOGGLE_FOG,
-            title = "Toggle fog of war",
-            description = "Turns the fog of the open map on or off",
             defaultShortcut = "Ctrl+Shift+F",
             scope = KeybindingScope.MAP
-        ),
+        ) { it.toggleFog },
         KeybindingDefinition(
             id = KeybindingAction.FOG_REVEAL,
-            title = "Reveal fog",
-            description = "Picks up or puts away the tool that reveals the map",
             defaultShortcut = "Ctrl+R",
             scope = KeybindingScope.MAP
-        ),
+        ) { it.fogReveal },
         KeybindingDefinition(
             id = KeybindingAction.FOG_HIDE,
-            title = "Hide under fog",
-            description = "Picks up or puts away the tool that covers the map",
             defaultShortcut = "Ctrl+H",
             scope = KeybindingScope.MAP
-        ),
+        ) { it.fogHide },
         KeybindingDefinition(
             id = KeybindingAction.FOG_SWITCH_SHAPE,
-            title = "Switch brush and rectangle",
-            description = "Changes the shape of the active fog tool",
             defaultShortcut = "Ctrl+Shift+R",
             scope = KeybindingScope.MAP
-        ),
+        ) { it.fogSwitchShape },
         KeybindingDefinition(
             id = KeybindingAction.FOG_UNDO,
-            title = "Undo fog change",
-            description = "Takes back the last change to the fog",
             defaultShortcut = "Ctrl+Z",
             scope = KeybindingScope.MAP
-        ),
+        ) { it.fogUndo },
         KeybindingDefinition(
             id = KeybindingAction.FOG_REDO,
-            title = "Redo fog change",
-            description = "Restores the last fog change that was undone",
             defaultShortcut = "Ctrl+Y",
             scope = KeybindingScope.MAP
-        ),
+        ) { it.fogRedo },
         KeybindingDefinition(
             id = KeybindingAction.PLAYER_PREVIEW,
-            title = "Preview as player",
-            description = "Shows the map as players see it, or returns to the DM view",
             defaultShortcut = "Ctrl+P",
             scope = KeybindingScope.MAP
-        ),
+        ) { it.playerPreview },
     )
 
     fun defaultShortcuts(): Map<String, String> =

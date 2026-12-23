@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.luca.dungeon_master_manager.data.FileExtensions
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.viewmodel.EntityViewModel
 import de.luca.dungeonmastermanager.database.Entity
@@ -25,10 +26,10 @@ fun EntityPdfTab(entity: Entity, isGlobal: Boolean, viewModel: EntityViewModel, 
     val pdfFile = remember(entity.pdfFilePath, isGlobal) { viewModel.entityPdfFile(entity.pdfFilePath, isGlobal) }
 
     fun choosePdf() {
-        val source = pickFile("PDF auswählen", onlyPdfs = true) ?: return
+        val source = pickFile(strings.pdf.selectPdf, onlyPdfs = true) ?: return
         problem = null
         if (!FileExtensions.isPdf(source.extension)) {
-            problem = "'${source.name}' ist keine PDF-Datei."
+            problem = strings.pdf.notAPdf(source.name)
             return
         }
         scope.launch {
@@ -37,7 +38,7 @@ fun EntityPdfTab(entity: Entity, isGlobal: Boolean, viewModel: EntityViewModel, 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                problem = "Das PDF konnte nicht verknüpft werden: ${e.message ?: e}"
+                problem = strings.pdf.notLinked(e.message ?: e.toString())
             }
         }
     }
@@ -50,8 +51,8 @@ fun EntityPdfTab(entity: Entity, isGlobal: Boolean, viewModel: EntityViewModel, 
                 fileName = pdfFile.name,
                 modifier = Modifier.weight(1f),
                 menuItems = listOf(
-                    PdfMenuItem("Anderes PDF verknüpfen…") { choosePdf() },
-                    PdfMenuItem("Verknüpfung lösen") { viewModel.unlinkPdf(isGlobal, entity.id) }
+                    PdfMenuItem(strings.pdf.linkOther) { choosePdf() },
+                    PdfMenuItem(strings.pdf.unlink) { viewModel.unlinkPdf(isGlobal, entity.id) }
                 )
             )
         } else {
@@ -61,7 +62,7 @@ fun EntityPdfTab(entity: Entity, isGlobal: Boolean, viewModel: EntityViewModel, 
                 verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
             ) {
                 Text(
-                    "Noch kein PDF verknüpft. Es wird in den Ordner „PDFs“ kopiert, das Original bleibt unverändert.",
+                    strings.pdf.noneLinked,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center
@@ -73,7 +74,7 @@ fun EntityPdfTab(entity: Entity, isGlobal: Boolean, viewModel: EntityViewModel, 
                         contentColor = GrimoireColors.Background
                     )
                 ) {
-                    Text("+ PDF verknüpfen…")
+                    Text(strings.pdf.link)
                 }
             }
         }

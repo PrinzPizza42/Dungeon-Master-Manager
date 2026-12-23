@@ -22,13 +22,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
+import de.luca.dungeon_master_manager.i18n.formatFileSize
+import de.luca.dungeon_master_manager.i18n.strings
 import kotlin.math.pow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.Locale
 import de.luca.dungeon_master_manager.ui.map.*
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 
@@ -46,7 +47,7 @@ fun ImageViewer(
     modifier: Modifier = Modifier,
     projectPath: String = ""
 ) {
-    var fileSizeString by remember { mutableStateOf("") }
+    var fileSize by remember { mutableStateOf<Long?>(null) }
     var reloadTrigger by remember { mutableStateOf(0) }
 
     var scale by remember { mutableStateOf(1f) }
@@ -66,12 +67,7 @@ fun ImageViewer(
         hasAutoFitted = false
         withContext(Dispatchers.IO) {
             if (file.exists()) {
-                val bytes = file.length()
-                fileSizeString = when {
-                    bytes < 1024 -> "$bytes B"
-                    bytes < 1024 * 1024 -> String.format(Locale.US, "%.1f KB", bytes / 1024.0)
-                    else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
-                }
+                fileSize = file.length()
             }
         }
     }
@@ -150,7 +146,7 @@ fun ImageViewer(
                     )
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        fileSizeString,
+                        fileSize?.let(::formatFileSize).orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -160,7 +156,7 @@ fun ImageViewer(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 2.dp, color = GrimoireColors.GoldPrimary)
                             Text(
-                                "Optimiere Sektoren… ${(tileState.generationProgress * 100).toInt()}%",
+                                strings.editor.optimizing((tileState.generationProgress * 100).toInt()),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -301,7 +297,7 @@ fun ImageViewer(
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
                             modifier = Modifier.height(30.dp)
                         ) {
-                            Text("Fit", fontSize = 12.sp)
+                            Text(strings.editor.fit, fontSize = 12.sp)
                         }
 
                         if (offsetX != 0f || offsetY != 0f) {
@@ -324,7 +320,7 @@ fun ImageViewer(
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
                                 modifier = Modifier.height(30.dp)
                             ) {
-                                Text("Center", fontSize = 12.sp)
+                                Text(strings.editor.center, fontSize = 12.sp)
                             }
                         }
                     }
@@ -346,7 +342,7 @@ fun ImageViewer(
                 !file.exists() -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            "File not found: $filePath",
+                            strings.editor.imageMissing(filePath),
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -362,7 +358,7 @@ fun ImageViewer(
                             )
                         } else {
                             Text(
-                                "Unable to load image: $fileName",
+                                strings.editor.imageNotLoaded(fileName),
                                 color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodyMedium
                             )

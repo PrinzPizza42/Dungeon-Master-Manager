@@ -63,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import de.luca.dungeon_master_manager.data.NewItemMode
+import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.ExplorerResizeHandle
 import de.luca.dungeon_master_manager.ui.components.collectAllFolderOptions
 import kotlin.math.roundToInt
@@ -450,13 +451,13 @@ fun ProjectEditorScreen(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                "No tab open",
+                                strings.files.noTabOpen,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = GrimoireColors.ParchmentMuted,
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Select a file from the explorer to view or edit",
+                                strings.files.noTabOpenHint,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = GrimoireColors.ParchmentDim,
                             )
@@ -482,7 +483,7 @@ fun ProjectEditorScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
-                            contentDescription = "Show Explorer",
+                            contentDescription = strings.files.showExplorer,
                             tint = GrimoireColors.GoldPrimary,
                             modifier = Modifier.size(16.dp)
                         )
@@ -531,7 +532,7 @@ fun ProjectEditorScreen(
                     }
                 },
                 onInsertLinkToActiveEditor = { title, relPath, _ ->
-                    NotificationCenter.info("Link kopiert: [$title]($relPath)")
+                    NotificationCenter.info(strings.finder.linkCopied("[$title]($relPath)"))
                 },
                 modifier = Modifier.fillMaxSize()
             )
@@ -559,19 +560,19 @@ fun ProjectEditorScreen(
         AlertDialog(
             onDismissRequest = { prompt.onCancelBatch() },
             title = {
-                Text("Namenskonflikt", style = MaterialTheme.typography.titleLarge, color = GrimoireColors.GoldPrimary)
+                Text(strings.files.conflictTitle, style = MaterialTheme.typography.titleLarge, color = GrimoireColors.GoldPrimary)
             },
             containerColor = GrimoireColors.SurfaceCard,
             shape = RoundedCornerShape(8.dp),
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "In '${prompt.targetFolderDisplayName}' existiert bereits eine Datei namens '${prompt.fileName}'.",
+                        text = strings.files.conflictText(prompt.targetFolderDisplayName, prompt.fileName),
                         color = GrimoireColors.ParchmentLight,
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
-                        text = "Wie möchtest du mit diesem Konflikt verfahren?",
+                        text = strings.files.conflictQuestion,
                         color = GrimoireColors.ParchmentMuted,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -593,7 +594,7 @@ fun ProjectEditorScreen(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "Für alle weiteren ${prompt.remainingFilesCount} Dateien anwenden",
+                                text = strings.files.applyToRemaining(prompt.remainingFilesCount),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = GrimoireColors.ParchmentLight
                             )
@@ -617,7 +618,7 @@ fun ProjectEditorScreen(
                             contentColor = GrimoireColors.Background
                         )
                     ) {
-                        Text("Umbenennen")
+                        Text(strings.common.rename)
                     }
                     Button(
                         onClick = {
@@ -633,7 +634,7 @@ fun ProjectEditorScreen(
                             contentColor = Color.White
                         )
                     ) {
-                        Text("Überschreiben")
+                        Text(strings.files.overwrite)
                     }
                 }
             },
@@ -649,10 +650,10 @@ fun ProjectEditorScreen(
                             )
                         }
                     ) {
-                        Text("Überspringen", color = GrimoireColors.ParchmentMuted)
+                        Text(strings.files.skip, color = GrimoireColors.ParchmentMuted)
                     }
                     TextButton(onClick = { prompt.onCancelBatch() }) {
-                        Text("Abbrechen", color = GrimoireColors.ParchmentDim)
+                        Text(strings.common.cancel, color = GrimoireColors.ParchmentDim)
                     }
                 }
             }
@@ -661,7 +662,7 @@ fun ProjectEditorScreen(
 
     if (initiativeFocusTrigger > 0) {
         val initiativeState = androidx.compose.ui.window.rememberWindowState(width = 700.dp, height = 640.dp)
-        val initiativeTitle = "Initiative - ${viewModel.project.config.name}"
+        val initiativeTitle = "${strings.initiative.title} - ${viewModel.project.config.name}"
         val closeInitiative = { initiativeFocusTrigger = 0 }
         androidx.compose.ui.window.Window(
             onCloseRequest = closeInitiative,
@@ -913,7 +914,7 @@ private fun EditorSidebar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "EXPLORER",
+                    strings.files.explorerTitle,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = GrimoireColors.ParchmentMuted,
@@ -956,7 +957,7 @@ private fun EditorSidebar(
                     ) {
                         Icon(
                             imageVector = Icons.Default.ChevronLeft,
-                            contentDescription = "Hide Explorer",
+                            contentDescription = strings.files.hideExplorer,
                             tint = GrimoireColors.ParchmentMuted,
                             modifier = Modifier.size(16.dp)
                         )
@@ -1028,7 +1029,7 @@ private fun EditorSidebar(
                                 }
                         )
                         Text(
-                            text = "Dateien suchen...",
+                            text = strings.files.searchFiles,
                             style = MaterialTheme.typography.bodySmall,
                             color = searchTextColor,
                             fontSize = 12.sp,
@@ -1133,7 +1134,7 @@ private fun EditorSidebar(
                             border = BorderStroke(1.dp, GrimoireColors.BorderGold)
                         ) {
                             Text(
-                                text = "📥 Im Projekt-Root ablegen",
+                                text = strings.files.dropInProjectRoot,
                                 color = GrimoireColors.GoldBright,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -1159,8 +1160,8 @@ private fun EditorSidebar(
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SidebarButton("❖ Entities", onManageEntities, Modifier.weight(1f))
-                    SidebarButton("⚔ Initiative", onOpenInitiative, Modifier.weight(1f))
+                    SidebarButton("❖ ${strings.entities.entities}", onManageEntities, Modifier.weight(1f))
+                    SidebarButton("⚔ ${strings.initiative.title}", onOpenInitiative, Modifier.weight(1f))
                 }
             }
         }
@@ -1230,7 +1231,7 @@ private fun EditorSidebar(
                             modifier = Modifier.padding(end = 10.dp)
                         )
                         Text(
-                            if (newItemMode == NewItemMode.FILE) "New File" else "New Folder",
+                            if (newItemMode == NewItemMode.FILE) strings.files.newFile else strings.files.newFolder,
                             style = MaterialTheme.typography.titleLarge,
                             color = GrimoireColors.GoldPrimary,
                             fontWeight = FontWeight.Bold
@@ -1262,7 +1263,7 @@ private fun EditorSidebar(
                                 Text("📄", fontSize = 14.sp)
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    "File",
+                                    strings.files.file,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = if (newItemMode == NewItemMode.FILE) FontWeight.Bold else FontWeight.Medium,
                                     color = if (newItemMode == NewItemMode.FILE) GrimoireColors.GoldBright else GrimoireColors.ParchmentMuted
@@ -1284,7 +1285,7 @@ private fun EditorSidebar(
                                 Text("📁", fontSize = 14.sp)
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    "Folder",
+                                    strings.files.folder,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = if (newItemMode == NewItemMode.FOLDER) FontWeight.Bold else FontWeight.Medium,
                                     color = if (newItemMode == NewItemMode.FOLDER) GrimoireColors.GoldBright else GrimoireColors.ParchmentMuted
@@ -1306,7 +1307,7 @@ private fun EditorSidebar(
                     // 1. Name field
                     Column {
                         Text(
-                            if (newItemMode == NewItemMode.FILE) "Name" else "Folder Name",
+                            if (newItemMode == NewItemMode.FILE) strings.common.name else strings.files.folderName,
                             style = MaterialTheme.typography.labelMedium,
                             color = GrimoireColors.ParchmentMuted,
                             fontWeight = FontWeight.Medium
@@ -1319,14 +1320,14 @@ private fun EditorSidebar(
                                 Text(
                                     if (newItemMode == NewItemMode.FILE) {
                                         when (selectedFileType.extension) {
-                                            "md" -> "e.g. Session 1, Chapter 2, Quest Log"
-                                            "map" -> "e.g. Castle Dungeon, Tavern, Overworld"
-                                            "txt" -> "e.g. scratchpad, notes, summary"
-                                            "json" -> "e.g. encounter_tables, config"
-                                            else -> "e.g. my_file"
+                                            "md" -> strings.files.exampleMarkdown
+                                            "map" -> strings.files.exampleMap
+                                            "txt" -> strings.files.exampleText
+                                            "json" -> strings.files.exampleJson
+                                            else -> strings.files.exampleOther
                                         }
                                     } else {
-                                        "e.g. Chapters, Dungeons, Quests, NPCs"
+                                        strings.files.exampleFolders
                                     },
                                     color = GrimoireColors.ParchmentMuted.copy(alpha = 0.5f),
                                     style = MaterialTheme.typography.bodyMedium
@@ -1367,7 +1368,7 @@ private fun EditorSidebar(
                     if (newItemMode == NewItemMode.FILE) {
                         Column {
                             Text(
-                                "File Type",
+                                strings.files.fileType,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = GrimoireColors.ParchmentMuted,
                                 fontWeight = FontWeight.Medium
@@ -1441,7 +1442,7 @@ private fun EditorSidebar(
                     // 3. Destination Folder Dropdown
                     Column {
                         Text(
-                            if (newItemMode == NewItemMode.FILE) "Destination Folder" else "Create in Folder",
+                            if (newItemMode == NewItemMode.FILE) strings.files.destinationFolder else strings.files.createInFolder,
                             style = MaterialTheme.typography.labelMedium,
                             color = GrimoireColors.ParchmentMuted,
                             fontWeight = FontWeight.Medium
@@ -1453,7 +1454,7 @@ private fun EditorSidebar(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             OutlinedTextField(
-                                value = if (selectedFolder.isNotBlank()) "📁  $selectedFolder" else "📦  (Project Root)",
+                                value = if (selectedFolder.isNotBlank()) "📁  $selectedFolder" else "📦  (${strings.common.projectRoot})",
                                 onValueChange = {},
                                 readOnly = true,
                                 trailingIcon = {
@@ -1525,7 +1526,7 @@ private fun EditorSidebar(
                         if (sanitizedFolderName.isNotBlank()) {
                             if (selectedFolder.isNotBlank()) "$selectedFolder/$sanitizedFolderName/" else "$sanitizedFolderName/"
                         } else {
-                            if (selectedFolder.isNotBlank()) "$selectedFolder/<folder_name>/" else "<folder_name>/"
+                            if (selectedFolder.isNotBlank()) "$selectedFolder/${strings.files.folderNamePlaceholder}/" else "${strings.files.folderNamePlaceholder}/"
                         }
                     }
 
@@ -1540,7 +1541,7 @@ private fun EditorSidebar(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                "Will create: ",
+                                strings.files.willCreate,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = GrimoireColors.ParchmentMuted
                             )
@@ -1566,14 +1567,14 @@ private fun EditorSidebar(
                     )
                 ) {
                     Text(
-                        if (newItemMode == NewItemMode.FILE) "Create File" else "Create Folder",
+                        if (newItemMode == NewItemMode.FILE) strings.files.createFile else strings.files.createFolder,
                         fontWeight = FontWeight.Bold
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showNewFileDialog = false }) {
-                    Text("Cancel", color = GrimoireColors.ParchmentMuted)
+                    Text(strings.common.cancel, color = GrimoireColors.ParchmentMuted)
                 }
             }
         )
@@ -1615,7 +1616,7 @@ private fun EditorSidebar(
                         modifier = Modifier.padding(end = 8.dp)
                     )
                     Text(
-                        if (isDirectory) "Rename Folder" else "Rename File",
+                        if (isDirectory) strings.files.renameFolder else strings.files.renameFile,
                         style = MaterialTheme.typography.titleLarge,
                         color = GrimoireColors.GoldPrimary,
                         fontWeight = FontWeight.Bold
@@ -1629,7 +1630,7 @@ private fun EditorSidebar(
                     OutlinedTextField(
                         value = newBaseName,
                         onValueChange = { newBaseName = it },
-                        label = { Text(if (isDirectory) "Folder Name" else "File Name", color = GrimoireColors.ParchmentMuted) },
+                        label = { Text(if (isDirectory) strings.files.folderName else strings.files.fileName, color = GrimoireColors.ParchmentMuted) },
                         suffix = if (!isDirectory && extension.isNotEmpty()) {
                             {
                                 Text(
@@ -1662,7 +1663,7 @@ private fun EditorSidebar(
                     if (!isDirectory && extension.isNotEmpty() && finalRenameName.isNotBlank() && finalRenameName != targetNode.name) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "New name: $finalRenameName",
+                            strings.files.newName(finalRenameName),
                             style = MaterialTheme.typography.bodySmall,
                             color = GrimoireColors.GoldBright
                         )
@@ -1679,11 +1680,11 @@ private fun EditorSidebar(
                         disabledContainerColor = GrimoireColors.SurfaceLow,
                         disabledContentColor = GrimoireColors.ParchmentMuted.copy(alpha = 0.5f)
                     )
-                ) { Text("Rename", fontWeight = FontWeight.Bold) }
+                ) { Text(strings.common.rename, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = { fileToRename = null }) {
-                    Text("Cancel", color = GrimoireColors.ParchmentMuted)
+                    Text(strings.common.cancel, color = GrimoireColors.ParchmentMuted)
                 }
             }
         )
@@ -1698,12 +1699,12 @@ private fun EditorSidebar(
         }
         AlertDialog(
             onDismissRequest = { fileToMove = null },
-            title = { Text("Move File", style = MaterialTheme.typography.titleLarge, color = GrimoireColors.GoldPrimary) },
+            title = { Text(strings.files.moveFile, style = MaterialTheme.typography.titleLarge, color = GrimoireColors.GoldPrimary) },
             containerColor = GrimoireColors.SurfaceCard,
             shape = RoundedCornerShape(8.dp),
             text = {
                 Column {
-                    Text("Move '${fileToMove!!.name}' to:", color = GrimoireColors.ParchmentLight)
+                    Text(strings.files.moveTo(fileToMove!!.name), color = GrimoireColors.ParchmentLight)
                     Spacer(Modifier.height(8.dp))
                     val scrollState = rememberScrollState()
                     Column(
@@ -1738,7 +1739,7 @@ private fun EditorSidebar(
                                         Text("↳ ", color = GrimoireColors.BorderBronze, fontSize = 12.sp)
                                     }
                                     Text(
-                                        if (option.depth == 0) "📦 (Project Root)" else "📁 ${option.displayName}",
+                                        if (option.depth == 0) "📦 (${strings.common.projectRoot})" else "📁 ${option.displayName}",
                                         color = if (isSelected) GrimoireColors.GoldBright else GrimoireColors.ParchmentLight,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                     )
@@ -1758,11 +1759,11 @@ private fun EditorSidebar(
                         containerColor = GrimoireColors.GoldPrimary,
                         contentColor = GrimoireColors.Background
                     )
-                ) { Text("Move") }
+                ) { Text(strings.common.move) }
             },
             dismissButton = {
                 TextButton(onClick = { fileToMove = null }) { 
-                    Text("Cancel", color = GrimoireColors.ParchmentMuted) 
+                    Text(strings.common.cancel, color = GrimoireColors.ParchmentMuted) 
                 }
             }
         )
@@ -1771,10 +1772,10 @@ private fun EditorSidebar(
     if (fileToDelete != null) {
         AlertDialog(
             onDismissRequest = { fileToDelete = null },
-            title = { Text("Delete File", style = MaterialTheme.typography.titleLarge, color = GrimoireColors.GoldPrimary) },
+            title = { Text(strings.files.deleteFile, style = MaterialTheme.typography.titleLarge, color = GrimoireColors.GoldPrimary) },
             containerColor = GrimoireColors.SurfaceCard,
             shape = RoundedCornerShape(8.dp),
-            text = { Text("Are you sure you want to delete '${fileToDelete!!.name}'? This cannot be undone.", color = GrimoireColors.ParchmentLight) },
+            text = { Text(strings.files.deleteQuestion(fileToDelete!!.name), color = GrimoireColors.ParchmentLight) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -1782,11 +1783,11 @@ private fun EditorSidebar(
                         fileToDelete = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = GrimoireColors.CrimsonError)
-                ) { Text("Delete") }
+                ) { Text(strings.common.delete) }
             },
             dismissButton = {
                 TextButton(onClick = { fileToDelete = null }) { 
-                    Text("Cancel", color = GrimoireColors.ParchmentMuted) 
+                    Text(strings.common.cancel, color = GrimoireColors.ParchmentMuted) 
                 }
             }
         )
