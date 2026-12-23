@@ -26,7 +26,6 @@ interface Strings {
     val entities: EntityStrings
     val map: MapStrings
     val finder: SearchStrings
-    val initiative: InitiativeStrings
     val pdf: PdfStrings
 }
 
@@ -455,35 +454,9 @@ interface SearchStrings {
     val createNoteHint: String
     val commandNewNote: LabeledText
     val commandNewMap: LabeledText
-    val commandInitiative: LabeledText
     val commandFileManager: LabeledText
     val commandSettings: LabeledText
     val commandBatterySaver: LabeledText
-}
-
-interface InitiativeStrings {
-    val title: String
-    val fightNotRead: String
-    val fightDamaged: String
-    fun round(number: Int): String
-    val back: String
-    val start: String
-    val nextTurn: String
-    val addCharacter: String
-    val addEnemies: String
-    val rollEnemies: String
-    val end: String
-    val endQuestion: String
-    val empty: String
-    val addAll: String
-    val count: String
-    val bonus: String
-    val armorClass: String
-    val hitPoints: String
-    val add: String
-    val initiativeShort: String
-    val roll: String
-    val notesHint: String
 }
 
 interface PdfStrings {

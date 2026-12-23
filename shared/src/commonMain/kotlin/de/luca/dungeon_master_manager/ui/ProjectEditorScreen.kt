@@ -100,7 +100,6 @@ fun ProjectEditorScreen(
     val pendingConflict by viewModel.pendingConflict.collectAsState()
     val targetMapMarkerId by viewModel.targetMapMarkerId.collectAsState()
     val pdfTarget by viewModel.pdfTarget.collectAsState()
-    var initiativeFocusTrigger by remember { mutableStateOf(0) } // 0 while the window is closed
 
     val activeTab = openTabs.find { it.filePath == activeTabPath }
 
@@ -379,7 +378,6 @@ fun ProjectEditorScreen(
                             openWithSystem(File(viewModel.project.path))
                         },
                         onManageEntities = { showEntityDialog = true },
-                        onOpenInitiative = { initiativeFocusTrigger++ },
                         onToggleCollapse = { toggleExplorer() },
                         onOpenSearch = { viewModel.openFileSearch() },
                         searchShortcut = searchShortcut,
@@ -522,7 +520,6 @@ fun ProjectEditorScreen(
                         "cmd_open_explorer" -> {
                             openWithSystem(File(viewModel.project.path))
                         }
-                        "cmd_open_initiative" -> initiativeFocusTrigger++
                         "cmd_open_settings" -> { showSettingsDialog = true }
                         "cmd_toggle_battery" -> {
                             coroutineScope.launch {
@@ -658,42 +655,6 @@ fun ProjectEditorScreen(
                 }
             }
         )
-    }
-
-    if (initiativeFocusTrigger > 0) {
-        val initiativeState = androidx.compose.ui.window.rememberWindowState(width = 700.dp, height = 640.dp)
-        val initiativeTitle = "${strings.initiative.title} - ${viewModel.project.config.name}"
-        val closeInitiative = { initiativeFocusTrigger = 0 }
-        androidx.compose.ui.window.Window(
-            onCloseRequest = closeInitiative,
-            title = initiativeTitle,
-            state = initiativeState,
-            undecorated = true,
-        ) {
-            val initiativeWindow = this.window
-            GrimoireTheme {
-                GrimoireWindowFrame(
-                    window = initiativeWindow,
-                    windowState = initiativeState,
-                    focusTrigger = initiativeFocusTrigger,
-                    minWidth = 560.dp,
-                    minHeight = 300.dp
-                ) {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        GrimoireTitleBar(
-                            window = initiativeWindow,
-                            title = initiativeTitle,
-                            windowState = initiativeState,
-                            onCloseRequest = closeInitiative
-                        )
-                        InitiativeScreen(
-                            projectPath = viewModel.project.path,
-                            onOpenEntity = { onOpenEntityPopout(EntityPopoutRequest(it, viewModel.project.path)) }
-                        )
-                    }
-                }
-            }
-        }
     }
 
     val poppedOutTabs by viewModel.poppedOutTabs.collectAsState()
@@ -844,7 +805,6 @@ private fun EditorSidebar(
     onDragTransferCompleted: (String) -> Unit = {},
     onOpenNativeExplorer: () -> Unit,
     onManageEntities: () -> Unit,
-    onOpenInitiative: () -> Unit,
     onToggleCollapse: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
     searchShortcut: String = "Ctrl+F",
@@ -1161,7 +1121,6 @@ private fun EditorSidebar(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SidebarButton("❖ ${strings.entities.entities}", onManageEntities, Modifier.weight(1f))
-                    SidebarButton("⚔ ${strings.initiative.title}", onOpenInitiative, Modifier.weight(1f))
                 }
             }
         }

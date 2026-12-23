@@ -438,35 +438,9 @@ object EnglishStrings : Strings {
         override val createNoteHint = "Create in project and open in tab"
         override val commandNewNote = LabeledText("Create new Markdown note", "Creates an empty .md file")
         override val commandNewMap = LabeledText("Create new interactive map", "Creates a new .map file")
-        override val commandInitiative = LabeledText("Open initiative tracker", "Turn order, hit points and rounds of a fight")
         override val commandFileManager = LabeledText("Show project in file manager", "Opens OS file explorer")
         override val commandSettings = LabeledText("Open settings", "Opens Grimoire settings window")
         override val commandBatterySaver = LabeledText("Toggle Battery Saver / Performance mode", "Toggles animations and atmospheric effects")
-    }
-
-    override val initiative = object : InitiativeStrings {
-        override val title = "Initiative"
-        override val fightNotRead = "The saved fight could not be read"
-        override val fightDamaged = "The saved fight is damaged"
-        override fun round(number: Int) = "Round $number"
-        override val back = "Back"
-        override val start = "Start fight"
-        override val nextTurn = "Next turn"
-        override val addCharacter = "+ Character"
-        override val addEnemies = "+ Enemies"
-        override val rollEnemies = "Roll for enemies"
-        override val end = "End fight"
-        override val endQuestion = "Remove enemies?"
-        override val empty = "Add characters and enemies and enter their initiative."
-        override val addAll = "Add all"
-        override val count = "Count"
-        override val bonus = "Bonus"
-        override val armorClass = "AC"
-        override val hitPoints = "HP"
-        override val add = "Add"
-        override val initiativeShort = "Init"
-        override val roll = "Roll"
-        override val notesHint = "Note or condition"
     }
 
     override val pdf = object : PdfStrings {

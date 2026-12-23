@@ -449,35 +449,9 @@ object GermanStrings : Strings {
         override val createNoteHint = "Im Projekt erstellen und in einem Tab öffnen"
         override val commandNewNote = LabeledText("Neue Markdown-Notiz erstellen", "Erstellt eine leere .md-Datei")
         override val commandNewMap = LabeledText("Neue interaktive Karte erstellen", "Erstellt eine neue .map-Datei")
-        override val commandInitiative = LabeledText("Initiative-Tracker öffnen", "Zugreihenfolge, Trefferpunkte und Runden eines Kampfes")
         override val commandFileManager = LabeledText("Projekt im Dateimanager anzeigen", "Öffnet den Dateimanager des Systems")
         override val commandSettings = LabeledText("Einstellungen öffnen", "Öffnet die Einstellungen der App")
         override val commandBatterySaver = LabeledText("Energiespar- / Leistungsmodus umschalten", "Schaltet Animationen und Atmosphäre-Effekte um")
-    }
-
-    override val initiative = object : InitiativeStrings {
-        override val title = "Initiative"
-        override val fightNotRead = "Der gespeicherte Kampf konnte nicht gelesen werden"
-        override val fightDamaged = "Der gespeicherte Kampf ist beschädigt"
-        override fun round(number: Int) = "Runde $number"
-        override val back = "Zurück"
-        override val start = "Kampf starten"
-        override val nextTurn = "Nächster Zug"
-        override val addCharacter = "+ Charakter"
-        override val addEnemies = "+ Gegner"
-        override val rollEnemies = "Gegner würfeln"
-        override val end = "Kampf beenden"
-        override val endQuestion = "Gegner entfernen?"
-        override val empty = "Füge Charaktere und Gegner hinzu und trage die Initiative ein."
-        override val addAll = "Alle hinzufügen"
-        override val count = "Anzahl"
-        override val bonus = "Bonus"
-        override val armorClass = "RK"
-        override val hitPoints = "TP"
-        override val add = "Hinzufügen"
-        override val initiativeShort = "Ini"
-        override val roll = "Würfeln"
-        override val notesHint = "Notiz oder Zustand"
     }
 
     override val pdf = object : PdfStrings {
