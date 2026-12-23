@@ -43,6 +43,7 @@ import de.luca.dungeon_master_manager.ui.components.rememberEntityImage
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
+import de.luca.dungeon_master_manager.ui.theme.parseEntityColor
 import de.luca.dungeonmastermanager.database.Entity
 import de.luca.dungeon_master_manager.viewmodel.EntityViewModel
 import kotlinx.coroutines.launch
@@ -379,7 +380,7 @@ private fun EntityRow(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val colorVal = try { Color(entity.color?.toULong() ?: 0xFFFFFFFFuL) } catch(e: Exception) { GrimoireColors.GoldPrimary }
+            val colorVal = parseEntityColor(entity.color)
             val imageFile = remember(entity.imageFilePath, isGlobal) {
                 viewModel.resolveEntityImageFile(entity.imageFilePath, isGlobal)
             }
@@ -458,11 +459,7 @@ private fun EntityGridCard(
     onEdit: (Entity) -> Unit,
     onOpen: (() -> Unit)? = null
 ) {
-    val colorVal = try {
-        Color(entity.color?.toULong() ?: 0xFFFFFFFFuL)
-    } catch (_: Exception) {
-        GrimoireColors.GoldPrimary
-    }
+    val colorVal = parseEntityColor(entity.color)
     val imageFile = remember(entity.imageFilePath, isGlobal) {
         viewModel.resolveEntityImageFile(entity.imageFilePath, isGlobal)
     }

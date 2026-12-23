@@ -46,6 +46,7 @@ import de.luca.dungeon_master_manager.ui.components.openWithSystem
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
+import de.luca.dungeon_master_manager.ui.theme.parseEntityColor
 import kotlinx.coroutines.delay
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
@@ -764,15 +765,6 @@ private fun SearchResultRow(
         } else if (item.type == SearchItemType.CREATE_NOTE) {
             GrimoireKeyBadge(keyLabel = "Shift+Enter", fontSize = 10)
         }
-    }
-}
-
-private fun parseEntityColor(raw: String?): Color {
-    if (raw.isNullOrBlank()) return GrimoireColors.GoldPrimary
-    return try {
-        Color(raw.toULong())
-    } catch (_: Exception) {
-        GrimoireColors.GoldPrimary
     }
 }
 

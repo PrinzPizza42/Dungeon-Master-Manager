@@ -74,3 +74,13 @@ val GrimoireColorScheme = darkColorScheme(
     errorContainer = GrimoireColors.ErrorContainer,
     onErrorContainer = GrimoireColors.OnErrorContainer,
 )
+
+/** The color stored for an entity, or gold if there is none or it cannot be read. */
+internal fun parseEntityColor(raw: String?): Color {
+    if (raw.isNullOrBlank()) return GrimoireColors.GoldPrimary
+    return try {
+        Color(raw.toULong())
+    } catch (_: Exception) {
+        GrimoireColors.GoldPrimary
+    }
+}

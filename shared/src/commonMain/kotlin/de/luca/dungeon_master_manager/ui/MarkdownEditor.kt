@@ -108,6 +108,7 @@ import de.luca.dungeon_master_manager.ui.components.ImagePickerDialog
 import de.luca.dungeon_master_manager.ui.components.MarkdownHeading
 import de.luca.dungeon_master_manager.ui.components.MarkdownTimelineSidebar
 import de.luca.dungeon_master_manager.ui.components.extractMarkdownHeadings
+import de.luca.dungeon_master_manager.ui.theme.parseEntityColor
 import java.io.File
 
 @Composable
@@ -1224,7 +1225,7 @@ private fun MarkdownEdit(
                 LazyColumn(state = dropdownListState) {
                     itemsIndexed(displayEntities, key = { _, ent -> ent.id }) { index, ent ->
                         val isSelected = index == clampedSelectedIndex
-                        val entColor = try { Color(ent.color?.toULong() ?: 0xFFFFFFFFuL) } catch (_: Exception) { GrimoireColors.GoldPrimary }
+                        val entColor = parseEntityColor(ent.color)
                         val imageFile = remember(ent.imageFilePath, projectPath) {
                             EntityImageLoader.resolveEntityImageFile(ent, projectPath)
                         }
@@ -1459,9 +1460,7 @@ private fun MarkdownEdit(
         val activeEntityHover = displayedHoverEntity
         if (activeEntityHover != null && entityPopupPosition != null && hoveredImageLink == null) {
             val ent = activeEntityHover
-            val entColor = remember(ent.color) {
-                try { Color(ent.color?.toULong() ?: 0xFFFFFFFFuL) } catch (_: Exception) { GrimoireColors.GoldPrimary }
-            }
+            val entColor = remember(ent.color) { parseEntityColor(ent.color) }
             val imageFile = remember(ent.imageFilePath, projectPath) {
                 EntityImageLoader.resolveEntityImageFile(ent, projectPath)
             }
