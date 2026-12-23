@@ -486,6 +486,20 @@ object EnglishStrings : Strings {
         override fun encounterSaved(name: String) = "'$name' was saved."
         override fun missing(names: String) = "No longer exist and were left out: $names"
         override fun encountersNotRead(backup: String) = "The prepared encounters could not be read. The old file is kept as $backup if you save new ones"
+        override val currentHp = "HP now"
+        override val dead = "Dead"
+        override val fallen = "fallen"
+        override val participants = "Participants"
+        override val logNotes = "Notes"
+        override val resultNotSaved = "The result of a fight could not be saved. It will be tried again when the app is restarted"
+        override val updateNeeded = "Please update the Dungeon Master Manager"
+        override fun hpNow(hp: Long, maxHp: Long?) = "HP $hp" + maxHp?.let { "/$it" }.orEmpty()
+        override fun rounds(count: Int) = if (count == 1) "1 round" else "$count rounds"
+        override fun logWritten(name: String, path: String) = "'$name' has ended. Log: $path"
+        override fun resultSaved(name: String) = "The result of '$name' was saved."
+        override fun outcomesMissing(names: String) = "The result was not saved for these entities, because they no longer exist: $names"
+        override fun campaignMissing(name: String) = "No log was written, because the campaign '$name' no longer exists."
+        override fun startedDead(names: String) = "Marked as dead, but in this fight with full HP: $names"
     }
 
     override val pdf = object : PdfStrings {

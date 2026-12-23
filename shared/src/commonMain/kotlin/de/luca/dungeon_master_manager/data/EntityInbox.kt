@@ -10,11 +10,13 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 
-/** Opens the entities that are clicked in the Fight Manager. */
+/** Opens the entities that are clicked in the Fight Manager and takes over the results of its fights. */
 class EntityInbox(
     private val exchange: ExchangeFolder = ExchangeFolder(),
     private val onOpen: (EntityPopoutRequest) -> Unit
 ) {
+    private val results = FightResults(exchange)
+
     /** Runs until cancelled. If this app is open twice, only one of them reacts. */
     suspend fun run() {
         var mark: Closeable? = null
@@ -24,6 +26,7 @@ class EntityInbox(
                 if (mark == null) mark = withContext(Dispatchers.IO) { orNull { exchange.markRunning(ExchangeApp.DUNGEON_MASTER_MANAGER) } }
                 if (mark != null) {
                     withContext(Dispatchers.IO) { orNull { exchange.takeEntityRequests().map(::popoutFor) } }?.forEach(onOpen)
+                    results.takeOver()
                 }
                 delay(250)
             }

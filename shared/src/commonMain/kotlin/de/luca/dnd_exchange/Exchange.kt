@@ -71,7 +71,25 @@ data class Participant(
     val stats: CombatStats = CombatStats()
 )
 
-data class Fight(val name: String, val participants: List<Participant>, val notes: String = "")
+/** [projectPath] is the campaign the fight was started in. */
+data class Fight(val name: String, val participants: List<Participant>, val notes: String = "", val projectPath: String? = null)
+
+/** How a fighter ended up. [entity] is null for those that were created in the Fight Manager. */
+data class FighterResult(val name: String, val entity: EntityRef?, val isPlayer: Boolean, val hp: Int?, val maxHp: Int?)
+
+/** What the user wants to keep for an entity. [hp] is null if it is unhurt or dead. */
+data class EntityOutcome(val entity: EntityRef, val name: String, val hp: Int?, val isDead: Boolean)
+
+/** [projectPath] is the campaign that gets a log, null for none. [endedAt] looks like "2026-12-23T20:15". */
+data class FightResult(
+    val name: String,
+    val endedAt: String,
+    val rounds: Int,
+    val projectPath: String?,
+    val notes: String,
+    val fighters: List<FighterResult>,
+    val outcomes: List<EntityOutcome>
+)
 
 /** Asks the Dungeon Master Manager to show an entity. [name] is only for the message if the entity is gone. */
 data class EntityRequest(val entity: EntityRef, val name: String)
@@ -85,6 +103,9 @@ enum class ExchangeApp(val fileName: String, val commandName: String, val mainCl
 /** A fight that waits in the folder. [fight] is a failure if the file cannot be used. */
 class ReceivedFight(val fileName: String, val fight: Result<Fight>)
 
+/** A result that waits in the folder. [result] is a failure if the file cannot be used. */
+class ReceivedResult(val fileName: String, val result: Result<FightResult>)
+
 class NewerFormatException(version: Int) : IOException("Format $version is newer than $FORMAT_VERSION")
 
 const val FORMAT_VERSION = 1
@@ -97,6 +118,7 @@ fun Fight.toProperties(): Properties {
     put("formatVersion", FORMAT_VERSION)
     put("name", name)
     put("notes", notes)
+    put("projectPath", projectPath)
     put("participants", participants.size)
     participants.forEachIndexed { index, participant ->
         put("participant.$index.entityId", participant.entity.entityId)
@@ -116,10 +138,7 @@ fun Fight.toProperties(): Properties {
 }
 
 fun Properties.toFight(): Fight {
-    fun text(key: String) = getProperty(key) ?: throw IOException("'$key' is missing")
-    fun number(key: String) = text(key).toIntOrNull() ?: throw IOException("'$key' is not a number")
-    val version = number("formatVersion")
-    if (version > FORMAT_VERSION) throw NewerFormatException(version)
+    checkVersion()
     return Fight(
         name = text("name"),
         participants = List(number("participants")) { index ->
@@ -139,7 +158,75 @@ fun Properties.toFight(): Fight {
                 )
             )
         },
-        notes = getProperty("notes").orEmpty()
+        notes = getProperty("notes").orEmpty(),
+        projectPath = getProperty("projectPath")
+    )
+}
+
+private fun Properties.text(key: String) = getProperty(key) ?: throw IOException("'$key' is missing")
+private fun Properties.number(key: String) = text(key).toIntOrNull() ?: throw IOException("'$key' is not a number")
+
+private fun Properties.checkVersion() {
+    val version = number("formatVersion")
+    if (version > FORMAT_VERSION) throw NewerFormatException(version)
+}
+
+fun FightResult.toProperties(): Properties {
+    val properties = Properties()
+    fun put(key: String, value: Any?) {
+        if (value != null) properties.setProperty(key, value.toString())
+    }
+    put("formatVersion", FORMAT_VERSION)
+    put("name", name)
+    put("endedAt", endedAt)
+    put("rounds", rounds)
+    put("projectPath", projectPath)
+    put("notes", notes)
+    put("fighters", fighters.size)
+    fighters.forEachIndexed { index, fighter ->
+        put("fighter.$index.name", fighter.name)
+        put("fighter.$index.entityId", fighter.entity?.entityId)
+        put("fighter.$index.projectPath", fighter.entity?.projectPath)
+        put("fighter.$index.isPlayer", fighter.isPlayer)
+        put("fighter.$index.hp", fighter.hp)
+        put("fighter.$index.maxHp", fighter.maxHp)
+    }
+    put("outcomes", outcomes.size)
+    outcomes.forEachIndexed { index, outcome ->
+        put("outcome.$index.entityId", outcome.entity.entityId)
+        put("outcome.$index.projectPath", outcome.entity.projectPath)
+        put("outcome.$index.name", outcome.name)
+        put("outcome.$index.hp", outcome.hp)
+        put("outcome.$index.isDead", outcome.isDead)
+    }
+    return properties
+}
+
+fun Properties.toFightResult(): FightResult {
+    checkVersion()
+    return FightResult(
+        name = text("name"),
+        endedAt = text("endedAt"),
+        rounds = number("rounds"),
+        projectPath = getProperty("projectPath"),
+        notes = getProperty("notes").orEmpty(),
+        fighters = List(number("fighters")) { index ->
+            FighterResult(
+                name = text("fighter.$index.name"),
+                entity = getProperty("fighter.$index.entityId")?.let { EntityRef(it, getProperty("fighter.$index.projectPath")) },
+                isPlayer = getProperty("fighter.$index.isPlayer") == "true",
+                hp = getProperty("fighter.$index.hp")?.toIntOrNull(),
+                maxHp = getProperty("fighter.$index.maxHp")?.toIntOrNull()
+            )
+        },
+        outcomes = List(number("outcomes")) { index ->
+            EntityOutcome(
+                entity = EntityRef(text("outcome.$index.entityId"), getProperty("outcome.$index.projectPath")),
+                name = text("outcome.$index.name"),
+                hp = getProperty("outcome.$index.hp")?.toIntOrNull(),
+                isDead = getProperty("outcome.$index.isDead") == "true"
+            )
+        }
     )
 }
 
@@ -147,11 +234,23 @@ fun Properties.toFight(): Fight {
 class ExchangeFolder(private val root: File = File(System.getProperty("user.home"), ".dnd-exchange")) {
     private val fights = File(root, "fights")
     private val entityRequests = File(root, "entities")
+    private val results = File(root, "results")
 
     private fun launcher(app: ExchangeApp) = File(root, "${app.fileName}.properties")
     private fun runningMark(app: ExchangeApp) = File(root, "${app.fileName}.lock")
 
     fun send(fight: Fight) = write(newFile(fights), fight.toProperties())
+
+    fun send(result: FightResult) = write(newFile(results), result.toProperties())
+
+    /** In the order they were sent. They wait until they are discarded, however long that takes. */
+    fun waitingResults(): List<ReceivedResult> = waitingFiles(results).sortedBy { it.name }.map { file ->
+        ReceivedResult(file.name, runCatching { read(file).toFightResult() })
+    }
+
+    fun discard(received: ReceivedResult) {
+        Files.deleteIfExists(File(results, received.fileName).toPath())
+    }
 
     fun send(request: EntityRequest) {
         val properties = Properties()

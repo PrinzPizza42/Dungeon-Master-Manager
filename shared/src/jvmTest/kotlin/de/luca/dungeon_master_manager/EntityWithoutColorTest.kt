@@ -38,7 +38,7 @@ class EntityWithoutColorTest {
 
     @Test
     fun editorSuggestsIt() {
-        val entity = Entity("1", "Liufre", "PC", null, null, null, null, null, null, null)
+        val entity = Entity("1", "Liufre", "PC", null, null, null, null, null, null, null, null, null)
         UiDriver.run(900, 600, { MarkdownEditor(content = "", onContentChange = {}, entities = listOf(entity)) }) {
             clickAt(Offset(200f, 200f))
             type("@Liu")

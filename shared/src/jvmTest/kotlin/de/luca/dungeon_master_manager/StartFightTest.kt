@@ -22,7 +22,7 @@ class StartFightTest {
         root.deleteRecursively()
     }
 
-    private fun entity(id: String, name: String, type: String, color: String? = null) = Entity(id, name, type, color, null, null, null, null, null, null)
+    private fun entity(id: String, name: String, type: String, color: String? = null) = Entity(id, name, type, color, null, null, null, null, null, null, null, null)
 
     private val red = androidx.compose.ui.graphics.Color.Red.value.toString()
 
@@ -180,6 +180,8 @@ class StartFightTest {
             queries.updateEntity("Goblin", "Monster", null, null, null, "1")
             queries.updateCombatValues(3, 7, null, "1")
             queries.updateEntity("Grom", "Monster", null, null, null, "1")
+            queries.updateWounds(4, 1, "1")
+            assertEquals(4L to 1L, queries.selectById("1").executeAsOne().let { it.hp to it.isDead })
             assertEquals(listOf("Grom", 3L, 7L, null), queries.selectById("1").executeAsOne().let { listOf(it.name, it.initiativeBonus, it.maxHp, it.armorClass) })
         } finally {
             DatabaseHelper.closeProjectDatabase(project.path)
@@ -196,11 +198,20 @@ class StartFightTest {
             }) {
                 click("Edit")
                 waitForText("Initiative bonus")
-                System.getenv("SHOTS")?.let { screenshot(File(it, "editor.png")) }
                 click("Max HP")
                 type("7")
+                click("HP now")
+                type("3")
                 click("Save")
-                waitFor("saving") { database.entityQueries.selectById("2").executeAsOne().let { it.maxHp == 7L && it.initiativeBonus == 2L && it.armorClass == null } }
+                waitFor("saving") { database.entityQueries.selectById("2").executeAsOne().let { it.maxHp == 7L && it.initiativeBonus == 2L && it.armorClass == null && it.hp == 3L && it.isDead == null } }
+                waitForText("HP 3/7")
+                click("Edit")
+                click("Dead")
+                System.getenv("SHOTS")?.let { screenshot(File(it, "editor.png")) }
+                click("Save")
+                waitFor("saving") { database.entityQueries.selectById("2").executeAsOne().let { it.hp == null && it.isDead == 1L } }
+                waitForText("Dead")
+                System.getenv("SHOTS")?.let { screenshot(File(it, "list.png")) }
             }
         } finally {
             DatabaseHelper.closeProjectDatabase(project.path)
@@ -223,7 +234,29 @@ class StartFightTest {
         val result = runBlocking { fight.withSheetValues { files[it.entityId] } }.participants
         assertEquals(CombatStats(18, 23, 9, 5) to 4, result[0].let { it.stats to it.initiativeBonus })
         assertEquals(CombatStats(18, 23), result[1].stats)
+        val hurt = Fight("x", listOf(fight.participants[0].copy(stats = entered.copy(hp = 2))))
+        assertEquals(CombatStats(18, 23, 2, 0), runBlocking { hurt.withSheetValues { sheet } }.participants.single().stats)
         assertTrue(result.drop(2).all { it.stats == entered && it.initiativeBonus == 1 })
+    }
+
+    @Test
+    fun onlyASingleLivingCreatureStartsWounded() {
+        fun start(count: Int, boss: Entity): CombatStats {
+            var started: Fight? = null
+            dialog(listOf(boss), { started = it }) {
+                waitForText(if (boss.isDead == 1L) "Dead" else "HP 12/40")
+                repeat(count) { click("More") }
+                click("Start fight")
+            }
+            assertEquals(project.path, started!!.projectPath)
+            return started!!.participants.single().stats
+        }
+        val hurt = boss.copy(maxHp = 40, hp = 12)
+        assertEquals(CombatStats(maxHp = 40, hp = 12), start(1, hurt))
+        assertEquals(CombatStats(maxHp = 40), start(2, hurt))
+        assertTrue(NotificationCenter.notifications.value.isEmpty())
+        assertEquals(CombatStats(maxHp = 40), start(1, hurt.copy(isDead = 1)))
+        assertTrue("'Boss'" in NotificationCenter.notifications.value.single().message)
     }
 
     @Test

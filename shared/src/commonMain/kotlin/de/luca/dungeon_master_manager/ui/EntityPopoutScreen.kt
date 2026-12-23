@@ -26,6 +26,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
 import de.luca.dungeon_master_manager.data.GlobalFileOpener
+import de.luca.dungeon_master_manager.data.woundText
 import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.ProjectRepository
 import de.luca.dungeon_master_manager.i18n.strings
@@ -237,6 +238,9 @@ fun EntityPopoutScreen(
                                                 letterSpacing = 0.5.sp,
                                                 color = entityColor
                                             )
+                                        }
+                                        entity.woundText()?.let {
+                                            Text(it, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = GrimoireColors.CrimsonError)
                                         }
                                     }
                                     if (isGlobalEntity) {

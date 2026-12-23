@@ -503,6 +503,20 @@ interface FightStrings {
     fun encounterSaved(name: String): String
     fun missing(names: String): String
     fun encountersNotRead(backup: String): String
+    val currentHp: String
+    val dead: String
+    val fallen: String
+    val participants: String
+    val logNotes: String
+    val resultNotSaved: String
+    val updateNeeded: String
+    fun hpNow(hp: Long, maxHp: Long?): String
+    fun rounds(count: Int): String
+    fun logWritten(name: String, path: String): String
+    fun resultSaved(name: String): String
+    fun outcomesMissing(names: String): String
+    fun campaignMissing(name: String): String
+    fun startedDead(names: String): String
 }
 
 interface PdfStrings {

@@ -8,7 +8,9 @@ CREATE TABLE IF NOT EXISTS Entity (
     pdfFilePath TEXT,
     initiativeBonus INTEGER,
     maxHp INTEGER,
-    armorClass INTEGER
+    armorClass INTEGER,
+    hp INTEGER,
+    isDead INTEGER
 );
 
 selectAll:
@@ -32,6 +34,11 @@ WHERE id = ?;
 updateCombatValues:
 UPDATE Entity
 SET initiativeBonus = ?, maxHp = ?, armorClass = ?
+WHERE id = ?;
+
+updateWounds:
+UPDATE Entity
+SET hp = ?, isDead = ?
 WHERE id = ?;
 
 updateEntityPdf:

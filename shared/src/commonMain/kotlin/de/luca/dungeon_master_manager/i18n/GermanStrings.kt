@@ -497,6 +497,20 @@ object GermanStrings : Strings {
         override fun encounterSaved(name: String) = "'$name' wurde gespeichert."
         override fun missing(names: String) = "Gibt es nicht mehr und wurden weggelassen: $names"
         override fun encountersNotRead(backup: String) = "Die vorbereiteten Kämpfe konnten nicht gelesen werden. Die alte Datei bleibt als $backup erhalten, wenn du neue speicherst"
+        override val currentHp = "TP jetzt"
+        override val dead = "Tot"
+        override val fallen = "gefallen"
+        override val participants = "Teilnehmer"
+        override val logNotes = "Notizen"
+        override val resultNotSaved = "Das Ergebnis eines Kampfes konnte nicht gespeichert werden. Beim nächsten Start der App wird es noch einmal versucht"
+        override val updateNeeded = "Bitte aktualisiere den Dungeon Master Manager"
+        override fun hpNow(hp: Long, maxHp: Long?) = "TP $hp" + maxHp?.let { "/$it" }.orEmpty()
+        override fun rounds(count: Int) = if (count == 1) "1 Runde" else "$count Runden"
+        override fun logWritten(name: String, path: String) = "'$name' ist beendet. Protokoll: $path"
+        override fun resultSaved(name: String) = "Das Ergebnis von '$name' wurde gespeichert."
+        override fun outcomesMissing(names: String) = "Für diese Entities wurde das Ergebnis nicht gespeichert, weil es sie nicht mehr gibt: $names"
+        override fun campaignMissing(name: String) = "Es wurde kein Protokoll geschrieben, weil es die Kampagne '$name' nicht mehr gibt."
+        override fun startedDead(names: String) = "Als tot markiert, aber mit vollen TP in diesem Kampf: $names"
     }
 
     override val pdf = object : PdfStrings {

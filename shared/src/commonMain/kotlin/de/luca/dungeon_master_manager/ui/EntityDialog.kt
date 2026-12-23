@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -38,6 +40,7 @@ import de.luca.dungeon_master_manager.colorElement
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
 import de.luca.dungeon_master_manager.data.NotificationCenter
+import de.luca.dungeon_master_manager.data.woundText
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.rememberEntityImage
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
@@ -418,6 +421,7 @@ private fun EntityRow(
                     fontWeight = FontWeight.Bold,
                     color = GrimoireColors.ParchmentLight
                 )
+                entity.woundText()?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = GrimoireColors.CrimsonError) }
                 if (!entity.notesFilePath.isNullOrBlank()) {
                     Text(
                         text = strings.common.notesFile(entity.notesFilePath),
@@ -546,6 +550,7 @@ private fun EntityGridCard(
                     )
                 }
 
+                entity.woundText()?.let { Text(it, fontSize = 10.sp, color = GrimoireColors.CrimsonError, fontWeight = FontWeight.Medium, maxLines = 1) }
                 if (!entity.notesFilePath.isNullOrBlank()) {
                     Text(
                         text = strings.entities.noteBadge,
@@ -624,6 +629,8 @@ fun CreateEntityDialog(
     var initiativeBonus by remember { mutableStateOf(initialEntity?.initiativeBonus?.toString().orEmpty()) }
     var maxHp by remember { mutableStateOf(initialEntity?.maxHp?.toString().orEmpty()) }
     var armorClass by remember { mutableStateOf(initialEntity?.armorClass?.toString().orEmpty()) }
+    var hp by remember { mutableStateOf(initialEntity?.hp?.toString().orEmpty()) }
+    var isDead by remember { mutableStateOf(initialEntity?.isDead == 1L) }
     var showFileSelector by remember { mutableStateOf(false) }
     val showColorPicker = remember { mutableStateOf(false) }
 
@@ -644,7 +651,7 @@ fun CreateEntityDialog(
         containerColor = GrimoireColors.SurfaceCard,
         shape = RoundedCornerShape(8.dp),
         text = {
-            Column(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
                 EntityTextField(name, { name = it }, strings.common.name, Modifier.fillMaxWidth())
                 if (type in FIGHTER_TYPES) {
                     Spacer(Modifier.height(6.dp))
@@ -652,6 +659,18 @@ fun CreateEntityDialog(
                         EntityTextField(maxHp, { maxHp = it.filter(Char::isDigit).take(4) }, strings.fight.maxHp, Modifier.weight(1f))
                         EntityTextField(armorClass, { armorClass = it.filter(Char::isDigit).take(2) }, strings.fight.armorClass, Modifier.weight(1f))
                         EntityTextField(initiativeBonus, { initiativeBonus = numberInput(it) }, strings.fight.initiativeBonus, Modifier.weight(1f))
+                    }
+                    // The players keep track of their characters themselves
+                    if (initialEntity != null && type != "PC") {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            EntityTextField(hp, { hp = it.filter(Char::isDigit).take(4) }, strings.fight.currentHp, Modifier.width(130.dp))
+                            Checkbox(
+                                checked = isDead,
+                                onCheckedChange = { isDead = it },
+                                colors = CheckboxDefaults.colors(checkedColor = GrimoireColors.CrimsonError, uncheckedColor = GrimoireColors.BorderBronze)
+                            )
+                            Text(strings.fight.dead, color = GrimoireColors.ParchmentLight, modifier = Modifier.clickable { isDead = !isDead })
+                        }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -777,7 +796,7 @@ fun CreateEntityDialog(
             Button(
                 onClick = {
                     if (name.isNotBlank()) {
-                        onCreate(name, type, color, notesPath, imagePath, CombatValues(initiativeBonus.toLongOrNull(), maxHp.toLongOrNull(), armorClass.toLongOrNull()))
+                        onCreate(name, type, color, notesPath, imagePath, CombatValues(initiativeBonus.toLongOrNull(), maxHp.toLongOrNull(), armorClass.toLongOrNull(), hp.toLongOrNull(), isDead))
                     }
                 },
                 colors = ButtonDefaults.buttonColors(

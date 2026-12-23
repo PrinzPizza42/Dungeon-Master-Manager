@@ -37,6 +37,7 @@ import de.luca.dungeon_master_manager.data.PreparedEncounters
 import de.luca.dungeon_master_manager.data.PreparedMember
 import de.luca.dungeon_master_manager.data.PreparedRule
 import de.luca.dungeon_master_manager.data.quotedNames
+import de.luca.dungeon_master_manager.data.woundText
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.pdf.ConfirmButton
 import de.luca.dungeon_master_manager.ui.pdf.SmallField
@@ -109,7 +110,7 @@ private fun PreparedEncounter.found(candidates: List<Candidate>): List<Pair<Cand
 
 private fun PreparedEncounter.missing(candidates: List<Candidate>): List<PreparedMember> = members - found(candidates).map { it.second }.toSet()
 
-private fun PreparedEncounter.toFight(players: List<Candidate>, candidates: List<Candidate>): Fight {
+private fun PreparedEncounter.toFight(players: List<Candidate>, candidates: List<Candidate>, projectPath: String): Fight {
     fun InitiativeRule.withAmbush(side: AmbushSide) = if (ambush == side) copy(modifier = modifier + ambushBonus) else this
     fun participant(candidate: Candidate, count: Int, rule: InitiativeRule): Participant {
         val entity = candidate.entity
@@ -121,7 +122,12 @@ private fun PreparedEncounter.toFight(players: List<Candidate>, candidates: List
             count = count,
             initiativeBonus = entity.initiativeBonus?.toInt() ?: 0,
             rule = rule,
-            stats = CombatStats(armorClass = entity.armorClass?.toInt(), maxHp = entity.maxHp?.toInt())
+            stats = CombatStats(
+                armorClass = entity.armorClass?.toInt(),
+                maxHp = entity.maxHp?.toInt(),
+                // Several creatures cannot share the wounds of one entity, and someone dead who fights again starts afresh
+                hp = entity.hp?.toInt().takeIf { !candidate.isPlayer && count == 1 && entity.isDead != 1L }
+            )
         )
     }
     return Fight(
@@ -130,7 +136,8 @@ private fun PreparedEncounter.toFight(players: List<Candidate>, candidates: List
             found(candidates).map { (candidate, member) ->
                 participant(candidate, member.count.coerceIn(1, MAX_COUNT), member.rule.toRule().withAmbush(AmbushSide.ENEMIES))
             },
-        notes = notes
+        notes = notes,
+        projectPath = projectPath
     )
 }
 
@@ -168,7 +175,9 @@ fun StartFightDialog(
     fun start(encounter: PreparedEncounter) {
         val missing = encounter.missing(candidates)
         if (missing.isNotEmpty()) NotificationCenter.warning(strings.fight.missing(quotedNames(missing.map { it.name })))
-        onStart(encounter.toFight(players, candidates))
+        val dead = encounter.found(candidates).map { it.first.entity }.filter { it.isDead == 1L }
+        if (dead.isNotEmpty()) NotificationCenter.warning(strings.fight.startedDead(quotedNames(dead.map { it.name })))
+        onStart(encounter.toFight(players, candidates, projectPath))
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -352,7 +361,11 @@ private fun CandidateRow(candidate: Candidate, count: Int, onCount: (Int) -> Uni
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                val stats = strings.fight.stats(entity.maxHp, entity.armorClass)
+                val wounds = entity.woundText()
+                if (wounds != null) {
+                    Text(wounds, style = MaterialTheme.typography.bodySmall, color = GrimoireColors.CrimsonError, modifier = Modifier.padding(start = 8.dp))
+                }
+                val stats = strings.fight.stats(entity.maxHp.takeIf { wounds == null }, entity.armorClass)
                 if (stats.isNotEmpty()) {
                     Text(stats, style = MaterialTheme.typography.bodySmall, color = GrimoireColors.ParchmentMuted, modifier = Modifier.padding(horizontal = 8.dp))
                 }

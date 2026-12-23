@@ -23,7 +23,8 @@ class ExchangeTest {
             Participant(EntityRef("1", "/home/dm/Größe \\ Äpfel"), "Liufre", "PC", "#FF8000"),
             Participant(EntityRef("2", null), "Goblin;;x", "Monster", null, 6, -1, InitiativeRule(InitiativeMode.FIXED, 15, RollKind.ADVANTAGE, -5, true), CombatStats(15, 7, 3, 2))
         ),
-        notes = "Runde 3:\nDecke = Einsturz"
+        notes = "Runde 3:\nDecke = Einsturz",
+        projectPath = "/home/dm/Größe \\ Äpfel"
     )
 
     private val sample = """
@@ -129,5 +130,32 @@ class ExchangeTest {
         folder.saveStartCommand(ExchangeApp.DUNGEON_MASTER_MANAGER, listOf("/does/not/exist"), null)
         assertFalse(folder.ensureRunning(ExchangeApp.DUNGEON_MASTER_MANAGER))
         folder.markRunning(ExchangeApp.DUNGEON_MASTER_MANAGER)!!.use { assertTrue(folder.ensureRunning(ExchangeApp.DUNGEON_MASTER_MANAGER)) }
+    }
+
+    private val result = FightResult(
+        "Überfall; am = Fluss", "2026-12-23T20:15", 5, "/home/dm/Größe \\ x", "Zeile 1\nZeile = 2",
+        listOf(FighterResult("Mira", EntityRef("1", "/p"), true, null, null), FighterResult("Ork;;x", null, false, 0, 15)),
+        listOf(EntityOutcome(EntityRef("2", null), "Boss", 12, false), EntityOutcome(EntityRef("3", "/p"), "Goblin", null, true))
+    )
+
+    @Test
+    fun resultsArriveUnchangedAndWaitUntilTheyAreDiscarded() {
+        folder.send(result)
+        Thread.sleep(5)
+        folder.send(result.copy(name = "second", projectPath = null, fighters = emptyList(), outcomes = emptyList()))
+        val received = folder.waitingResults()
+        assertEquals(result, received[0].result.getOrThrow())
+        folder.discard(received[0])
+        assertEquals(listOf("second"), folder.waitingResults().map { it.result.getOrThrow().name })
+        assertNull(folder.newestFight())
+    }
+
+    @Test
+    fun damagedAndNewerResultsAreReported() {
+        val file = File(root, "results/1.properties").also { it.parentFile.mkdirs() }
+        file.writeText("formatVersion=1\nname=x")
+        assertTrue(folder.waitingResults().single().result.isFailure)
+        file.writeText("formatVersion=99")
+        assertIs<NewerFormatException>(folder.waitingResults().single().result.exceptionOrNull())
     }
 }

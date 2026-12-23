@@ -30,7 +30,7 @@ import java.io.File
 import java.util.UUID
 
 /** The values of an entity for fights. Null where nothing was entered. */
-data class CombatValues(val initiativeBonus: Long?, val maxHp: Long?, val armorClass: Long?)
+data class CombatValues(val initiativeBonus: Long?, val maxHp: Long?, val armorClass: Long?, val hp: Long? = null, val isDead: Boolean = false)
 
 class EntityViewModel(private val projectPath: String?, private val viewModel: ProjectEditorViewModel?) : ViewModel() {
 
@@ -99,7 +99,10 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
             val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
             db.transaction {
                 db.entityQueries.updateEntity(name, type, color, notesFilePath, imageFilePath, id)
-                if (combat != null) db.entityQueries.updateCombatValues(combat.initiativeBonus, combat.maxHp, combat.armorClass, id)
+                if (combat != null) {
+                    db.entityQueries.updateCombatValues(combat.initiativeBonus, combat.maxHp, combat.armorClass, id)
+                    db.entityQueries.updateWounds(combat.hp.takeUnless { combat.isDead }, if (combat.isDead) 1 else null, id)
+                }
             }
             viewModel?.loadEntityColors()
         }
@@ -289,7 +292,9 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
             val targetPdfPath = sourcePdf?.let { importPdf(it, isGlobal = toGlobal) }
 
             val destDb = if (toGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
-            destDb.entityQueries.insertEntity(UUID.randomUUID().toString(), entity.name, entity.type, entity.color, targetNotesPath, targetImagePath, targetPdfPath, entity.initiativeBonus, entity.maxHp, entity.armorClass)
+            val copyId = UUID.randomUUID().toString()
+            destDb.entityQueries.insertEntity(copyId, entity.name, entity.type, entity.color, targetNotesPath, targetImagePath, targetPdfPath, entity.initiativeBonus, entity.maxHp, entity.armorClass)
+            destDb.entityQueries.updateWounds(entity.hp, entity.isDead, copyId)
             // The copy is on the other tab, so nothing else shows that it worked
             NotificationCenter.success(
                 if (toGlobal) strings.entities.copiedToGlobal(entity.name) else strings.entities.copiedToCampaign(entity.name)

@@ -25,6 +25,7 @@ suspend fun startFight(fight: Fight, exchange: ExchangeFolder = ExchangeFolder()
 
 /**
  * Takes the values of linked character sheets, which are newer than those of the entity.
+ * Only wounds that were kept after a fight stay, because those are never written into a sheet.
  * [sheetOf] returns the linked PDF. PDFs that are missing or no known character sheet change nothing.
  */
 suspend fun Fight.withSheetValues(sheetOf: (EntityRef) -> File?): Fight = copy(participants = participants.map { participant ->
@@ -42,7 +43,7 @@ suspend fun Fight.withSheetValues(sheetOf: (EntityRef) -> File?): Fight = copy(p
     participant.copy(
         // Several creatures cannot share the wounds of one sheet
         stats = if (participant.count == 1) {
-            CombatStats(sheet.armorClass ?: stats.armorClass, sheet.maxHp ?: stats.maxHp, sheet.hp, sheet.tempHp)
+            CombatStats(sheet.armorClass ?: stats.armorClass, sheet.maxHp ?: stats.maxHp, stats.hp ?: sheet.hp, if (stats.hp == null) sheet.tempHp else 0)
         } else {
             CombatStats(sheet.armorClass ?: stats.armorClass, sheet.maxHp ?: stats.maxHp)
         },
