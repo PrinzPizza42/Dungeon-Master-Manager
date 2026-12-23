@@ -18,7 +18,7 @@ Prepared encounters can be placed on maps as markers and started from there. The
 - Never visible in the player preview.
 
 **Finished fight on the map**
-- A fight is finished when the Fight Manager sent its result with a log ("Protokoll in der Kampagne speichern"). This happens by itself, without a question. Same marker, same icon.
+- A fight is finished when the Fight Manager sent its result with a log ("Protokoll in der Kampagne speichern"). This happens by itself, without a question. Same marker, but `fight-finished.svg` is shown instead of `fight.svg`: gray instead of red. An icon the user chose stays.
 - Hover card: name, "Fought on 2026-12-23", the text of the log. The log is a normal note in `Fights/` and can be edited there. The marker always shows its current text.
 - Left click opens the log as a tab. Right click has "Fight again" (opens the fight dialog) and "Mark as planned" (the marker is a planned fight again, the log stays).
 - Players see it like any other marker: not if it is hidden or below the fog. In the player preview, its card shows the log only after "Show notes", like the notes of every other marker.

@@ -1,5 +1,9 @@
 package de.luca.dungeon_master_manager
 
+import de.luca.dungeon_master_manager.ui.map.MarkerIconCache
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -96,6 +100,7 @@ class MapFightTest {
                 )
             )
         )
+        DefaultMarkerIcons.ensureDefaultIcons(MarkerIconCache.iconsDir)
         scene = ImageComposeScene(1200, 800, coroutineContext = Dispatchers.Unconfined) {
             MapViewer(
                 projectPath = project.path,
@@ -374,6 +379,38 @@ class MapFightTest {
         assertFalse(isShown("The bridge is gone"))
         click("Show notes")
         waitFor("The bridge is gone")
+    }
+
+    /** Colors within the icon of [marker]. */
+    private fun colorsAt(marker: Offset): Set<Int> {
+        var colors = emptySet<Int>()
+        ui {
+            time += 16_000_000L
+            val pixels = scene.render(time).toComposeImageBitmap().toPixelMap()
+            colors = (-12..12).flatMap { x -> (-12..12).map { y -> pixels[marker.x.toInt() + x, marker.y.toInt() + y].toArgb() } }.toSet()
+        }
+        return colors
+    }
+
+    @Test
+    fun finishedFightHasAnotherBackgroundUntilItIsPlannedAgain() {
+        val red = 0xFF991B1B.toInt()
+        val gray = 0xFF475569.toInt()
+        settle(20)
+        assertEquals(true to false, colorsAt(ambushMarker).let { (red in it) to (gray in it) })
+
+        finishAmbush()
+        settle(20)
+        System.getenv("SCREENSHOT")?.let { path -> ui { File(path).writeBytes(scene.render(time).encodeToData()!!.bytes) } }
+        assertEquals(false to true, colorsAt(ambushMarker).let { (red in it) to (gray in it) })
+        assertTrue(red in colorsAt(unknownMarker))
+
+        click(ambushMarker, PointerButton.Secondary)
+        waitFor("Mark as planned")
+        click("Mark as planned")
+        settle(20)
+        assertTrue(red in colorsAt(ambushMarker))
+        assertTrue(DefaultMarkerIcons.FINISHED_FIGHT_ICON !in content)
     }
 
     @Test

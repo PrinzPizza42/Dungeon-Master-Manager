@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dungeonmastermanager.database.Entity
+import de.luca.dungeon_master_manager.data.DefaultMarkerIcons
 import de.luca.dungeon_master_manager.data.FightRequest
 import de.luca.dungeon_master_manager.data.FinishedFight
 import de.luca.dungeon_master_manager.data.MapMarker
@@ -137,10 +138,10 @@ fun MapMarkerSidebar(
 
     var iconsLoadedTrigger by remember { mutableStateOf(0) }
 
-    LaunchedEffect(markers, entityById, projectPath) {
+    LaunchedEffect(markers, entityById, finishedFights, projectPath) {
         var neededReload = false
         for (marker in markers) {
-            val iconName = marker.iconFileName
+            val iconName = DefaultMarkerIcons.shownFor(marker, isFinished = marker.fightId in finishedFights)
             if (iconName != null && MarkerIconCache.getIconSync(iconName) == null) {
                 MarkerIconCache.getIcon(iconName)
                 neededReload = true
@@ -189,7 +190,7 @@ fun MapMarkerSidebar(
                 } catch (_: Exception) {}
             }
 
-            val iconBmp = marker.iconFileName?.let { MarkerIconCache.getIconSync(it) }
+            val iconBmp = DefaultMarkerIcons.shownFor(marker, isFinished = marker.fightId in finishedFights)?.let { MarkerIconCache.getIconSync(it) }
             val tokenBmp = if (marker.iconFileName.isNullOrBlank() && linkedEnt != null) {
                 val imgFile = EntityImageLoader.resolveEntityImageFile(linkedEnt, projectPath)
                 EntityImageLoader.getImageSync(imgFile, maxDimension = 128)

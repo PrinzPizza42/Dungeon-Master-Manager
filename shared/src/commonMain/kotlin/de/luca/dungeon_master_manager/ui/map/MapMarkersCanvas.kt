@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
+import de.luca.dungeon_master_manager.data.DefaultMarkerIcons
 import de.luca.dungeon_master_manager.data.MapMarker
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.EntityImageLoader
@@ -153,10 +154,10 @@ fun MapMarkersCanvas(
     // Reactive cache triggers when icons/tokens load
     var iconsLoadedTrigger by remember { mutableStateOf(0) }
 
-    LaunchedEffect(markers, entityById, projectPath) {
+    LaunchedEffect(markers, entityById, finishedFights, projectPath) {
         var neededReload = false
         for (marker in markers) {
-            val iconName = marker.iconFileName
+            val iconName = DefaultMarkerIcons.shownFor(marker, isFinished = marker.fightId in finishedFights)
             if (iconName != null && MarkerIconCache.getIconSync(iconName) == null) {
                 MarkerIconCache.getIcon(iconName)
                 neededReload = true
@@ -179,7 +180,7 @@ fun MapMarkersCanvas(
         }
     }
 
-    val renderDataList = remember(markers, entityById, fightNames, iconsLoadedTrigger, projectPath) {
+    val renderDataList = remember(markers, entityById, fightNames, finishedFights, iconsLoadedTrigger, projectPath) {
         markers.map { marker ->
             var markerColor = Color.Red
             var entityName: String? = null
@@ -202,7 +203,7 @@ fun MapMarkersCanvas(
                 } catch (_: Exception) {}
             }
 
-            val iconBmp = marker.iconFileName?.let { MarkerIconCache.getIconSync(it) }
+            val iconBmp = DefaultMarkerIcons.shownFor(marker, isFinished = marker.fightId in finishedFights)?.let { MarkerIconCache.getIconSync(it) }
             val tokenBmp = if (marker.iconFileName.isNullOrBlank() && linkedEnt != null) {
                 val imgFile = EntityImageLoader.resolveEntityImageFile(linkedEnt, projectPath)
                 EntityImageLoader.getImageSync(imgFile, maxDimension = 128)
