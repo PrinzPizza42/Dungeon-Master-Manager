@@ -20,6 +20,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -51,6 +53,9 @@ class ProjectEditorViewModel(
     val project: ProjectInfo,
 ) : ViewModel() {
     private val fileService = FileService()
+
+    /** Held while a file already has its new path on disk, but the open editors may still have the old one. */
+    private val relocation = Mutex()
 
     // File tree
     private val _fileTree = MutableStateFlow<FileNode?>(null)
@@ -186,20 +191,24 @@ class ProjectEditorViewModel(
             // Auto-expand the root
             _expandedPaths.value = _expandedPaths.value + tree.path
 
-            // Clean up any open tabs or popped-out tabs whose files no longer exist on disk
-            val missingTabs = _openTabs.value.filterNot { File(it.filePath).exists() }
-            for (missing in missingTabs) {
-                closeTab(missing.filePath)
-            }
-            val missingPopped = _poppedOutTabs.value.filterNot { File(it.tab.filePath).exists() }
-            for (missing in missingPopped) {
-                closePoppedOutTab(missing.tab.filePath)
-            }
-            // Our own changes close their editors first, so these were removed by another program
-            val missingNames = missingTabs.map { it.fileName } + missingPopped.map { it.tab.fileName }
-            if (missingNames.isNotEmpty()) {
-                NotificationCenter.warning("Geschlossen, weil nicht mehr vorhanden: ${quotedNames(missingNames)}")
-            }
+            relocation.withLock { closeMissingFiles() }
+        }
+    }
+
+    /** Closes open tabs and popped-out tabs whose files no longer exist on disk. */
+    private fun closeMissingFiles() {
+        val missingTabs = _openTabs.value.filterNot { File(it.filePath).exists() }
+        for (missing in missingTabs) {
+            closeTab(missing.filePath)
+        }
+        val missingPopped = _poppedOutTabs.value.filterNot { File(it.tab.filePath).exists() }
+        for (missing in missingPopped) {
+            closePoppedOutTab(missing.tab.filePath)
+        }
+        // Our own changes update or close their editors themselves, so these were removed by another program
+        val missingNames = missingTabs.map { it.fileName } + missingPopped.map { it.tab.fileName }
+        if (missingNames.isNotEmpty()) {
+            NotificationCenter.warning("Geschlossen, weil nicht mehr vorhanden: ${quotedNames(missingNames)}")
         }
     }
 
@@ -533,16 +542,18 @@ class ProjectEditorViewModel(
             try {
                 val oldFile = File(node.path)
                 val newFile = File(oldFile.parentFile, newName)
-                DocumentSaver.relocate(oldFile.path, newFile.path) {
-                    // renameTo replaces an existing file without asking on Linux and macOS.
-                    // The same file is fine: that is a change of upper/lower case only.
-                    if (newFile.exists() && !Files.isSameFile(oldFile.toPath(), newFile.toPath())) {
-                        throw IOException("'$newName' existiert bereits.")
+                relocation.withLock {
+                    DocumentSaver.relocate(oldFile.path, newFile.path) {
+                        // renameTo replaces an existing file without asking on Linux and macOS.
+                        // The same file is fine: that is a change of upper/lower case only.
+                        if (newFile.exists() && !Files.isSameFile(oldFile.toPath(), newFile.toPath())) {
+                            throw IOException("'$newName' existiert bereits.")
+                        }
+                        if (!oldFile.renameTo(newFile)) throw IOException("'${node.name}' konnte nicht umbenannt werden.")
                     }
-                    if (!oldFile.renameTo(newFile)) throw IOException("'${node.name}' konnte nicht umbenannt werden.")
+                    closeEditorsIn(node.path)
+                    DocumentSaver.retarget(oldFile.path, newFile.path)
                 }
-                closeEditorsIn(node.path)
-                DocumentSaver.retarget(oldFile.path, newFile.path)
                 loadFileTree()
             } catch (e: Exception) {
                 NotificationCenter.error("Fehler beim Umbenennen", e)
@@ -609,40 +620,42 @@ class ProjectEditorViewModel(
             try {
                 val oldPath = sourceFile.absolutePath
                 val newPath = destination.absolutePath
-                DocumentSaver.relocate(oldPath, newPath) {
-                    fileService.moveFileOnDisk(sourceFile, destination, overwrite = true)
-                }
-
-                // Editors of an overwritten file still hold its old text, so close them
-                if (oldPath != newPath) {
-                    closeTab(newPath)
-                    closePoppedOutTab(newPath)
-                }
-
-                // Update open tabs
-                _openTabs.value = _openTabs.value.map { tab ->
-                    if (tab.filePath == oldPath) {
-                        tab.copy(filePath = newPath, fileName = destination.name, extension = destination.extension.lowercase())
-                    } else tab
-                }
-
-                // Update active tab path
-                if (_activeTabPath.value == oldPath) {
-                    _activeTabPath.value = newPath
-                    if (_activeDocument.value.isLoading) {
-                        loadFileContent(newPath)
-                    } else {
-                        _activeDocument.value = _activeDocument.value.copy(path = newPath)
+                relocation.withLock {
+                    DocumentSaver.relocate(oldPath, newPath) {
+                        fileService.moveFileOnDisk(sourceFile, destination, overwrite = true)
                     }
-                }
 
-                // Update popped out tabs
-                _poppedOutTabs.value = _poppedOutTabs.value.map { popped ->
-                    if (popped.tab.filePath == oldPath) {
-                        popped.copy(tab = popped.tab.copy(filePath = newPath, fileName = destination.name, extension = destination.extension.lowercase()))
-                    } else popped
+                    // Editors of an overwritten file still hold its old text, so close them
+                    if (oldPath != newPath) {
+                        closeTab(newPath)
+                        closePoppedOutTab(newPath)
+                    }
+
+                    // Update open tabs
+                    _openTabs.value = _openTabs.value.map { tab ->
+                        if (tab.filePath == oldPath) {
+                            tab.copy(filePath = newPath, fileName = destination.name, extension = destination.extension.lowercase())
+                        } else tab
+                    }
+
+                    // Update active tab path
+                    if (_activeTabPath.value == oldPath) {
+                        _activeTabPath.value = newPath
+                        if (_activeDocument.value.isLoading) {
+                            loadFileContent(newPath)
+                        } else {
+                            _activeDocument.value = _activeDocument.value.copy(path = newPath)
+                        }
+                    }
+
+                    // Update popped out tabs
+                    _poppedOutTabs.value = _poppedOutTabs.value.map { popped ->
+                        if (popped.tab.filePath == oldPath) {
+                            popped.copy(tab = popped.tab.copy(filePath = newPath, fileName = destination.name, extension = destination.extension.lowercase()))
+                        } else popped
+                    }
+                    DocumentSaver.retarget(oldPath, newPath)
                 }
-                DocumentSaver.retarget(oldPath, newPath)
 
                 loadFileTree()
                 expandTargetDir(targetDirPath)

@@ -125,6 +125,41 @@ class NotificationTest {
         assertEquals(emptyList(), messages)
     }
 
+    /** Runs [change] on disk while a refresh of the file tree is about to check which open files still exist. */
+    private suspend fun duringRefresh(viewModel: ProjectEditorViewModel, changedFile: File, change: () -> Unit) {
+        // Blocking the UI thread is intended: it keeps the refresh, and then the change, from continuing too early
+        viewModel.loadFileTree()
+        Thread.sleep(300)
+        change()
+        val deadline = System.nanoTime() + 5_000_000_000
+        while (!changedFile.exists() && System.nanoTime() < deadline) Thread.sleep(10)
+        assertTrue(changedFile.exists())
+        delay(500)
+    }
+
+    @Test
+    fun refreshDuringARenameDoesNotReportMissingFiles() = runBlocking<Unit>(Dispatchers.Main) {
+        val note = File(dir, "note.md").apply { writeText("") }
+        val viewModel = editor()
+        viewModel.openFile(node(note))
+        delay(300)
+        duringRefresh(viewModel, File(dir, "renamed.md")) { viewModel.renameFile(node(note), "renamed.md") }
+        assertEquals(emptyList(), messages)
+    }
+
+    @Test
+    fun refreshDuringAMoveKeepsTheFileOpen() = runBlocking<Unit>(Dispatchers.Main) {
+        val note = File(dir, "note.md").apply { writeText("") }
+        val folder = File(dir, "folder").apply { mkdirs() }
+        val moved = File(folder, "note.md")
+        val viewModel = editor()
+        viewModel.openFile(node(note))
+        delay(300)
+        duringRefresh(viewModel, moved) { viewModel.moveInternalFile(note.path, folder.path) }
+        assertEquals(listOf(moved.path), viewModel.openTabs.value.map { it.filePath })
+        assertEquals(emptyList(), messages)
+    }
+
     @Test
     fun failedImportIsReported() = runBlocking<Unit>(Dispatchers.Main) {
         val outside = Files.createTempDirectory("dmm_import").toFile()
