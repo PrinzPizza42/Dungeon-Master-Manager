@@ -92,7 +92,10 @@ fun MapMarkersCanvas(
     /** If set, markers can only be looked at: a click calls this and nothing can be edited. */
     onViewMarker: ((MapMarker) -> Unit)? = null,
     fightNames: Map<String, String> = emptyMap(),
+    finishedFights: Set<String> = emptySet(),
     onOpenFight: (MapMarker) -> Unit = {},
+    onFightAgain: (MapMarker) -> Unit = {},
+    onMarkPlanned: (MapMarker) -> Unit = {},
     onPlanFight: ((x: Float, y: Float) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -637,15 +640,28 @@ fun MapMarkersCanvas(
                         }
                     )
                     val fightId = target.marker.fightId
-                    if (fightId != null && fightId in fightNames) {
-                        DropdownMenuItem(
-                            text = { Text(strings.fight.open) },
-                            onClick = {
-                                val m = target.marker
-                                contextMenuMarker = null
-                                currentOnOpenFight(m)
-                            }
-                        )
+                    if (fightId != null) {
+                        val isFinished = fightId in finishedFights
+                        if (fightId in fightNames) {
+                            DropdownMenuItem(
+                                text = { Text(if (isFinished) strings.fight.again else strings.fight.open) },
+                                onClick = {
+                                    val m = target.marker
+                                    contextMenuMarker = null
+                                    if (isFinished) onFightAgain(m) else currentOnOpenFight(m)
+                                }
+                            )
+                        }
+                        if (isFinished) {
+                            DropdownMenuItem(
+                                text = { Text(strings.fight.markPlanned) },
+                                onClick = {
+                                    val m = target.marker
+                                    contextMenuMarker = null
+                                    onMarkPlanned(m)
+                                }
+                            )
+                        }
                     }
                     if (target.marker.isEntityLinked && target.marker.entityId != null) {
                         val ent = entityById[target.marker.entityId]

@@ -68,6 +68,7 @@ import de.luca.dungeon_master_manager.ui.theme.FogOfWarSurface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import de.luca.dungeon_master_manager.data.FightRequest
+import de.luca.dungeon_master_manager.data.FinishedFights
 import de.luca.dungeon_master_manager.data.MapData
 import de.luca.dungeon_master_manager.data.MapFog
 import de.luca.dungeon_master_manager.data.MapMarker
@@ -159,6 +160,11 @@ fun MapViewer(
     LaunchedEffect(encounters) { encounters.load() }
     val encountersById = remember(encounters.all) { encounters.all?.associateBy { it.id }.orEmpty() }
     val fightNames = remember(encountersById) { encountersById.mapValues { it.value.name } }
+
+    val finished = remember(projectPath) { FinishedFights.of(projectPath) }
+    LaunchedEffect(finished) { finished.load() }
+    val finishedById = finished.all.orEmpty()
+    val finishedIds = remember(finishedById) { finishedById.keys }
 
     // Auto-save function
     fun saveMap() {
@@ -366,7 +372,7 @@ fun MapViewer(
         fun openFight(marker: MapMarker) {
             val id = marker.fightId ?: return
             val loaded = encounters.all
-            if (loaded != null && loaded.none { it.id == id }) {
+            if (id !in finished.all.orEmpty() && loaded != null && loaded.none { it.id == id }) {
                 showMarkerDialog = marker
             } else {
                 onOpenFight(FightRequest(id))
@@ -687,10 +693,10 @@ fun MapViewer(
                     }
 
                     // 3. Batched Markers Overlay Canvas
-                    val renderedMarkers = remember(visibleMarkers, showMarkerDialog, isPlayerPreview, isFogEnabled, fogMask) {
+                    val renderedMarkers = remember(visibleMarkers, showMarkerDialog, isPlayerPreview, isFogEnabled, fogMask, finishedIds) {
                         val dialogMarker = showMarkerDialog
                         if (isPlayerPreview) {
-                            playerVisibleMarkers(visibleMarkers, isFogEnabled, fogMask)
+                            playerVisibleMarkers(visibleMarkers, isFogEnabled, fogMask, finishedIds)
                         } else if (dialogMarker != null && visibleMarkers.none { it.id == dialogMarker.id }) {
                             visibleMarkers + dialogMarker
                         } else {
@@ -737,7 +743,10 @@ fun MapViewer(
                             playerCardMarkerId = marker.id.takeIf { it != playerCardMarkerId }
                         } else null,
                         fightNames = fightNames,
+                        finishedFights = finishedIds,
                         onOpenFight = ::openFight,
+                        onFightAgain = { marker -> marker.fightId?.let { onOpenFight(FightRequest(it, isAgain = true)) } },
+                        onMarkPlanned = { marker -> marker.fightId?.let { finished.remove(it) } },
                         onPlanFight = { x, y ->
                             onOpenFight(
                                 FightRequest(
@@ -893,6 +902,7 @@ fun MapViewer(
                 },
                 onClose = { isSidebarOpen = false },
                 encounters = encounters.all.orEmpty(),
+                finishedFights = finishedById,
                 onPlaceFight = { encounter ->
                     fightToPlace = encounter
                     addPinMode = true
@@ -1026,19 +1036,23 @@ fun MapViewer(
 
         // Marker information for players
         val playerCardMarker = if (!isPlayerPreview || playerCardMarkerId == null) null else {
-            playerVisibleMarkers(visibleMarkers, isFogEnabled, fogMask).find { it.id == playerCardMarkerId }
+            playerVisibleMarkers(visibleMarkers, isFogEnabled, fogMask, finishedIds).find { it.id == playerCardMarkerId }
         }
         if (playerCardMarker != null) {
             // Opens on the side away from the marker and stays there while the map is moved
             val isOnLeft = remember(playerCardMarker.id) {
                 offsetX + (playerCardMarker.x - 0.5f) * baseMapWidth * scale > 0f
             }
+            val finishedFight = playerCardMarker.fightId?.let { finishedById[it] }
+            val fightName = playerCardMarker.fightId?.let { fightNames[it] ?: finishedFight?.name }
             PlayerMarkerCard(
                 marker = playerCardMarker,
                 projectEntities = projectEnts,
                 globalEntities = globalEnts,
                 projectPath = projectPath,
                 onClose = { playerCardMarkerId = null },
+                fightLog = finishedFight?.let { File(projectPath, it.log) },
+                fightName = fightName,
                 modifier = Modifier
                     .align(if (isOnLeft) Alignment.CenterStart else Alignment.CenterEnd)
                     // Leaves room for the button that ends the preview
@@ -1259,7 +1273,10 @@ fun MapViewer(
                             )
                         } else {
                             // --- STANDALONE MARKER ---
-                            val title = activeHoverMarker.labelText ?: strings.common.marker
+                            val fightId = activeHoverMarker.marker.fightId
+                            val encounter = fightId?.let { encountersById[it] }
+                            val finishedFight = fightId?.let { finishedById[it] }
+                            val title = encounter?.name ?: finishedFight?.name ?: activeHoverMarker.labelText ?: strings.common.marker
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
@@ -1293,10 +1310,30 @@ fun MapViewer(
                                 }
                             }
 
-                            val fightId = activeHoverMarker.marker.fightId
-                            val encounter = fightId?.let { encountersById[it] }
                             if (fightId != null) {
-                                if (encounter != null) {
+                                if (finishedFight != null) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = strings.fight.foughtOn(finishedFight.date),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = GrimoireColors.GoldPrimary,
+                                        fontSize = 11.sp,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 180.dp)
+                                            .clipToBounds()
+                                    ) {
+                                        PlayerNotes(
+                                            file = File(projectPath, finishedFight.log),
+                                            markerNotes = "",
+                                            entities = remember(projectEnts, globalEnts) { globalEnts + projectEnts }
+                                        )
+                                    }
+                                } else if (encounter != null) {
                                     if (encounter.memberText.isNotBlank()) {
                                         Spacer(Modifier.height(6.dp))
                                         Text(
@@ -1348,7 +1385,7 @@ fun MapViewer(
                             GrimoireDivider(thickness = 0.5.dp, color = GrimoireColors.BorderBronze.copy(alpha = 0.4f))
                             Spacer(Modifier.height(5.dp))
                             Text(
-                                text = if (fightId != null && (encounter != null || encounters.all == null)) {
+                                text = if (fightId != null && (finishedFight != null || encounter != null || encounters.all == null)) {
                                     strings.common.clickToOpen
                                 } else {
                                     strings.map.clickToEdit

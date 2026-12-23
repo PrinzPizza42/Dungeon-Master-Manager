@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dungeonmastermanager.database.Entity
 import de.luca.dungeon_master_manager.data.FightRequest
+import de.luca.dungeon_master_manager.data.FinishedFight
 import de.luca.dungeon_master_manager.data.MapMarker
 import de.luca.dungeon_master_manager.data.PreparedEncounter
 import de.luca.dungeon_master_manager.data.memberText
@@ -115,6 +116,7 @@ fun MapMarkerSidebar(
     onUpdateMarkers: (List<MapMarker>) -> Unit,
     onClose: () -> Unit,
     encounters: List<PreparedEncounter> = emptyList(),
+    finishedFights: Map<String, FinishedFight> = emptyMap(),
     onPlaceFight: (PreparedEncounter) -> Unit = {},
     onOpenFight: (FightRequest) -> Unit = {},
     modifier: Modifier = Modifier
@@ -162,12 +164,13 @@ fun MapMarkerSidebar(
     }
 
     // Build items with icons and colors
-    val allItems = remember(markers, entityById, encountersById, iconsLoadedTrigger, projectPath, I18n.language) {
+    val allItems = remember(markers, entityById, encountersById, finishedFights, iconsLoadedTrigger, projectPath, I18n.language) {
         markers.map { marker ->
             var markerColor = Color.Red
             var linkedEnt: Entity? = null
             var entityName: String? = null
             val fight = marker.fightId?.let { encountersById[it] }
+            val finished = marker.fightId?.let { finishedFights[it] }
 
             if (marker.isEntityLinked && marker.entityId != null) {
                 val ent = entityById[marker.entityId]
@@ -193,13 +196,17 @@ fun MapMarkerSidebar(
             } else null
 
             val title = when {
-                marker.fightId != null -> fight?.name ?: marker.title.takeUnless { it.isNullOrBlank() } ?: strings.map.customPin
+                marker.fightId != null -> fight?.name ?: finished?.name ?: marker.title.takeUnless { it.isNullOrBlank() } ?: strings.map.customPin
                 marker.isEntityLinked -> entityName ?: strings.entities.unknownEntity
                 else -> marker.title.takeUnless { it.isNullOrBlank() } ?: strings.map.customPin
             }
 
             val subtitle = when {
-                marker.fightId != null -> if (fight != null) fight.memberText.takeUnless { it.isBlank() } else strings.fight.encounterGone
+                marker.fightId != null -> when {
+                    finished != null -> strings.fight.foughtOn(finished.date)
+                    fight != null -> fight.memberText.takeUnless { it.isBlank() }
+                    else -> strings.fight.encounterGone
+                }
                 marker.isEntityLinked -> linkedEnt?.let { strings.entities.typeName(it.type) }
                 else -> marker.notes?.takeUnless { it.isBlank() }
             }
@@ -266,10 +273,10 @@ fun MapMarkerSidebar(
 
     val showNotOnMapSection = selectedCategory == MarkerFilterCategory.ALL || selectedCategory == MarkerFilterCategory.FIGHTS
     val placedFightIds = remember(markers) { markers.mapNotNull { it.fightId }.toSet() }
-    val unplacedEncounters = remember(encounters, placedFightIds, searchQuery) {
+    val unplacedEncounters = remember(encounters, placedFightIds, finishedFights, searchQuery) {
         val query = searchQuery.trim().lowercase()
         encounters.filter { encounter ->
-            encounter.id !in placedFightIds && (
+            encounter.id !in placedFightIds && encounter.id !in finishedFights && (
                 query.isEmpty() ||
                     encounter.name.lowercase().contains(query) ||
                     encounter.memberText.lowercase().contains(query)
@@ -827,7 +834,7 @@ fun MapMarkerSidebar(
                                         }
 
                                         if (item.marker.fightId != null) {
-                                            if (item.fight != null) {
+                                            if (item.fight != null || item.marker.fightId in finishedFights) {
                                                 IconButton(
                                                     onClick = { onOpenFight(FightRequest(item.marker.fightId)) },
                                                     modifier = Modifier.size(24.dp)

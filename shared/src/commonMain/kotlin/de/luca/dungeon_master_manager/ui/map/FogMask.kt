@@ -191,8 +191,15 @@ internal fun drawFogMask(canvas: Canvas, mask: FogMask?, width: Float, height: F
     }
 }
 
-/** Markers players may see: not fights, not hidden, and not under fog. A missing [mask] means fully covered. */
-fun playerVisibleMarkers(markers: List<MapMarker>, isFogEnabled: Boolean, mask: FogMask?): List<MapMarker> =
+/** Markers players may see: not planned fights, not hidden, and not under fog. A missing [mask] means fully covered. */
+fun playerVisibleMarkers(
+    markers: List<MapMarker>,
+    isFogEnabled: Boolean,
+    mask: FogMask?,
+    finishedFights: Set<String> = emptySet()
+): List<MapMarker> =
     markers.filter { marker ->
-        marker.fightId == null && !marker.isHidden && (!isFogEnabled || (mask != null && !mask.isCovered(marker.x, marker.y)))
+        (marker.fightId == null || marker.fightId in finishedFights) &&
+            !marker.isHidden &&
+            (!isFogEnabled || (mask != null && !mask.isCovered(marker.x, marker.y)))
     }

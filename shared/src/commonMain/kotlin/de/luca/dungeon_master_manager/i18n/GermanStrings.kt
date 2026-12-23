@@ -522,6 +522,10 @@ object GermanStrings : Strings {
         override val rename = "Umbenennen"
         override val open = "Kampf öffnen"
         override val saveAndPlace = "Speichern und platzieren"
+        override fun foughtOn(date: String) = "Gekämpft am $date"
+        override val again = "Nochmal kämpfen"
+        override val markPlanned = "Als geplant markieren"
+        override val finishedNotSaved = "Der Marker des Kampfes konnte nicht aktualisiert werden"
     }
 
     override val pdf = object : PdfStrings {

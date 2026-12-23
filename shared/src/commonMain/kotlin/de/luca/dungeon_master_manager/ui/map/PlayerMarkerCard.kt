@@ -47,7 +47,9 @@ fun PlayerMarkerCard(
     globalEntities: List<Entity>,
     projectPath: String,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fightLog: File? = null,
+    fightName: String? = null
 ) {
     val projectEntity = projectEntities.find { marker.isEntityLinked && it.id == marker.entityId }
     val entity = projectEntity ?: globalEntities.find { marker.isEntityLinked && it.id == marker.entityId }
@@ -55,12 +57,16 @@ fun PlayerMarkerCard(
         val stored = if (entity != null) entity.color else marker.colorULong
         stored?.toULongOrNull()?.let { Color(it) } ?: Color.Red
     }
-    val notesFile = remember(entity, projectEntity) {
-        entity?.notesFilePath?.takeIf { it.isNotBlank() }
-            ?.let { File(if (projectEntity != null) File(projectPath) else ProjectRepository.globalNotesDir, it) }
-            ?.takeIf { it.isFile }
+    val notesFile = remember(entity, projectEntity, fightLog) {
+        if (entity != null) {
+            entity.notesFilePath?.takeIf { it.isNotBlank() }
+                ?.let { File(if (projectEntity != null) File(projectPath) else ProjectRepository.globalNotesDir, it) }
+                ?.takeIf { it.isFile }
+        } else {
+            fightLog
+        }
     }
-    val hasNotes = if (entity != null) notesFile != null else !marker.notes.isNullOrBlank()
+    val hasNotes = if (entity != null || fightLog != null) notesFile != null else !marker.notes.isNullOrBlank()
     var areNotesShown by remember(marker.id) { mutableStateOf(false) }
 
     Surface(
@@ -78,7 +84,7 @@ fun PlayerMarkerCard(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = entity?.name ?: marker.title.orEmpty().ifBlank { strings.common.marker },
+                        text = entity?.name ?: fightName ?: marker.title.orEmpty().ifBlank { strings.common.marker },
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = GrimoireColors.ParchmentLight
@@ -137,7 +143,7 @@ fun PlayerMarkerCard(
 
 /** Notes of an entity from its Markdown [file], or the plain [markerNotes] if there is none. */
 @Composable
-private fun PlayerNotes(file: File?, markerNotes: String, entities: List<Entity>) {
+internal fun PlayerNotes(file: File?, markerNotes: String, entities: List<Entity>) {
     val style = MaterialTheme.typography.bodyMedium
     if (file == null) {
         Text(markerNotes, style = style, color = GrimoireColors.ParchmentLight)

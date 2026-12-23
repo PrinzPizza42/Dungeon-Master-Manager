@@ -17,6 +17,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import de.luca.dungeon_master_manager.data.DefaultMarkerIcons
 import de.luca.dungeon_master_manager.data.FightRequest
+import de.luca.dungeon_master_manager.data.FinishedFight
+import de.luca.dungeon_master_manager.data.FinishedFights
 import de.luca.dungeon_master_manager.data.MapData
 import de.luca.dungeon_master_manager.data.MapMarker
 import de.luca.dungeon_master_manager.data.PreparedEncounter
@@ -341,5 +343,62 @@ class MapFightTest {
         assertTrue(markers.any { it.id == "missing" })
         assertTrue(markers.any { it.fightId == first.id && it.title == "First" && it.iconFileName == DefaultMarkerIcons.FIGHT_ICON })
         assertTrue(markers.any { it.fightId == second.id && it.title == "Second" && it.iconFileName == DefaultMarkerIcons.FIGHT_ICON })
+    }
+
+    private fun finishAmbush(): File {
+        val log = File(project, "Fights/2026-12-23 Ambush.md").apply {
+            parentFile.mkdirs()
+            writeText("The bridge is gone")
+        }
+        runBlocking {
+            FinishedFights.of(project.path).record(
+                FinishedFight(ambush.id, ambush.name, "2026-12-23", "Fights/${log.name}")
+            )
+        }
+        settle()
+        return log
+    }
+
+    @Test
+    fun finishedFightShowsLogInHoverAndBehindShowNotesInPlayerPreview() {
+        finishAmbush()
+
+        move(ambushMarker)
+        waitFor("Fought on 2026-12-23")
+        waitFor("The bridge is gone")
+
+        press(Key.P, isCtrl = true)
+        waitFor("Exit preview (Esc)")
+        click(ambushMarker)
+        waitFor("Ambush")
+        assertFalse(isShown("The bridge is gone"))
+        click("Show notes")
+        waitFor("The bridge is gone")
+    }
+
+    @Test
+    fun markAsPlannedHidesFightFromPlayersAndKeepsLog() {
+        val log = finishAmbush()
+
+        click(ambushMarker, PointerButton.Secondary)
+        waitFor("Mark as planned")
+        click("Mark as planned")
+
+        press(Key.P, isCtrl = true)
+        waitFor("Exit preview (Esc)")
+        click(ambushMarker)
+        assertFalse(isShown("Ambush"))
+        assertTrue(log.isFile)
+    }
+
+    @Test
+    fun finishedFightWithDeletedEncounterStillOpensFight() {
+        finishAmbush()
+        PreparedEncounters.of(project.path).delete(ambush.name)
+        settle()
+
+        click(ambushMarker)
+        assertEquals(listOf(ambush.id), openedFights.map { it.encounterId })
+        assertFalse(isShown("Save Marker"))
     }
 }

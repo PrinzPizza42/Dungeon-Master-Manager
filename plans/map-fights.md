@@ -243,7 +243,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh MapFightTest StartFightTest`
   - Commit: "Plan fights directly on the map"
 
-- [ ] 7. Finished fights show their notes, also to players
+- [x] 7. Finished fights show their notes, also to players
   - New: `data/FinishedFights.kt`
     ```kotlin
     @Serializable

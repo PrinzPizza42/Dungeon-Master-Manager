@@ -528,6 +528,10 @@ interface FightStrings {
     val rename: String
     val open: String
     val saveAndPlace: String
+    fun foughtOn(date: String): String
+    val again: String
+    val markPlanned: String
+    val finishedNotSaved: String
 }
 
 interface PdfStrings {
