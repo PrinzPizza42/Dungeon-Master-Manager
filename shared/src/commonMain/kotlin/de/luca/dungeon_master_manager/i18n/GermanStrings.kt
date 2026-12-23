@@ -513,6 +513,7 @@ object GermanStrings : Strings {
         override fun startedDead(names: String) = "Als tot markiert, aber mit vollen TP in diesem Kampf: $names"
         override val encounterGone = "Diesen Kampf gibt es nicht mehr."
         override val rename = "Umbenennen"
+        override val open = "Kampf öffnen"
     }
 
     override val pdf = object : PdfStrings {

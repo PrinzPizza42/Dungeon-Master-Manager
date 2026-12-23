@@ -165,7 +165,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh StartFightTest`
   - Commit: "Show the maps of prepared encounters and rename them"
 
-- [ ] 3. Fight markers on the map open the fight
+- [x] 3. Fight markers on the map open the fight
   - Change: `data/DefaultMarkerIcons.kt`: add `fight.svg` at the end of `ICONS` with exactly this content:
     ```xml
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">

@@ -1,0 +1,208 @@
+package de.luca.dungeon_master_manager
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerButtons
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import de.luca.dungeon_master_manager.data.DefaultMarkerIcons
+import de.luca.dungeon_master_manager.data.FightRequest
+import de.luca.dungeon_master_manager.data.MapData
+import de.luca.dungeon_master_manager.data.MapMarker
+import de.luca.dungeon_master_manager.data.PreparedEncounter
+import de.luca.dungeon_master_manager.data.PreparedEncounters
+import de.luca.dungeon_master_manager.data.PreparedMember
+import de.luca.dungeon_master_manager.ui.MapViewer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import java.awt.image.BufferedImage
+import java.io.File
+import java.nio.file.Files
+import javax.imageio.ImageIO
+import javax.swing.SwingUtilities
+import kotlin.test.*
+
+@OptIn(InternalComposeUiApi::class)
+class MapFightTest {
+    private lateinit var project: File
+    private lateinit var scene: ImageComposeScene
+    private lateinit var ambush: PreparedEncounter
+    private var content by mutableStateOf("")
+    private val openedFights = mutableListOf<FightRequest>()
+    private var time = 0L
+
+    private val ambushMarker = Offset(600f, 400f)
+    private val unknownMarker = Offset(384f, 400f)
+
+    @BeforeTest
+    fun openMap() {
+        project = Files.createTempDirectory("dmm_map_fight_test").toFile()
+        ImageIO.write(BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB), "png", File(project, "m.png"))
+
+        val prepared = PreparedEncounters.of(project.path)
+        ambush = runBlocking {
+            prepared.load()
+            prepared.save(
+                PreparedEncounter(
+                    name = "Ambush",
+                    members = listOf(PreparedMember("g1", name = "Goblin", count = 2)),
+                    notes = "Trap"
+                )
+            )!!
+        }
+
+        content = Json.encodeToString(
+            MapData(
+                "m.png",
+                listOf(
+                    MapMarker(
+                        "ambush",
+                        0.5f,
+                        0.5f,
+                        isEntityLinked = false,
+                        title = "Old name",
+                        iconFileName = DefaultMarkerIcons.FIGHT_ICON,
+                        fightId = ambush.id
+                    ),
+                    MapMarker(
+                        "missing",
+                        0.25f,
+                        0.5f,
+                        isEntityLinked = false,
+                        title = "Missing",
+                        iconFileName = DefaultMarkerIcons.FIGHT_ICON,
+                        fightId = "unknown-id"
+                    )
+                )
+            )
+        )
+        scene = ImageComposeScene(1200, 800, coroutineContext = Dispatchers.Unconfined) {
+            MapViewer(
+                projectPath = project.path,
+                content = content,
+                onContentChange = { content = it },
+                onOpenEntityPopout = {},
+                onOpenFight = { openedFights += it }
+            )
+        }
+        waitFor("Preview as player")
+        settle()
+    }
+
+    @AfterTest
+    fun closeMap() {
+        ui { scene.close() }
+        project.deleteRecursively()
+    }
+
+    private fun ui(block: () -> Unit) = SwingUtilities.invokeAndWait(block)
+
+    private fun settle(frames: Int = 5) = repeat(frames) {
+        ui { time += 16_000_000L; scene.render(time) }
+        Thread.sleep(10)
+    }
+
+    private fun nodes(): List<SemanticsNode> {
+        fun flatten(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::flatten)
+        var found = emptyList<SemanticsNode>()
+        ui { found = scene.semanticsOwners.flatMap { flatten(it.unmergedRootSemanticsNode) } }
+        return found
+    }
+
+    private fun SemanticsNode.label() =
+        config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
+            ?: config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString("")
+
+    private fun isShown(text: String) = nodes().any { it.label()?.contains(text) == true }
+
+    private fun waitFor(text: String) {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!isShown(text)) {
+            assertTrue(System.currentTimeMillis() < deadline, "'$text' did not appear, only: ${nodes().mapNotNull { it.label() }}")
+            settle()
+        }
+    }
+
+    private fun press(key: Key, isCtrl: Boolean = false) {
+        ui { scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown, isCtrlPressed = isCtrl)) }
+        settle()
+    }
+
+    private fun move(position: Offset) {
+        ui {
+            scene.sendPointerEvent(PointerEventType.Move, position - Offset(1f, 0f), buttons = PointerButtons())
+            scene.sendPointerEvent(PointerEventType.Move, position, buttons = PointerButtons())
+        }
+        settle()
+    }
+
+    private fun click(position: Offset, button: PointerButton = PointerButton.Primary) {
+        fun send(type: PointerEventType, isDown: Boolean) = ui {
+            scene.sendPointerEvent(
+                type, position,
+                buttons = PointerButtons(
+                    isPrimaryPressed = isDown && button == PointerButton.Primary,
+                    isSecondaryPressed = isDown && button == PointerButton.Secondary
+                ),
+                button = button.takeIf { type != PointerEventType.Move }
+            )
+        }
+        send(PointerEventType.Move, false)
+        send(PointerEventType.Press, true)
+        send(PointerEventType.Release, false)
+        settle()
+    }
+
+    private fun click(text: String) = click(nodes().first { it.label() == text }.boundsInWindow.center)
+
+    @Test
+    fun clickingFightOpensEncounter() {
+        val before = content
+        click(ambushMarker)
+        assertEquals(listOf(ambush.id), openedFights.map { it.encounterId })
+        assertEquals(before, content)
+    }
+
+    @Test
+    fun clickingUnknownFightOpensMarkerDialog() {
+        val before = content
+        click(unknownMarker)
+        assertTrue(openedFights.isEmpty())
+        waitFor("Save Marker")
+        assertEquals(before, content)
+    }
+
+    @Test
+    fun hoveringFightShowsCurrentNameMembersAndNotes() {
+        val before = content
+        move(ambushMarker)
+        waitFor("Ambush")
+        assertTrue(isShown("2 × Goblin"))
+        assertTrue(isShown("Trap"))
+        assertFalse(isShown("Old name"))
+        assertEquals(before, content)
+    }
+
+    @Test
+    fun plannedFightIsHiddenInPlayerPreview() {
+        val before = content
+        press(Key.P, isCtrl = true)
+        waitFor("Exit preview (Esc)")
+        click(ambushMarker)
+        assertTrue(openedFights.isEmpty())
+        assertFalse(isShown("Ambush"))
+        assertFalse(isShown("Save Marker"))
+        assertEquals(before, content)
+    }
+}

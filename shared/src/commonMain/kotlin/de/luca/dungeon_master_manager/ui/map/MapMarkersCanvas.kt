@@ -91,6 +91,8 @@ fun MapMarkersCanvas(
     highlightedMarkerId: String? = null,
     /** If set, markers can only be looked at: a click calls this and nothing can be edited. */
     onViewMarker: ((MapMarker) -> Unit)? = null,
+    fightNames: Map<String, String> = emptyMap(),
+    onOpenFight: (MapMarker) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -167,7 +169,7 @@ fun MapMarkersCanvas(
         }
     }
 
-    val renderDataList = remember(markers, entityById, iconsLoadedTrigger, projectPath) {
+    val renderDataList = remember(markers, entityById, fightNames, iconsLoadedTrigger, projectPath) {
         markers.map { marker ->
             var markerColor = Color.Red
             var entityName: String? = null
@@ -196,7 +198,11 @@ fun MapMarkersCanvas(
                 EntityImageLoader.getImageSync(imgFile, maxDimension = 128)
             } else null
 
-            val labelText = if (marker.isEntityLinked) entityName else marker.title
+            val labelText = when {
+                marker.fightId != null -> fightNames[marker.fightId] ?: marker.title
+                marker.isEntityLinked -> entityName
+                else -> marker.title
+            }
 
             MarkerRenderData(
                 marker = marker,
@@ -218,6 +224,7 @@ fun MapMarkersCanvas(
 
     val isReadOnly = onViewMarker != null
     val currentOnViewMarker by rememberUpdatedState(onViewMarker)
+    val currentOnOpenFight by rememberUpdatedState(onOpenFight)
     LaunchedEffect(isReadOnly) {
         if (isReadOnly) {
             hoveredMarker = null
@@ -338,7 +345,9 @@ fun MapMarkersCanvas(
                                             } else if (event.buttons.isPrimaryPressed) {
                                                 hoveredMarker = null
                                                 onHoverMarker?.invoke(null)
-                                                if (found.marker.isEntityLinked && found.marker.entityId != null) {
+                                                if (found.marker.fightId != null) {
+                                                    currentOnOpenFight(found.marker)
+                                                } else if (found.marker.isEntityLinked && found.marker.entityId != null) {
                                                     val ent = entityById[found.marker.entityId]
                                                     if (ent != null) {
                                                         onOpenEntityPopout(ent.name)
@@ -626,6 +635,17 @@ fun MapMarkersCanvas(
                             onDeleteMarker(m)
                         }
                     )
+                    val fightId = target.marker.fightId
+                    if (fightId != null && fightId in fightNames) {
+                        DropdownMenuItem(
+                            text = { Text(strings.fight.open) },
+                            onClick = {
+                                val m = target.marker
+                                contextMenuMarker = null
+                                currentOnOpenFight(m)
+                            }
+                        )
+                    }
                     if (target.marker.isEntityLinked && target.marker.entityId != null) {
                         val ent = entityById[target.marker.entityId]
                         if (ent != null) {

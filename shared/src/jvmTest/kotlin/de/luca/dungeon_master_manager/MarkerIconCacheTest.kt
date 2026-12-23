@@ -150,6 +150,15 @@ class MarkerIconCacheTest {
     }
 
     @Test
+    fun testRasterizeFightIcon() {
+        DefaultMarkerIcons.ensureDefaultIcons(tempDir)
+        val fightFile = File(tempDir, DefaultMarkerIcons.FIGHT_ICON)
+        assertTrue(fightFile.exists(), "fight.svg should be unpacked")
+        val bitmap = MarkerIconCache.rasterizeSvg(fightFile, 64)
+        assertNotNull(bitmap, "fight.svg should rasterize")
+    }
+
+    @Test
     fun testSupportedExtensions() {
         assertTrue("png" in MarkerIconCache.SUPPORTED_EXTENSIONS)
         assertTrue("jpg" in MarkerIconCache.SUPPORTED_EXTENSIONS)

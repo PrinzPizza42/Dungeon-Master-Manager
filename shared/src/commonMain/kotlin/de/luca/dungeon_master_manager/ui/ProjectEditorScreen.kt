@@ -447,7 +447,8 @@ fun ProjectEditorScreen(
                             onMarkerFocused = { viewModel.clearTargetMapMarkerId() },
                             pdfTarget = pdfTarget,
                             onPdfTargetShown = { viewModel.clearPdfTarget() },
-                            onSave = { viewModel.saveActiveFileImmediately() }
+                            onSave = { viewModel.saveActiveFileImmediately() },
+                            onOpenFight = { fightRequest = it }
                         )
                     }
                 } else {
@@ -723,7 +724,23 @@ fun ProjectEditorScreen(
                                                 onOpenEntityPopout(EntityPopoutRequest(entityName, viewModel.project.path))
                                             },
                                             pdfTarget = pdfTarget,
-                                            onPdfTargetShown = { viewModel.clearPdfTarget() }
+                                            onPdfTargetShown = { viewModel.clearPdfTarget() },
+                                            fightDialog = { request, onDismiss ->
+                                                ProjectFightDialog(
+                                                    projectName = viewModel.project.config.name,
+                                                    projectPath = viewModel.project.path,
+                                                    projectEntities = projectEnts,
+                                                    globalEntities = globalEnts,
+                                                    entityViewModel = entityViewModel,
+                                                    request = request,
+                                                    scope = coroutineScope,
+                                                    onDismiss = onDismiss,
+                                                    onShowMarker = { marker ->
+                                                        onDismiss()
+                                                        viewModel.openMapAtMarker(marker.mapPath, marker.markerId)
+                                                    }
+                                                )
+                                            }
                                         )
                                     }
                                 }
@@ -743,11 +760,13 @@ fun StandaloneFileEditorWindow(
     entities: List<de.luca.dungeonmastermanager.database.Entity>,
     onOpenEntityPopout: (String) -> Unit,
     pdfTarget: de.luca.dungeon_master_manager.data.PdfTarget? = null,
-    onPdfTargetShown: () -> Unit = {}
+    onPdfTargetShown: () -> Unit = {},
+    fightDialog: @Composable (request: FightRequest, onDismiss: () -> Unit) -> Unit = { _, _ -> }
 ) {
     var fileContent by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
+    var fightRequest by remember { mutableStateOf<FightRequest?>(null) }
     val isEditable = FileExtensions.isEditableText(tab.extension)
     
     LaunchedEffect(tab.filePath) {
@@ -785,8 +804,13 @@ fun StandaloneFileEditorWindow(
             entities = entities,
             projectPath = projectPath,
             pdfTarget = pdfTarget,
-            onPdfTargetShown = onPdfTargetShown
+            onPdfTargetShown = onPdfTargetShown,
+            onOpenFight = { fightRequest = it }
         )
+    }
+
+    fightRequest?.let { request ->
+        fightDialog(request) { fightRequest = null }
     }
 }
 

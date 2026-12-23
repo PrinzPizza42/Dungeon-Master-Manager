@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.EditorTab
+import de.luca.dungeon_master_manager.data.FightRequest
 import de.luca.dungeon_master_manager.data.FileExtensions
 import de.luca.dungeon_master_manager.i18n.formatFileSize
 import de.luca.dungeon_master_manager.i18n.strings
@@ -46,7 +47,8 @@ fun ContentArea(
     pdfTarget: PdfTarget? = null,
     onPdfTargetShown: () -> Unit = {},
     onSave: (() -> Unit)? = null,
-    loadError: String? = null
+    loadError: String? = null,
+    onOpenFight: (FightRequest) -> Unit = {}
 ) {
     Box(modifier = modifier.fillMaxSize().clipToBounds()) {
         when {
@@ -117,7 +119,8 @@ fun ContentArea(
                                 onContentChange = onContentChange,
                                 onOpenEntityPopout = onOpenEntityPopout,
                                 initialFocusMarkerId = targetMapMarkerId,
-                                onMarkerFocused = onMarkerFocused
+                                onMarkerFocused = onMarkerFocused,
+                                onOpenFight = onOpenFight
                             )
                         }
                         FileExtensions.isImage(activeTab.extension) -> key(activeTab.filePath) {

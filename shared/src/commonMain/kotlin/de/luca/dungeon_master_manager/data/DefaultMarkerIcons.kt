@@ -4,6 +4,8 @@ import java.io.File
 
 object DefaultMarkerIcons {
 
+    const val FIGHT_ICON = "fight.svg"
+
     data class DefaultIcon(
         val fileName: String,
         val svgContent: String
@@ -353,6 +355,26 @@ object DefaultMarkerIcons {
 
                         <!-- Center Star/Dot -->
                         <circle cx="50" cy="36" r="7" fill="#EF4444"/>
+                    </g>
+                </svg>
+            """.trimIndent()
+        ),
+        DefaultIcon(
+            fileName = FIGHT_ICON,
+            svgContent = """
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="46" fill="#991B1B" stroke="#0F172A" stroke-width="4"/>
+                    <g stroke="#0F172A" stroke-width="3" stroke-linejoin="round">
+                        <g transform="rotate(45 50 50)">
+                            <path d="M45,64 L45,20 L50,10 L55,20 L55,64 Z" fill="#E2E8F0"/>
+                            <rect x="36" y="64" width="28" height="7" rx="2" fill="#FBBF24"/>
+                            <rect x="46" y="71" width="8" height="16" rx="2" fill="#78350F"/>
+                        </g>
+                        <g transform="rotate(-45 50 50)">
+                            <path d="M45,64 L45,20 L50,10 L55,20 L55,64 Z" fill="#E2E8F0"/>
+                            <rect x="36" y="64" width="28" height="7" rx="2" fill="#FBBF24"/>
+                            <rect x="46" y="71" width="8" height="16" rx="2" fill="#78350F"/>
+                        </g>
                     </g>
                 </svg>
             """.trimIndent()

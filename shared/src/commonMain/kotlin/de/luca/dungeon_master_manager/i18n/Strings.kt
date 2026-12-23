@@ -519,6 +519,7 @@ interface FightStrings {
     fun startedDead(names: String): String
     val encounterGone: String
     val rename: String
+    val open: String
 }
 
 interface PdfStrings {

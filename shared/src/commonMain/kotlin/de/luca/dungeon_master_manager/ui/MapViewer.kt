@@ -67,9 +67,12 @@ import de.luca.dungeon_master_manager.ui.theme.MapBoundaryFogOverlay
 import de.luca.dungeon_master_manager.ui.theme.FogOfWarSurface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
+import de.luca.dungeon_master_manager.data.FightRequest
 import de.luca.dungeon_master_manager.data.MapData
 import de.luca.dungeon_master_manager.data.MapFog
 import de.luca.dungeon_master_manager.data.MapMarker
+import de.luca.dungeon_master_manager.data.PreparedEncounters
+import de.luca.dungeon_master_manager.data.memberText
 import de.luca.dungeon_master_manager.random
 import de.luca.dungeon_master_manager.data.DefaultMarkerIcons
 import de.luca.dungeon_master_manager.i18n.strings
@@ -116,7 +119,8 @@ fun MapViewer(
     onContentChange: (String) -> Unit,
     onOpenEntityPopout: (String) -> Unit,
     initialFocusMarkerId: String? = null,
-    onMarkerFocused: (() -> Unit)? = null
+    onMarkerFocused: (() -> Unit)? = null,
+    onOpenFight: (FightRequest) -> Unit = {}
 ) {
     val json = remember { Json { ignoreUnknownKeys = true } }
 
@@ -147,6 +151,11 @@ fun MapViewer(
     val projectEnts by viewModel.projectEntities.collectAsState()
     val globalEnts by viewModel.globalEntities.collectAsState()
     val isLoaded by viewModel.isLoaded.collectAsState()
+
+    val encounters = remember(projectPath) { PreparedEncounters.of(projectPath) }
+    LaunchedEffect(encounters) { encounters.load() }
+    val encountersById = remember(encounters.all) { encounters.all?.associateBy { it.id }.orEmpty() }
+    val fightNames = remember(encountersById) { encountersById.mapValues { it.value.name } }
 
     // Auto-save function
     fun saveMap() {
@@ -338,6 +347,16 @@ fun MapViewer(
         }
 
         var showMarkerDialog by remember { mutableStateOf<MapMarker?>(null) }
+
+        fun openFight(marker: MapMarker) {
+            val id = marker.fightId ?: return
+            val loaded = encounters.all
+            if (loaded != null && loaded.none { it.id == id }) {
+                showMarkerDialog = marker
+            } else {
+                onOpenFight(FightRequest(id))
+            }
+        }
 
         val density = androidx.compose.ui.platform.LocalDensity.current
         val imgW = tileState.manifest?.originalWidth?.toFloat()
@@ -694,6 +713,8 @@ fun MapViewer(
                         onViewMarker = if (isPlayerPreview) { marker ->
                             playerCardMarkerId = marker.id.takeIf { it != playerCardMarkerId }
                         } else null,
+                        fightNames = fightNames,
+                        onOpenFight = ::openFight,
                         modifier = Modifier.fillMaxSize()
                     )
 
@@ -1012,10 +1033,10 @@ fun MapViewer(
                         .width(cardWidthDp)
                         .border(1.dp, GrimoireColors.BorderBronze, RoundedCornerShape(8.dp))
                         .clickable {
-                            if (activeHoverMarker.linkedEntity != null) {
-                                onOpenEntityPopout(activeHoverMarker.linkedEntity.name)
-                            } else {
-                                showMarkerDialog = activeHoverMarker.marker
+                            when {
+                                activeHoverMarker.marker.fightId != null -> openFight(activeHoverMarker.marker)
+                                activeHoverMarker.linkedEntity != null -> onOpenEntityPopout(activeHoverMarker.linkedEntity.name)
+                                else -> showMarkerDialog = activeHoverMarker.marker
                             }
                             hoveredMarkerData = null
                         },
@@ -1226,7 +1247,45 @@ fun MapViewer(
                                 }
                             }
 
-                            if (!activeHoverMarker.marker.notes.isNullOrBlank()) {
+                            val fightId = activeHoverMarker.marker.fightId
+                            val encounter = fightId?.let { encountersById[it] }
+                            if (fightId != null) {
+                                if (encounter != null) {
+                                    if (encounter.memberText.isNotBlank()) {
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            text = encounter.memberText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = GrimoireColors.ParchmentLight,
+                                            fontSize = 11.sp,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                    if (encounter.notes.isNotBlank()) {
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            text = encounter.notes,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = GrimoireColors.ParchmentMuted,
+                                            fontSize = 11.sp,
+                                            maxLines = 4,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                } else if (encounters.all != null) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = strings.fight.encounterGone,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = GrimoireColors.ParchmentMuted,
+                                        fontSize = 11.sp,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            } else if (!activeHoverMarker.marker.notes.isNullOrBlank()) {
                                 Spacer(Modifier.height(6.dp))
                                 Text(
                                     text = activeHoverMarker.marker.notes,
@@ -1243,7 +1302,11 @@ fun MapViewer(
                             GrimoireDivider(thickness = 0.5.dp, color = GrimoireColors.BorderBronze.copy(alpha = 0.4f))
                             Spacer(Modifier.height(5.dp))
                             Text(
-                                text = strings.map.clickToEdit,
+                                text = if (fightId != null && (encounter != null || encounters.all == null)) {
+                                    strings.common.clickToOpen
+                                } else {
+                                    strings.map.clickToEdit
+                                },
                                 color = GrimoireColors.GoldPrimary.copy(alpha = 0.85f),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium,
