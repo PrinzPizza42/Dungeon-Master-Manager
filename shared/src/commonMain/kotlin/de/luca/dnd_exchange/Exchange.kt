@@ -56,6 +56,9 @@ data class InitiativeRule(
 /** Null where nothing is known. A missing [hp] counts as unhurt. */
 data class CombatStats(val armorClass: Int? = null, val maxHp: Int? = null, val hp: Int? = null, val tempHp: Int = 0)
 
+/** Fighters on the same side. [color] looks like "#RRGGBB". */
+data class Team(val name: String, val color: String?)
+
 /**
  * [type] is the entity type, such as "PC", "NPC" or "Monster". [color] looks like "#RRGGBB".
  * [initiativeBonus] belongs to the creature and is added to its rolls. All players have the same [rule].
@@ -68,14 +71,28 @@ data class Participant(
     val count: Int = 1,
     val initiativeBonus: Int = 0,
     val rule: InitiativeRule = InitiativeRule(),
-    val stats: CombatStats = CombatStats()
+    val stats: CombatStats = CombatStats(),
+    val team: Int? = null
 )
 
 /** [projectPath] is the campaign the fight was started in. */
-data class Fight(val name: String, val participants: List<Participant>, val notes: String = "", val projectPath: String? = null)
+data class Fight(
+    val name: String,
+    val participants: List<Participant>,
+    val notes: String = "",
+    val projectPath: String? = null,
+    val teams: List<Team> = emptyList()
+)
 
 /** How a fighter ended up. [entity] is null for those that were created in the Fight Manager. */
-data class FighterResult(val name: String, val entity: EntityRef?, val isPlayer: Boolean, val hp: Int?, val maxHp: Int?)
+data class FighterResult(
+    val name: String,
+    val entity: EntityRef?,
+    val isPlayer: Boolean,
+    val hp: Int?,
+    val maxHp: Int?,
+    val team: String? = null
+)
 
 /** What the user wants to keep for an entity. [hp] is null if it is unhurt or dead. */
 data class EntityOutcome(val entity: EntityRef, val name: String, val hp: Int?, val isDead: Boolean)
@@ -133,12 +150,25 @@ fun Fight.toProperties(): Properties {
         put("participant.$index.maxHp", participant.stats.maxHp)
         put("participant.$index.hp", participant.stats.hp)
         put("participant.$index.tempHp", participant.stats.tempHp)
+        put("participant.$index.team", participant.team)
+    }
+    if (teams.isNotEmpty()) {
+        put("teams", teams.size)
+        teams.forEachIndexed { index, team ->
+            put("team.$index.name", team.name)
+            put("team.$index.color", team.color)
+        }
     }
     return properties
 }
 
 fun Properties.toFight(): Fight {
     checkVersion()
+    val teams = if (getProperty("teams") != null) {
+        List(number("teams")) { index ->
+            Team(text("team.$index.name"), getProperty("team.$index.color"))
+        }
+    } else emptyList()
     return Fight(
         name = text("name"),
         participants = List(number("participants")) { index ->
@@ -155,11 +185,13 @@ fun Properties.toFight(): Fight {
                     maxHp = getProperty("participant.$index.maxHp")?.toIntOrNull(),
                     hp = getProperty("participant.$index.hp")?.toIntOrNull(),
                     tempHp = getProperty("participant.$index.tempHp")?.toIntOrNull() ?: 0
-                )
+                ),
+                team = getProperty("participant.$index.team")?.toIntOrNull()?.takeIf { it in teams.indices }
             )
         },
         notes = getProperty("notes").orEmpty(),
-        projectPath = getProperty("projectPath")
+        projectPath = getProperty("projectPath"),
+        teams = teams
     )
 }
 
@@ -190,6 +222,7 @@ fun FightResult.toProperties(): Properties {
         put("fighter.$index.isPlayer", fighter.isPlayer)
         put("fighter.$index.hp", fighter.hp)
         put("fighter.$index.maxHp", fighter.maxHp)
+        put("fighter.$index.team", fighter.team)
     }
     put("outcomes", outcomes.size)
     outcomes.forEachIndexed { index, outcome ->
@@ -216,7 +249,8 @@ fun Properties.toFightResult(): FightResult {
                 entity = getProperty("fighter.$index.entityId")?.let { EntityRef(it, getProperty("fighter.$index.projectPath")) },
                 isPlayer = getProperty("fighter.$index.isPlayer") == "true",
                 hp = getProperty("fighter.$index.hp")?.toIntOrNull(),
-                maxHp = getProperty("fighter.$index.maxHp")?.toIntOrNull()
+                maxHp = getProperty("fighter.$index.maxHp")?.toIntOrNull(),
+                team = getProperty("fighter.$index.team")
             )
         },
         outcomes = List(number("outcomes")) { index ->

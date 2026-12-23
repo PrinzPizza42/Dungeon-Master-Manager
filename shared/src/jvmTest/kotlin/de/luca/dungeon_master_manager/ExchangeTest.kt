@@ -56,6 +56,27 @@ class ExchangeTest {
     }
 
     @Test
+    fun teamsArriveUnchangedAndInvalidIndicesBecomeNull() {
+        assertNull(fight.toProperties().getProperty("teams"))
+        val withTeams = fight.copy(
+            participants = listOf(
+                fight.participants[0].copy(team = 0),
+                fight.participants[1].copy(team = 1),
+                Participant(EntityRef("3", null), "Wolf", "Monster", null)
+            ),
+            teams = listOf(Team("Helden", "#3B82F6"), Team("Bande", null))
+        )
+        folder.send(withTeams)
+        assertEquals(withTeams, folder.newestFight()!!.fight.getOrThrow())
+
+        val outOfRange = Properties().apply {
+            load(StringReader("$sample\nteams=2\nteam.0.name=A\nteam.1.name=B\nparticipant.0.team=7"))
+        }.toFight()
+        assertEquals(listOf(Team("A", null), Team("B", null)), outOfRange.teams)
+        assertNull(outOfRange.participants.single().team)
+    }
+
+    @Test
     fun unreadableRulesFallBackToTheDefault() {
         assertEquals(InitiativeRule(), InitiativeRule.fromText(null))
         assertEquals(InitiativeRule(modifier = 5), InitiativeRule.fromText("SOMETHING_NEW,x,,5"))
@@ -134,7 +155,7 @@ class ExchangeTest {
 
     private val result = FightResult(
         "Überfall; am = Fluss", "2026-12-23T20:15", 5, "/home/dm/Größe \\ x", "Zeile 1\nZeile = 2",
-        listOf(FighterResult("Mira", EntityRef("1", "/p"), true, null, null), FighterResult("Ork;;x", null, false, 0, 15)),
+        listOf(FighterResult("Mira", EntityRef("1", "/p"), true, null, null, "Helden"), FighterResult("Ork;;x", null, false, 0, 15)),
         listOf(EntityOutcome(EntityRef("2", null), "Boss", 12, false), EntityOutcome(EntityRef("3", "/p"), "Goblin", null, true))
     )
 
