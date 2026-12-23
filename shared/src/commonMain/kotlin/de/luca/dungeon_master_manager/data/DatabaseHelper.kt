@@ -50,7 +50,7 @@ object DatabaseHelper {
             try {
                 driver.executeQuery(null, "SELECT 1 FROM Entity LIMIT 1;", { QueryResult.Unit }, 0)
                 // Add columns that databases of earlier app versions do not have yet
-                for ((column, type) in listOf("imageFilePath" to "TEXT", "pdfFilePath" to "TEXT", "initiativeBonus" to "INTEGER")) {
+                for ((column, type) in listOf("imageFilePath" to "TEXT", "pdfFilePath" to "TEXT", "initiativeBonus" to "INTEGER", "maxHp" to "INTEGER", "armorClass" to "INTEGER")) {
                     try {
                         driver.executeQuery(null, "SELECT $column FROM Entity LIMIT 1;", { QueryResult.Unit }, 0)
                     } catch (_: Exception) {

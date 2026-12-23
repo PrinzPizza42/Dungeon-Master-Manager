@@ -53,6 +53,9 @@ data class InitiativeRule(
     }
 }
 
+/** Null where nothing is known. A missing [hp] counts as unhurt. */
+data class CombatStats(val armorClass: Int? = null, val maxHp: Int? = null, val hp: Int? = null, val tempHp: Int = 0)
+
 /**
  * [type] is the entity type, such as "PC", "NPC" or "Monster". [color] looks like "#RRGGBB".
  * [initiativeBonus] belongs to the creature and is added to its rolls. All players have the same [rule].
@@ -64,7 +67,8 @@ data class Participant(
     val color: String?,
     val count: Int = 1,
     val initiativeBonus: Int = 0,
-    val rule: InitiativeRule = InitiativeRule()
+    val rule: InitiativeRule = InitiativeRule(),
+    val stats: CombatStats = CombatStats()
 )
 
 data class Fight(val name: String, val participants: List<Participant>, val notes: String = "")
@@ -94,6 +98,10 @@ fun Fight.toProperties(): Properties {
         put("participant.$index.count", participant.count)
         put("participant.$index.initiativeBonus", participant.initiativeBonus)
         put("participant.$index.initiative", participant.rule.toText())
+        put("participant.$index.armorClass", participant.stats.armorClass)
+        put("participant.$index.maxHp", participant.stats.maxHp)
+        put("participant.$index.hp", participant.stats.hp)
+        put("participant.$index.tempHp", participant.stats.tempHp)
     }
     return properties
 }
@@ -113,7 +121,13 @@ fun Properties.toFight(): Fight {
                 color = getProperty("participant.$index.color"),
                 count = number("participant.$index.count"),
                 initiativeBonus = getProperty("participant.$index.initiativeBonus")?.toIntOrNull() ?: 0,
-                rule = InitiativeRule.fromText(getProperty("participant.$index.initiative"))
+                rule = InitiativeRule.fromText(getProperty("participant.$index.initiative")),
+                stats = CombatStats(
+                    armorClass = getProperty("participant.$index.armorClass")?.toIntOrNull(),
+                    maxHp = getProperty("participant.$index.maxHp")?.toIntOrNull(),
+                    hp = getProperty("participant.$index.hp")?.toIntOrNull(),
+                    tempHp = getProperty("participant.$index.tempHp")?.toIntOrNull() ?: 0
+                )
             )
         },
         notes = getProperty("notes").orEmpty()

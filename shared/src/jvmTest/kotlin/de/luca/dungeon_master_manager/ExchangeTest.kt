@@ -21,7 +21,7 @@ class ExchangeTest {
         "Überfall; am = Fluss: #1",
         listOf(
             Participant(EntityRef("1", "/home/dm/Größe \\ Äpfel"), "Liufre", "PC", "#FF8000"),
-            Participant(EntityRef("2", null), "Goblin;;x", "Monster", null, 6, -1, InitiativeRule(InitiativeMode.FIXED, 15, RollKind.ADVANTAGE, -5, true))
+            Participant(EntityRef("2", null), "Goblin;;x", "Monster", null, 6, -1, InitiativeRule(InitiativeMode.FIXED, 15, RollKind.ADVANTAGE, -5, true), CombatStats(15, 7, 3, 2))
         ),
         notes = "Runde 3:\nDecke = Einsturz"
     )
@@ -37,6 +37,7 @@ class ExchangeTest {
         participant.0.count=6
         participant.0.initiativeBonus=2
         participant.0.initiative=ROLL_EACH,20,ADVANTAGE,5,false
+        participant.0.maxHp=7
         somethingNew=ignored
     """.trimIndent()
 
@@ -50,7 +51,7 @@ class ExchangeTest {
     @Test
     fun sampleFileStaysReadable() {
         val read = Properties().apply { load(StringReader(sample)) }.toFight()
-        assertEquals(Fight("Ambush", listOf(Participant(EntityRef("7", null), "Goblin", "Monster", "#00FF00", 6, 2, InitiativeRule(InitiativeMode.ROLL_EACH, 20, RollKind.ADVANTAGE, 5)))), read)
+        assertEquals(Fight("Ambush", listOf(Participant(EntityRef("7", null), "Goblin", "Monster", "#00FF00", 6, 2, InitiativeRule(InitiativeMode.ROLL_EACH, 20, RollKind.ADVANTAGE, 5), CombatStats(maxHp = 7)))), read)
     }
 
     @Test

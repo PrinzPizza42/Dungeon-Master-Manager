@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import de.luca.dungeon_master_manager.data.NewItemMode
 import de.luca.dungeon_master_manager.data.startFight
+import de.luca.dungeon_master_manager.data.withSheetValues
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.ExplorerResizeHandle
 import de.luca.dungeon_master_manager.ui.components.collectAllFolderOptions
@@ -563,7 +564,13 @@ fun ProjectEditorScreen(
             onDismiss = { showFightDialog = false },
             onStart = { fight ->
                 showFightDialog = false
-                coroutineScope.launch { startFight(fight) }
+                coroutineScope.launch {
+                    startFight(fight.withSheetValues { ref ->
+                        val isGlobal = ref.projectPath == null
+                        val entity = (if (isGlobal) globalEnts else projectEnts).find { it.id == ref.entityId }
+                        entityViewModel.entityPdfFile(entity?.pdfFilePath, isGlobal)
+                    })
+                }
             }
         )
     }

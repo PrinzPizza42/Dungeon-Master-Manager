@@ -470,6 +470,9 @@ object GermanStrings : Strings {
         override val notSent = "Der Kampf konnte nicht geschickt werden"
         override val waiting = "Der Kampf wartet, aber der Fight Manager ließ sich von hier nicht öffnen. Öffne ihn selbst, um den Kampf zu laden."
         override val initiativeBonus = "Ini-Bonus"
+        override val maxHp = "Max. TP"
+        override val armorClass = "RK"
+        override fun stats(maxHp: Long?, armorClass: Long?) = listOfNotNull(maxHp?.let { "TP $it" }, armorClass?.let { "RK $it" }).joinToString(" · ")
         override val manual = "Selbst eintragen"
         override val rollEach = "Einzeln würfeln"
         override val rollOnce = "Einmal für alle"

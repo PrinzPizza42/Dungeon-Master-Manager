@@ -459,6 +459,9 @@ object EnglishStrings : Strings {
         override val notSent = "The fight could not be sent"
         override val waiting = "The fight is waiting, but the Fight Manager could not be opened from here. Open it yourself to load the fight."
         override val initiativeBonus = "Initiative bonus"
+        override val maxHp = "Max HP"
+        override val armorClass = "AC"
+        override fun stats(maxHp: Long?, armorClass: Long?) = listOfNotNull(maxHp?.let { "HP $it" }, armorClass?.let { "AC $it" }).joinToString(" · ")
         override val manual = "Enter myself"
         override val rollEach = "Roll each"
         override val rollOnce = "Roll once for all"

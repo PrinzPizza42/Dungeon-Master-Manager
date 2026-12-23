@@ -50,7 +50,9 @@ class EntityImageLoaderTest {
             notesFilePath = null,
             imageFilePath = "hero.png",
             pdfFilePath = null,
-            initiativeBonus = null
+            initiativeBonus = null,
+            maxHp = null,
+            armorClass = null
         )
         val resolved = EntityImageLoader.resolveEntityImageFile(entityWithProjImage, projectDir.absolutePath)
         assertNotNull(resolved)
@@ -64,7 +66,9 @@ class EntityImageLoaderTest {
             notesFilePath = null,
             imageFilePath = null,
             pdfFilePath = null,
-            initiativeBonus = null
+            initiativeBonus = null,
+            maxHp = null,
+            armorClass = null
         )
         assertNull(EntityImageLoader.resolveEntityImageFile(entityWithoutImage, projectDir.absolutePath))
 
@@ -76,7 +80,9 @@ class EntityImageLoaderTest {
             notesFilePath = null,
             imageFilePath = "   ",
             pdfFilePath = null,
-            initiativeBonus = null
+            initiativeBonus = null,
+            maxHp = null,
+            armorClass = null
         )
         assertNull(EntityImageLoader.resolveEntityImageFile(entityBlankImage, projectDir.absolutePath))
     }

@@ -476,6 +476,9 @@ interface FightStrings {
     val notSent: String
     val waiting: String
     val initiativeBonus: String
+    val maxHp: String
+    val armorClass: String
+    fun stats(maxHp: Long?, armorClass: Long?): String
     val manual: String
     val rollEach: String
     val rollOnce: String

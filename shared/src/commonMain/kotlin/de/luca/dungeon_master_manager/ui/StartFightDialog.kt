@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import de.luca.dnd_exchange.CombatStats
 import de.luca.dnd_exchange.EntityRef
 import de.luca.dnd_exchange.Fight
 import de.luca.dnd_exchange.InitiativeMode
@@ -119,7 +120,8 @@ private fun PreparedEncounter.toFight(players: List<Candidate>, candidates: List
             color = entity.color?.takeIf { it.isNotBlank() }?.let { "#%06X".format(parseEntityColor(it).toArgb() and 0xFFFFFF) },
             count = count,
             initiativeBonus = entity.initiativeBonus?.toInt() ?: 0,
-            rule = rule
+            rule = rule,
+            stats = CombatStats(armorClass = entity.armorClass?.toInt(), maxHp = entity.maxHp?.toInt())
         )
     }
     return Fight(
@@ -188,7 +190,10 @@ fun StartFightDialog(
                 }
                 GrimoireDivider()
 
-                if (shown.isEmpty() && shownEncounters.isEmpty()) {
+                if (prepared.all == null) {
+                    // Encounters added above the list later would be scrolled out of view
+                    Spacer(Modifier.weight(1f))
+                } else if (shown.isEmpty() && shownEncounters.isEmpty()) {
                     Box(Modifier.weight(1f).fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
                         Text(
                             if (candidates.isEmpty()) strings.fight.noEntities else strings.fight.noMatches,
@@ -347,6 +352,10 @@ private fun CandidateRow(candidate: Candidate, count: Int, onCount: (Int) -> Uni
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+                val stats = strings.fight.stats(entity.maxHp, entity.armorClass)
+                if (stats.isNotEmpty()) {
+                    Text(stats, style = MaterialTheme.typography.bodySmall, color = GrimoireColors.ParchmentMuted, modifier = Modifier.padding(horizontal = 8.dp))
+                }
                 if (candidate.projectPath == null) {
                     Text(strings.fight.global, style = MaterialTheme.typography.bodySmall, color = GrimoireColors.ParchmentMuted)
                 }

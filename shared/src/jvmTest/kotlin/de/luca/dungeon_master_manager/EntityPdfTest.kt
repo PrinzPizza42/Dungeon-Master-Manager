@@ -37,7 +37,7 @@ class EntityPdfTest {
     }
 
     private fun insert(id: String, name: String = "Liufre") = DatabaseHelper.getProjectDatabase(project.path)
-        .entityQueries.insertEntity(id, name, "PC", null, null, null, null, null)
+        .entityQueries.insertEntity(id, name, "PC", null, null, null, null, null, null, null)
 
     private fun entity(id: String): Entity =
         DatabaseHelper.getProjectDatabase(project.path).entityQueries.selectById(id).executeAsOne()
@@ -102,7 +102,7 @@ class EntityPdfTest {
                 driver.execute(null, "INSERT INTO Entity VALUES ('1', 'Bob', 'NPC', NULL, 'NPCs/Bob.md', 'bob.png')", 0)
             }
             val queries = DatabaseHelper.getProjectDatabase(old.path).entityQueries
-            assertEquals(Entity("1", "Bob", "NPC", null, "NPCs/Bob.md", "bob.png", null, null), queries.selectAll().executeAsOne())
+            assertEquals(Entity("1", "Bob", "NPC", null, "NPCs/Bob.md", "bob.png", null, null, null, null), queries.selectAll().executeAsOne())
             queries.updateEntityPdf("PDFs/bob.pdf", "1")
             assertEquals("PDFs/bob.pdf", queries.selectById("1").executeAsOne().pdfFilePath)
         } finally {

@@ -17,7 +17,7 @@ class EntityWithoutColorTest {
         val project = runBlocking { ProjectRepository().createProject("color-${System.nanoTime()}") }
         try {
             runBlocking { AppSettingsRepository.setEntityViewMode(viewMode) }
-            DatabaseHelper.getProjectDatabase(project.path).entityQueries.insertEntity("1", "Liufre", "PC", null, null, null, null, null)
+            DatabaseHelper.getProjectDatabase(project.path).entityQueries.insertEntity("1", "Liufre", "PC", null, null, null, null, null, null, null)
             UiDriver.run(1000, 700, {
                 val viewModel = rememberEntityViewModel(project.path)
                 EntityManagerDialog(viewModel, onDismiss = {}, projectPath = project.path)
@@ -38,7 +38,7 @@ class EntityWithoutColorTest {
 
     @Test
     fun editorSuggestsIt() {
-        val entity = Entity("1", "Liufre", "PC", null, null, null, null, null)
+        val entity = Entity("1", "Liufre", "PC", null, null, null, null, null, null, null)
         UiDriver.run(900, 600, { MarkdownEditor(content = "", onContentChange = {}, entities = listOf(entity)) }) {
             clickAt(Offset(200f, 200f))
             type("@Liu")

@@ -22,7 +22,7 @@ class StartFightTest {
         root.deleteRecursively()
     }
 
-    private fun entity(id: String, name: String, type: String, color: String? = null) = Entity(id, name, type, color, null, null, null, null)
+    private fun entity(id: String, name: String, type: String, color: String? = null) = Entity(id, name, type, color, null, null, null, null, null, null)
 
     private val red = androidx.compose.ui.graphics.Color.Red.value.toString()
 
@@ -80,7 +80,7 @@ class StartFightTest {
     private fun saved() = runBlocking { PreparedEncounters(project.path).apply { load() }.all!! }
 
     private val mira = entity("1", "Mira", "PC")
-    private val goblin = entity("2", "Goblin", "Monster").copy(initiativeBonus = 2)
+    private val goblin = entity("2", "Goblin", "Monster").copy(initiativeBonus = 2, maxHp = 7, armorClass = 15)
     private val boss = entity("3", "Boss", "Monster")
 
     @Test
@@ -115,6 +115,7 @@ class StartFightTest {
         assertEquals(InitiativeRule(), fight.participants[0].rule)
         assertEquals(InitiativeRule(InitiativeMode.ROLL_EACH, roll = RollKind.ADVANTAGE, modifier = 5), fight.participants[2].rule)
         assertEquals(2, fight.participants[2].initiativeBonus)
+        assertEquals(CombatStats(armorClass = 15, maxHp = 7), fight.participants[2].stats)
     }
 
     @Test
@@ -176,34 +177,53 @@ class StartFightTest {
         try {
             val queries = DatabaseHelper.getProjectDatabase(project.path).entityQueries
             assertNull(queries.selectById("1").executeAsOne().initiativeBonus)
-            queries.updateEntity("Goblin", "Monster", null, null, null, 3, "1")
-            queries.updateEntity("Grom", "Monster", null, null, null, null, "1")
-            assertEquals("Grom" to 3L, queries.selectById("1").executeAsOne().let { it.name to it.initiativeBonus })
+            queries.updateEntity("Goblin", "Monster", null, null, null, "1")
+            queries.updateCombatValues(3, 7, null, "1")
+            queries.updateEntity("Grom", "Monster", null, null, null, "1")
+            assertEquals(listOf("Grom", 3L, 7L, null), queries.selectById("1").executeAsOne().let { listOf(it.name, it.initiativeBonus, it.maxHp, it.armorClass) })
         } finally {
             DatabaseHelper.closeProjectDatabase(project.path)
         }
     }
 
     @Test
-    fun theBonusIsEditedWithTheEntity() {
+    fun theValuesAreEditedWithTheEntity() {
         val database = DatabaseHelper.getProjectDatabase(project.path)
         try {
-            database.entityQueries.insertEntity("2", "Goblin", "Monster", red, null, null, null, 2)
+            database.entityQueries.insertEntity("2", "Goblin", "Monster", red, null, null, null, 2, null, null)
             UiDriver.run(1000, 900, {
                 EntityManagerDialog(rememberEntityViewModel(project.path), onDismiss = {}, projectPath = project.path)
             }) {
                 click("Edit")
                 waitForText("Initiative bonus")
                 System.getenv("SHOTS")?.let { screenshot(File(it, "editor.png")) }
-                clickAt(androidx.compose.ui.geometry.Offset(690f, 263f)) // Inside the field, its text has no label
-                press(androidx.compose.ui.input.key.Key.MoveEnd)
-                type("1")
+                click("Max HP")
+                type("7")
                 click("Save")
-                waitFor("saving") { database.entityQueries.selectById("2").executeAsOne().initiativeBonus == 21L }
+                waitFor("saving") { database.entityQueries.selectById("2").executeAsOne().let { it.maxHp == 7L && it.initiativeBonus == 2L && it.armorClass == null } }
             }
         } finally {
             DatabaseHelper.closeProjectDatabase(project.path)
         }
+    }
+
+    @Test
+    fun linkedCharacterSheetsAreNewerThanTheEntity() {
+        val sheet = File(root, "sheet.pdf")
+        TestPdf.writeScripted(
+            sheet,
+            mapOf("AC" to "18", "Initiative" to "+4", "HPMax" to "23", "HPCurrent" to "9", "HPTemp" to "5"),
+            scripts = emptyMap(), order = emptyList()
+        )
+        val other = File(root, "other.pdf").also(TestPdf::writeWithoutForm)
+        val damaged = File(root, "damaged.pdf").also { it.writeText("no pdf") }
+        val files = mapOf("1" to sheet, "2" to sheet, "3" to other, "4" to damaged, "5" to File(root, "missing.pdf"))
+        val entered = CombatStats(armorClass = 10, maxHp = 11)
+        val fight = Fight("x", files.keys.map { Participant(EntityRef(it, null), it, "PC", null, if (it == "2") 3 else 1, 1, stats = entered) })
+        val result = runBlocking { fight.withSheetValues { files[it.entityId] } }.participants
+        assertEquals(CombatStats(18, 23, 9, 5) to 4, result[0].let { it.stats to it.initiativeBonus })
+        assertEquals(CombatStats(18, 23), result[1].stats)
+        assertTrue(result.drop(2).all { it.stats == entered && it.initiativeBonus == 1 })
     }
 
     @Test

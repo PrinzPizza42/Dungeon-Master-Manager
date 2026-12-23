@@ -17,7 +17,7 @@ import kotlin.test.*
 
 class ProjectDatabaseTest {
     private fun insert(projectPath: String, name: String) = DatabaseHelper.getProjectDatabase(projectPath)
-        .entityQueries.insertEntity(UUID.randomUUID().toString(), name, "NPC", null, null, null, null, null)
+        .entityQueries.insertEntity(UUID.randomUUID().toString(), name, "NPC", null, null, null, null, null, null, null)
 
     private fun names(projectPath: String) = DatabaseHelper.getProjectDatabase(projectPath)
         .entityQueries.selectAll().executeAsList().map { it.name }
