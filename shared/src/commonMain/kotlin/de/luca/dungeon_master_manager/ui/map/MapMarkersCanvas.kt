@@ -73,6 +73,11 @@ private data class DropAnimState(
     val anim: Animatable<Float, AnimationVector1D>
 )
 
+private data class DraggedMarkerState(
+    val markerId: String,
+    val pos: Offset
+)
+
 @Composable
 fun MapMarkersCanvas(
     markers: List<MapMarker>,
@@ -97,6 +102,7 @@ fun MapMarkersCanvas(
     onFightAgain: (MapMarker) -> Unit = {},
     onMarkPlanned: (MapMarker) -> Unit = {},
     onPlanFight: ((x: Float, y: Float) -> Unit)? = null,
+    onMoveMarker: (MapMarker, x: Float, y: Float) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -225,10 +231,13 @@ fun MapMarkersCanvas(
 
     var ghostCursorPos by remember { mutableStateOf<Offset?>(null) }
     var dropAnimation by remember { mutableStateOf<DropAnimState?>(null) }
+    // Read only inside Canvas drawing so dragging does not recompose or restart pointerInput
+    var draggedMarker by remember { mutableStateOf<DraggedMarkerState?>(null) }
 
     val isReadOnly = onViewMarker != null
     val currentOnViewMarker by rememberUpdatedState(onViewMarker)
     val currentOnOpenFight by rememberUpdatedState(onOpenFight)
+    val currentOnMoveMarker by rememberUpdatedState(onMoveMarker)
     LaunchedEffect(isReadOnly) {
         if (isReadOnly) {
             hoveredMarker = null
@@ -255,124 +264,186 @@ fun MapMarkersCanvas(
                 .fillMaxSize()
                 .pointerInput(renderDataList, mapWidthPx, mapHeightPx, addPinMode, dropAnimation != null, isReadOnly) {
                     awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val pos = event.changes.firstOrNull()?.position ?: continue
-                            val currentScale = scaleProvider()
-                            val markerAdaptiveScale = (currentScale.pow(-0.85f)).coerceIn(0.02f, 2.0f)
-                            val hitRadius = (baseRadiusPx + baseHitExtraPx) * markerAdaptiveScale
-                            val tokenHitRadius = (baseTokenRadiusPx + baseHitExtraPx) * markerAdaptiveScale
+                        var pressedMarker: MarkerRenderData? = null
+                        var pressPos = Offset.Zero
+                        var grabOffset = Offset.Zero
+                        var isDragging = false
 
-                            fun findMarkerAt(p: Offset): MarkerRenderData? {
-                                if (mapWidthPx <= 0f || mapHeightPx <= 0f) return null
-                                // Topmost marker first
-                                for (i in renderDataList.indices.reversed()) {
-                                    val r = renderDataList[i]
-                                    val mx = r.marker.x * mapWidthPx
-                                    val my = r.marker.y * mapHeightPx
-                                    val radius = if (r.tokenBitmap != null) {
-                                        tokenHitRadius
-                                    } else {
-                                        hitRadius
-                                    }
-                                    val dist = sqrt((p.x - mx) * (p.x - mx) + (p.y - my) * (p.y - my))
-                                    if (dist <= radius) return r
-                                }
-                                return null
-                            }
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val pos = event.changes.firstOrNull()?.position ?: continue
+                                val currentScale = scaleProvider()
+                                val markerAdaptiveScale = (currentScale.pow(-0.85f)).coerceIn(0.02f, 2.0f)
+                                val hitRadius = (baseRadiusPx + baseHitExtraPx) * markerAdaptiveScale
+                                val tokenHitRadius = (baseTokenRadiusPx + baseHitExtraPx) * markerAdaptiveScale
 
-                            if (isReadOnly) {
-                                hoveredMarker = if (event.type == PointerEventType.Exit) null else findMarkerAt(pos)
-                                val clicked = hoveredMarker
-                                if (event.type == PointerEventType.Press && event.buttons.isPrimaryPressed && clicked != null) {
-                                    currentOnViewMarker?.invoke(clicked.marker)
-                                    event.changes.forEach { it.consume() }
-                                }
-                                continue
-                            }
-
-                            when (event.type) {
-                                PointerEventType.Move, PointerEventType.Scroll -> {
-                                    if (!addPinMode && contextMenuMarker == null) {
-                                        val found = findMarkerAt(pos)
-                                        if (hoveredMarker?.marker?.id != found?.marker?.id) {
-                                            hoveredMarker = found
-                                            onHoverMarker?.invoke(found)
+                                fun findMarkerAt(p: Offset): MarkerRenderData? {
+                                    if (mapWidthPx <= 0f || mapHeightPx <= 0f) return null
+                                    // Topmost marker first
+                                    for (i in renderDataList.indices.reversed()) {
+                                        val r = renderDataList[i]
+                                        val mx = r.marker.x * mapWidthPx
+                                        val my = r.marker.y * mapHeightPx
+                                        val radius = if (r.tokenBitmap != null) {
+                                            tokenHitRadius
+                                        } else {
+                                            hitRadius
                                         }
-                                    } else {
-                                        hoveredMarker = null
-                                        onHoverMarker?.invoke(null)
+                                        val dist = sqrt((p.x - mx) * (p.x - mx) + (p.y - my) * (p.y - my))
+                                        if (dist <= radius) return r
                                     }
-
-                                    if (addPinMode && dropAnimation == null) {
-                                        ghostCursorPos = pos
-                                    } else {
-                                        ghostCursorPos = null
-                                    }
+                                    return null
                                 }
 
-                                PointerEventType.Exit -> {
-                                    hoveredMarker = null
-                                    onHoverMarker?.invoke(null)
-                                    ghostCursorPos = null
+                                if (isReadOnly) {
+                                    hoveredMarker = if (event.type == PointerEventType.Exit) null else findMarkerAt(pos)
+                                    val clicked = hoveredMarker
+                                    if (event.type == PointerEventType.Press && event.buttons.isPrimaryPressed && clicked != null) {
+                                        currentOnViewMarker?.invoke(clicked.marker)
+                                        event.changes.forEach { it.consume() }
+                                    }
+                                    continue
                                 }
 
-                                PointerEventType.Press -> {
-                                    if (addPinMode && onAddPin != null && dropAnimation == null) {
-                                        if (mapWidthPx > 0f && mapHeightPx > 0f && event.buttons.isPrimaryPressed) {
-                                            val clickPos = pos
-                                            val x = (clickPos.x / mapWidthPx).coerceIn(0f, 1f)
-                                            val y = (clickPos.y / mapHeightPx).coerceIn(0f, 1f)
-                                            ghostCursorPos = null
-                                            event.changes.forEach { it.consume() }
+                                when (event.type) {
+                                    PointerEventType.Move, PointerEventType.Scroll -> {
+                                        val activePress = pressedMarker
+                                        if (activePress != null) {
+                                            if (event.type == PointerEventType.Move) {
+                                                event.changes.forEach { it.consume() }
+                                                if (!isDragging) {
+                                                    val screenDist = (pos - pressPos).getDistance() * currentScale
+                                                    if (screenDist > viewConfiguration.touchSlop) {
+                                                        isDragging = true
+                                                    }
+                                                }
+                                                if (isDragging && mapWidthPx > 0f && mapHeightPx > 0f) {
+                                                    val target = pos + grabOffset
+                                                    draggedMarker = DraggedMarkerState(
+                                                        markerId = activePress.marker.id,
+                                                        pos = Offset(
+                                                            target.x.coerceIn(0f, mapWidthPx),
+                                                            target.y.coerceIn(0f, mapHeightPx)
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                        } else {
+                                            if (!addPinMode && contextMenuMarker == null) {
+                                                val found = findMarkerAt(pos)
+                                                if (hoveredMarker?.marker?.id != found?.marker?.id) {
+                                                    hoveredMarker = found
+                                                    onHoverMarker?.invoke(found)
+                                                }
+                                            } else {
+                                                hoveredMarker = null
+                                                onHoverMarker?.invoke(null)
+                                            }
 
-                                            coroutineScope.launch {
-                                                val anim = Animatable(0f)
-                                                dropAnimation = DropAnimState(clickPos, anim)
-                                                anim.animateTo(
-                                                    targetValue = 1f,
-                                                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
-                                                )
-                                                onAddPin(x, y)
-                                                dropAnimation = null
+                                            if (addPinMode && dropAnimation == null) {
+                                                ghostCursorPos = pos
+                                            } else {
+                                                ghostCursorPos = null
                                             }
                                         }
-                                    } else {
-                                        val found = findMarkerAt(pos)
-                                        if (found != null) {
-                                            if (event.buttons.isSecondaryPressed) {
-                                                contextMenuMarker = found
-                                                emptySpaceContextMenuPos = null
-                                                hoveredMarker = null
-                                                onHoverMarker?.invoke(null)
+                                    }
+
+                                    PointerEventType.Exit -> {
+                                        if (pressedMarker == null) {
+                                            hoveredMarker = null
+                                            onHoverMarker?.invoke(null)
+                                            ghostCursorPos = null
+                                        }
+                                    }
+
+                                    PointerEventType.Press -> {
+                                        if (addPinMode && onAddPin != null && dropAnimation == null) {
+                                            if (mapWidthPx > 0f && mapHeightPx > 0f && event.buttons.isPrimaryPressed) {
+                                                val clickPos = pos
+                                                val x = (clickPos.x / mapWidthPx).coerceIn(0f, 1f)
+                                                val y = (clickPos.y / mapHeightPx).coerceIn(0f, 1f)
+                                                ghostCursorPos = null
                                                 event.changes.forEach { it.consume() }
-                                            } else if (event.buttons.isPrimaryPressed) {
-                                                hoveredMarker = null
-                                                onHoverMarker?.invoke(null)
-                                                if (found.marker.fightId != null) {
-                                                    currentOnOpenFight(found.marker)
-                                                } else if (found.marker.isEntityLinked && found.marker.entityId != null) {
-                                                    val ent = entityById[found.marker.entityId]
+
+                                                coroutineScope.launch {
+                                                    val anim = Animatable(0f)
+                                                    dropAnimation = DropAnimState(clickPos, anim)
+                                                    anim.animateTo(
+                                                        targetValue = 1f,
+                                                        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+                                                    )
+                                                    onAddPin(x, y)
+                                                    dropAnimation = null
+                                                }
+                                            }
+                                        } else if (!addPinMode) {
+                                            val found = findMarkerAt(pos)
+                                            if (found != null) {
+                                                if (event.buttons.isSecondaryPressed) {
+                                                    pressedMarker = null
+                                                    isDragging = false
+                                                    draggedMarker = null
+                                                    contextMenuMarker = found
+                                                    emptySpaceContextMenuPos = null
+                                                    hoveredMarker = null
+                                                    onHoverMarker?.invoke(null)
+                                                    event.changes.forEach { it.consume() }
+                                                } else if (event.buttons.isPrimaryPressed) {
+                                                    hoveredMarker = null
+                                                    onHoverMarker?.invoke(null)
+                                                    pressedMarker = found
+                                                    pressPos = pos
+                                                    grabOffset = Offset(found.marker.x * mapWidthPx, found.marker.y * mapHeightPx) - pos
+                                                    isDragging = false
+                                                    event.changes.forEach { it.consume() }
+                                                }
+                                            } else if (event.buttons.isSecondaryPressed && (onAddPin != null || onPlanFight != null)) {
+                                                if (mapWidthPx > 0f && mapHeightPx > 0f) {
+                                                    val x = (pos.x / mapWidthPx).coerceIn(0f, 1f)
+                                                    val y = (pos.y / mapHeightPx).coerceIn(0f, 1f)
+                                                    emptySpaceContextMenuPos = Offset(x, y)
+                                                    contextMenuMarker = null
+                                                    event.changes.forEach { it.consume() }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    PointerEventType.Release -> {
+                                        val target = pressedMarker
+                                        if (target != null && !event.buttons.isPrimaryPressed) {
+                                            val wasDragging = isDragging
+                                            pressedMarker = null
+                                            isDragging = false
+                                            draggedMarker = null
+                                            event.changes.forEach { it.consume() }
+
+                                            if (wasDragging) {
+                                                if (mapWidthPx > 0f && mapHeightPx > 0f) {
+                                                    val endPos = pos + grabOffset
+                                                    val newX = (endPos.x / mapWidthPx).coerceIn(0f, 1f)
+                                                    val newY = (endPos.y / mapHeightPx).coerceIn(0f, 1f)
+                                                    currentOnMoveMarker(target.marker, newX, newY)
+                                                }
+                                            } else {
+                                                if (target.marker.fightId != null) {
+                                                    currentOnOpenFight(target.marker)
+                                                } else if (target.marker.isEntityLinked && target.marker.entityId != null) {
+                                                    val ent = entityById[target.marker.entityId]
                                                     if (ent != null) {
                                                         onOpenEntityPopout(ent.name)
                                                     }
                                                 } else {
-                                                    onEditMarker(found.marker)
+                                                    onEditMarker(target.marker)
                                                 }
-                                                event.changes.forEach { it.consume() }
-                                            }
-                                        } else if (event.buttons.isSecondaryPressed && (onAddPin != null || onPlanFight != null)) {
-                                            if (mapWidthPx > 0f && mapHeightPx > 0f) {
-                                                val x = (pos.x / mapWidthPx).coerceIn(0f, 1f)
-                                                val y = (pos.y / mapHeightPx).coerceIn(0f, 1f)
-                                                emptySpaceContextMenuPos = Offset(x, y)
-                                                contextMenuMarker = null
-                                                event.changes.forEach { it.consume() }
                                             }
                                         }
                                     }
                                 }
                             }
+                        } finally {
+                            draggedMarker = null
                         }
                     }
                 }
@@ -389,9 +460,18 @@ fun MapMarkersCanvas(
             val haloBorderWidth = baseHaloBorderWidthPx * markerAdaptiveScale
             val dotRimWidth = baseDotRimWidthPx * markerAdaptiveScale
 
+            val activeDrag = draggedMarker
             for (r in renderDataList) {
-                val cx = r.marker.x * mapWidthPx
-                val cy = r.marker.y * mapHeightPx
+                val cx = if (activeDrag != null && activeDrag.markerId == r.marker.id) {
+                    activeDrag.pos.x
+                } else {
+                    r.marker.x * mapWidthPx
+                }
+                val cy = if (activeDrag != null && activeDrag.markerId == r.marker.id) {
+                    activeDrag.pos.y
+                } else {
+                    r.marker.y * mapHeightPx
+                }
 
                 val isFocused = hoveredMarker?.marker?.id == r.marker.id ||
                     contextMenuMarker?.marker?.id == r.marker.id ||

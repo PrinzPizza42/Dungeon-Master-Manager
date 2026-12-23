@@ -760,6 +760,11 @@ fun MapViewer(
                                 )
                             )
                         },
+                        onMoveMarker = { marker, x, y ->
+                            val newMarkers = mapData.markers.map { if (it.id == marker.id) it.copy(x = x, y = y) else it }
+                            mapData = mapData.copy(markers = newMarkers)
+                            saveMap()
+                        },
                         modifier = Modifier.fillMaxSize()
                     )
 

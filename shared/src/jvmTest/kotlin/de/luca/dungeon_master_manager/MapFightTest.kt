@@ -401,4 +401,65 @@ class MapFightTest {
         assertEquals(listOf(ambush.id), openedFights.map { it.encounterId })
         assertFalse(isShown("Save Marker"))
     }
+
+    private fun drag(from: Offset, to: Offset, steps: Int = 5) {
+        ui {
+            scene.sendPointerEvent(PointerEventType.Move, from, buttons = PointerButtons())
+            scene.sendPointerEvent(
+                PointerEventType.Press,
+                from,
+                buttons = PointerButtons(isPrimaryPressed = true),
+                button = PointerButton.Primary
+            )
+            for (step in 1..steps) {
+                val fraction = step.toFloat() / steps
+                val pos = Offset(
+                    from.x + (to.x - from.x) * fraction,
+                    from.y + (to.y - from.y) * fraction
+                )
+                scene.sendPointerEvent(
+                    PointerEventType.Move,
+                    pos,
+                    buttons = PointerButtons(isPrimaryPressed = true)
+                )
+            }
+            scene.sendPointerEvent(
+                PointerEventType.Release,
+                to,
+                buttons = PointerButtons(),
+                button = PointerButton.Primary
+            )
+        }
+        settle()
+    }
+
+    @Test
+    fun draggingMarkerMovesItWithoutOpening() {
+        val beforeMarkers = Json.decodeFromString<MapData>(content).markers
+        val beforeAmbush = beforeMarkers.first { it.id == "ambush" }
+        val beforeMissing = beforeMarkers.first { it.id == "missing" }
+
+        val target = Offset(700f, 450f)
+        drag(ambushMarker, target)
+
+        val afterMarkers = Json.decodeFromString<MapData>(content).markers
+        val afterAmbush = afterMarkers.first { it.id == "ambush" }
+        val afterMissing = afterMarkers.first { it.id == "missing" }
+        assertEquals(beforeMissing, afterMissing)
+        assertTrue(afterAmbush.x > 0.5f, "Expected x > 0.5, got ${afterAmbush.x}")
+        assertTrue(afterAmbush.y > 0.5f, "Expected y > 0.5, got ${afterAmbush.y}")
+        assertEquals(beforeAmbush.copy(x = afterAmbush.x, y = afterAmbush.y), afterAmbush)
+        assertTrue(openedFights.isEmpty())
+
+        click(target)
+        assertEquals(listOf(ambush.id), openedFights.map { it.encounterId })
+    }
+
+    @Test
+    fun smallMoveOnMarkerCountsAsClick() {
+        val before = content
+        drag(ambushMarker, ambushMarker + Offset(2f, 0f), steps = 2)
+        assertEquals(listOf(ambush.id), openedFights.map { it.encounterId })
+        assertEquals(before, content)
+    }
 }

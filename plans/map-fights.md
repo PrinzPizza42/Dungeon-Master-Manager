@@ -276,7 +276,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh FightResultsTest MapFogTest MapFightTest PlayerMarkerCardTest`
   - Commit: "Show the notes of finished fights on the map"
 
-- [ ] 8. Move markers by dragging
+- [x] 8. Move markers by dragging
   - Change: `ui/map/MapMarkersCanvas.kt`: new parameter `onMoveMarker: (MapMarker, x: Float, y: Float) -> Unit`. In the `pointerInput` block, only without `isReadOnly` and `addPinMode`:
     - Press of the left button on a marker only remembers marker and position, and consumes the event as before. The click action moves to the release.
     - Move while pressed: dragging starts once the distance on the screen (`distance * scaleProvider()`) is larger than `viewConfiguration.touchSlop`. From then on keep the position in a state that only the drawing reads. Consume every move after such a press, otherwise the map moves too. No hover card while dragging.
