@@ -425,4 +425,32 @@ class StartFightTest {
         assertEquals(listOf(encounter), saved())
         assertEquals(listOf("Goblin" to 1), encounter.members.map { it.name to it.count })
     }
+
+    @Test
+    fun deadFighterInTwoTeamsIsNamedOnceInWarning() {
+        val encounters = PreparedEncounters.of(project.path)
+        runBlocking { encounters.load() }
+        encounters.save(
+            PreparedEncounter(
+                name = "Two Teams",
+                members = listOf(
+                    PreparedMember("2", name = "Goblin", count = 1, team = 1),
+                    PreparedMember("2", name = "Goblin", count = 2, team = 2)
+                ),
+                teams = listOf(
+                    PreparedTeam(strings.fight.characterTeam, TEAM_COLORS[0]),
+                    PreparedTeam(strings.fight.enemyTeam, TEAM_COLORS[1]),
+                    PreparedTeam("Guards", TEAM_COLORS[2])
+                )
+            )
+        )
+        var started: Fight? = null
+        dialog(listOf(goblin.copy(isDead = 1)), { started = it }) {
+            waitForText("Two Teams")
+            click("⚔ Start fight")
+        }
+        assertNotNull(started)
+        val warning = NotificationCenter.notifications.value.single().message
+        assertEquals(1, Regex("Goblin").findAll(warning).count())
+    }
 }

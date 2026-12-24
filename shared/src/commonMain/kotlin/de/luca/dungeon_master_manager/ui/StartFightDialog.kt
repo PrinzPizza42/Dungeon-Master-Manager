@@ -99,7 +99,7 @@ fun StartFightDialog(
     }
     val prepared = remember(projectPath) { PreparedEncounters.of(projectPath) }
     fun loadEncounter(encounter: PreparedEncounter) {
-        val missing = encounter.missing(candidates)
+        val missing = encounter.missing(candidates).distinctBy { it.entityId to it.isGlobal }
         if (missing.isNotEmpty()) NotificationCenter.warning(strings.fight.missing(quotedNames(missing.map { it.name })))
         draft.load(encounter, candidates)
     }
@@ -126,9 +126,9 @@ fun StartFightDialog(
     val fighterCount = candidates.sumOf(draft::countOf)
 
     fun start(encounter: PreparedEncounter) {
-        val missing = encounter.missing(candidates)
+        val missing = encounter.missing(candidates).distinctBy { it.entityId to it.isGlobal }
         if (missing.isNotEmpty()) NotificationCenter.warning(strings.fight.missing(quotedNames(missing.map { it.name })))
-        val dead = encounter.found(candidates).map { it.first.entity }.filter { it.isDead == 1L }
+        val dead = encounter.found(candidates).map { it.first }.distinctBy { it.ref }.map { it.entity }.filter { it.isDead == 1L }
         if (dead.isNotEmpty()) NotificationCenter.warning(strings.fight.startedDead(quotedNames(dead.map { it.name })))
         onStart(encounter.toFight(players, candidates, projectPath))
     }

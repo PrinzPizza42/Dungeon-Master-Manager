@@ -187,7 +187,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh TeamBoardTest StartFightTest FightMarkersTest`
   - Commit: "Add teams to prepared encounters and fights"
 
-- [ ] 2b. Fixes from the review of step 2. If step 3 is already in progress, finish that one first.
+- [x] 2b. Fixes from the review of step 2. If step 3 is already in progress, finish that one first.
   - Change: `ui/StartFightDialog.kt`, `start` and `loadEncounter`: an entity in two teams is named twice in the warnings about dead and missing fighters. Use `distinctBy` on the entity (`Candidate.ref`, or `entityId` and `isGlobal` of a member) before `quotedNames`. Two different entities with the same name are still both named.
   - Change: `TeamBoardTest.entity`: the values are shifted by one, because `initiativeBonus` still is a field of `Entity`: `maxHp` ends up in `initiativeBonus` and `armorClass` in `maxHp`. Use named arguments. In `sameEntityInTwoTeamsIsCountedTogetherAndSharesNoCurrentHp` also check that both participants have `maxHp` 7 and `armorClass` 15.
   - Test: `StartFightTest`: a dead goblin in two teams of a prepared encounter, start it: the warning contains its name once.

@@ -21,7 +21,20 @@ class TeamBoardTest {
         maxHp: Long? = null,
         hp: Long? = null,
         armorClass: Long? = null
-    ) = Entity(id, name, type, null, null, null, null, maxHp, armorClass, null, hp, null)
+    ) = Entity(
+        id = id,
+        name = name,
+        type = type,
+        color = null,
+        notesFilePath = null,
+        imageFilePath = null,
+        pdfFilePath = null,
+        initiativeBonus = null,
+        maxHp = maxHp,
+        armorClass = armorClass,
+        hp = hp,
+        isDead = null
+    )
 
     private val mira = Candidate(entity("1", "Mira", "PC", maxHp = 23, armorClass = 18), "/p")
     private val liufre = Candidate(entity("2", "Liufre", "PC", maxHp = 28, armorClass = 15), "/p")
@@ -52,6 +65,7 @@ class TeamBoardTest {
         assertEquals(2, fight.participants.size)
         assertEquals(listOf(3 to 0, 2 to 1), fight.participants.map { it.count to it.team })
         assertTrue(fight.participants.all { it.stats.hp == null })
+        assertTrue(fight.participants.all { it.stats.maxHp == 7 && it.stats.armorClass == 15 })
     }
 
     @Test
