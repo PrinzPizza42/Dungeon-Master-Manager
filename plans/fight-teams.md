@@ -274,6 +274,19 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh FightResultsTest`, then `./check.sh`
   - Commit: "Show the teams in the log of a fight"
 
+- [ ] 7. Reach teams that do not fit. Do this before `plans/fight-log.md` is started, which branches off here.
+  - Problem: from the third or fourth team on, or in a small window from the second, columns are outside of the visible part. Nothing shows that, and a normal mouse wheel does not scroll sideways. In a window of 500 dp the active team "Enemies" is not visible at all, so a click on the left seems to do nothing.
+  - Change: `ui/StartFightDialog.kt`, the row with the teams: a `HorizontalScrollbar` below it with `rememberScrollbarAdapter(boardScroll)`, only if `boardScroll.maxValue > 0`. Use the colors of the scrollbars that exist in the app, if there are any, otherwise `GrimoireColors.BorderBronze` and `GoldPrimary`. The columns end above it.
+  - Change: when the active team changes or a fighter is added to it, scroll until its column is completely visible. The position follows from the index of the team, `TEAM_COLUMN_WIDTH` and the spacing. Do not scroll while something is dragged.
+  - Change: while a fighter is dragged within 40 dp of the left or right edge of `drag.boardBounds`, scroll in this direction, in a `LaunchedEffect` with `withFrameNanos`. It stops when the pointer leaves the edge or the drag ends.
+  - Test: `StartFightTest`
+    - 500 x 600: click "Goblin" on the left. The card in "Enemies" is within the window afterwards.
+    - 1000 x 800 with 6 teams: click the first team after scrolling back, the column is completely visible.
+    - Drag to the right edge and wait there: the last team becomes visible, and dropping on it adds the fighter.
+  - Look at screenshots of both sizes.
+  - Check: `./check.sh StartFightTest`, then `./check.sh`
+  - Commit: "Make teams outside of the window reachable"
+
 ## Risks
 
 - Step 1 changes many tests. In the review, check that only initiative was removed from them.
@@ -283,7 +296,7 @@ Each step compiles, is tested and gets its own commit.
 ## Done when
 
 - [ ] `./check.sh` passes in both repos
-- [ ] The search from step 1 finds nothing else
+- [x] The search from step 1 finds nothing else
 - [ ] An encounter from before this change opens and starts
 - [ ] Click through by the user:
   1. Three teams, fighters by click, Enter and drag. Start: the Fight Manager shows the same teams and colors.
