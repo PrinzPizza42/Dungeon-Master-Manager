@@ -1,5 +1,6 @@
 package de.luca.dungeon_master_manager
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import de.luca.dnd_exchange.*
 import de.luca.dungeon_master_manager.data.*
@@ -707,5 +708,79 @@ class StartFightTest {
         assertEquals("Patrol", savedTeamsList().single().name)
         assertEquals("damaged", File(project, ".saved-teams.json.bak").readText())
         assertTrue("Patrol" in file.readText())
+    }
+
+    @Test
+    fun smallWindowScrollsActiveTeamIntoViewWhenAddingFighter() {
+        dialog(listOf(mira, goblin), width = 500, height = 600) {
+            waitForText("Goblin")
+            click("Goblin", 0)
+            waitForText("in teams: 1")
+            waitFor("Goblin card in Enemies is visible within window") {
+                val card = boundsOf("Goblin", 1)
+                val poolRight = boundsOf("Search entities...").right
+                card.left >= poolRight && card.right <= 500f && card.top >= 0f && card.bottom <= 600f
+            }
+        }
+    }
+
+    @Test
+    fun clickingFirstTeamAfterScrollingBackShowsEntireColumn() {
+        dialog(listOf(mira, goblin), width = 1000, height = 800) {
+            repeat(4) { click("+ Team") }
+            val boardLeft = boundsOf("Search entities...").right
+            waitFor("first team is scrolled off to the left") {
+                boundsOf(strings.fight.teamColor, 0).left < boardLeft
+            }
+            // Drag the horizontal scrollbar thumb back so the first team is partially visible
+            val scrollbarY = 703f
+            drag(Offset(900f, scrollbarY), Offset(570f, scrollbarY))
+            waitFor("first team is partially visible") {
+                val deleteBtn = boundsOf(strings.fight.deleteTeam, 0)
+                deleteBtn.left > boardLeft && boundsOf(strings.fight.teamColor, 0).left < boardLeft
+            }
+            // Click the visible part of the first team's header
+            val charBounds = boundsOf(strings.fight.characterTeam)
+            clickAt(Offset(maxOf(charBounds.center.x, boardLeft + 20f), charBounds.center.y))
+            waitFor("first team column is completely visible") {
+                boundsOf(strings.fight.teamColor, 0).left >= boardLeft &&
+                    boundsOf(strings.fight.deleteTeam, 0).right <= 975f
+            }
+        }
+    }
+
+    @Test
+    fun draggingToRightEdgeScrollsBoardAndDropsOnLastTeam() {
+        var started: Fight? = null
+        dialog(listOf(mira, goblin), { started = it }, width = 1000, height = 800) {
+            repeat(4) { click("+ Team") }
+            val boardLeft = boundsOf("Search entities...").right
+            val lastTeamName = strings.fight.teamName(6)
+            // Scroll all the way back to the left via the horizontal scrollbar
+            val scrollbarY = 703f
+            drag(Offset(900f, scrollbarY), Offset(boardLeft + 20f, scrollbarY))
+            waitFor("last team is off-screen to the right") {
+                val b = boundsOf(lastTeamName)
+                b.width == 0f || b.right > 975f
+            }
+
+            val rightEdge = Offset(955f, boundsOf(strings.fight.characterTeam).center.y)
+            drag(
+                from = centerOf("Goblin", 0),
+                to = rightEdge,
+                whileHeld = {
+                    waitFor("last team scrolls into view") {
+                        val b = boundsOf(strings.fight.deleteTeam, 5)
+                        b.width > 0f && b.left >= boardLeft && b.right <= 975f
+                    }
+                },
+                dropAt = { centerOf(lastTeamName) }
+            )
+            waitForText("2 fighters")
+            click("Start fight")
+        }
+        val fight = assertNotNull(started)
+        val goblinParticipant = fight.participants.single { it.name == "Goblin" }
+        assertEquals(strings.fight.teamName(6), fight.teams[goblinParticipant.team!!].name)
     }
 }

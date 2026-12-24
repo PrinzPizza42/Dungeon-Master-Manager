@@ -1,9 +1,13 @@
 package de.luca.dungeon_master_manager.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.HorizontalScrollbar
+import androidx.compose.foundation.ScrollbarStyle
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,6 +21,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -38,6 +43,7 @@ import de.luca.dungeon_master_manager.ui.fight.FIGHTER_TYPES
 import de.luca.dungeon_master_manager.ui.fight.FighterPool
 import de.luca.dungeon_master_manager.ui.fight.MAX_TEAMS
 import de.luca.dungeon_master_manager.ui.fight.PoolTab
+import de.luca.dungeon_master_manager.ui.fight.TEAM_COLUMN_WIDTH
 import de.luca.dungeon_master_manager.ui.fight.TeamBoard
 import de.luca.dungeon_master_manager.ui.fight.TeamColumn
 import de.luca.dungeon_master_manager.ui.fight.TeamDrag
@@ -51,6 +57,12 @@ import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import de.luca.dungeonmastermanager.database.Entity
 import java.time.LocalDate
 import java.util.UUID
+import kotlin.math.roundToInt
+
+private val BOARD_PADDING = 12.dp
+private val TEAM_SPACING = 10.dp
+private val DRAG_SCROLL_EDGE = 40.dp
+private val DRAG_SCROLL_SPEED = 600.dp
 
 private data class DraftSnapshot(val name: String, val notes: String, val encounter: PreparedEncounter)
 
@@ -232,13 +244,17 @@ fun StartFightDialog(
                     }
                     GrimoireDivider()
 
+                    var scrollRequest by remember { mutableIntStateOf(0) }
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         FighterPool(
                             tab = poolTab,
                             onTabChange = { poolTab = it },
                             candidates = candidates,
                             countOf = draft::countOf,
-                            onAddFighter = { candidate -> draft.board.add(candidate, draft.board.activeId) },
+                            onAddFighter = { candidate ->
+                                draft.board.add(candidate, draft.board.activeId)
+                                scrollRequest++
+                            },
                             prepared = prepared.all,
                             playersCount = players.size,
                             markersByEncounter = markersByEncounter,
@@ -261,55 +277,138 @@ fun StartFightDialog(
 
                         val boardScroll = rememberScrollState()
                         val allTeams = draft.board.teams
+                        val activeId = draft.board.activeId
+                        val activeIndex = allTeams.indexOfFirst { it.id == activeId }
+                        val activeFighterCount = allTeams.getOrNull(activeIndex)?.entries?.sumOf { it.count } ?: 0
+                        val density = LocalDensity.current
                         var previousTeamCount by remember { mutableStateOf(allTeams.size) }
+                        var previousActiveId by remember { mutableStateOf<Int?>(null) }
+                        var previousActiveCount by remember { mutableStateOf(activeFighterCount) }
+                        var previousScrollRequest by remember { mutableIntStateOf(0) }
+
                         DisposableEffect(drag) {
                             onDispose { drag.boardBounds = null }
                         }
-                        LaunchedEffect(allTeams.size) {
-                            if (allTeams.size > previousTeamCount) {
-                                boardScroll.animateScrollTo(boardScroll.maxValue)
-                            }
+
+                        LaunchedEffect(boardScroll.viewportSize > 0, allTeams.size, activeId, activeFighterCount, scrollRequest) {
+                            val viewportWidth = boardScroll.viewportSize.takeIf { it > 0 }
+                                ?: drag.boardBounds?.width?.roundToInt()?.takeIf { it > 0 }
+                                ?: return@LaunchedEffect
+                            val teamAdded = allTeams.size > previousTeamCount
+                            val activeChanged = activeId != previousActiveId
+                            val fighterAdded = activeFighterCount > previousActiveCount
+                            val requested = scrollRequest != previousScrollRequest
                             previousTeamCount = allTeams.size
+                            previousActiveId = activeId
+                            previousActiveCount = activeFighterCount
+                            previousScrollRequest = scrollRequest
+
+                            if (drag.dragged != null) return@LaunchedEffect
+                            if (teamAdded) {
+                                boardScroll.animateScrollTo(boardScroll.maxValue)
+                                return@LaunchedEffect
+                            }
+                            if (!activeChanged && !fighterAdded && !requested) return@LaunchedEffect
+                            if (activeIndex < 0) return@LaunchedEffect
+
+                            val paddingPx = with(density) { BOARD_PADDING.toPx() }
+                            val columnWidthPx = with(density) { TEAM_COLUMN_WIDTH.toPx() }
+                            val spacingPx = with(density) { TEAM_SPACING.toPx() }
+                            val colLeft = paddingPx + activeIndex * (columnWidthPx + spacingPx)
+                            val colRight = colLeft + columnWidthPx
+                            val current = boardScroll.value.toFloat()
+                            val target = when {
+                                colLeft < current -> (colLeft - paddingPx).coerceAtLeast(0f)
+                                colRight > current + viewportWidth -> (colRight + paddingPx - viewportWidth).coerceAtMost(colLeft)
+                                else -> current
+                            }.roundToInt().coerceIn(0, boardScroll.maxValue)
+                            if (target != boardScroll.value) {
+                                boardScroll.animateScrollTo(target)
+                            }
                         }
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .onGloballyPositioned { drag.boardBounds = it.boundsInWindow() }
-                                .horizontalScroll(boardScroll)
-                                .padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            allTeams.forEach { team ->
-                                TeamColumn(
-                                    team = team,
-                                    otherTeams = allTeams.filter { it.id != team.id },
-                                    isActive = team.id == draft.board.activeId,
-                                    canDelete = allTeams.size > 1,
-                                    canSave = savedTeams.all != null && draft.board.toSavedTeam(team.id) != null,
-                                    saveNameExists = savedTeams.all.orEmpty().any { it.name == team.name.trim() },
-                                    onActivate = { draft.board.activate(team.id) },
-                                    onRename = { draft.board.rename(team.id, it) },
-                                    onRecolor = { draft.board.recolor(team.id, it) },
-                                    onDelete = { draft.board.removeTeam(team.id) },
-                                    onSave = {
-                                        val toSave = draft.board.toSavedTeam(team.id) ?: return@TeamColumn
-                                        savedTeams.save(toSave)?.let {
-                                            NotificationCenter.success(strings.fight.encounterSaved(it.name))
-                                        }
-                                    },
-                                    onCount = { ref, count -> draft.board.setCount(ref, team.id, count) },
-                                    onMove = { ref, toTeamId, count -> draft.board.move(ref, team.id, toTeamId, count) },
-                                    drag = drag,
-                                    onDrop = ::handleDrop
+
+                        val isDragging = drag.dragged != null
+                        LaunchedEffect(isDragging) {
+                            if (!isDragging) return@LaunchedEffect
+                            val edgePx = with(density) { DRAG_SCROLL_EDGE.toPx() }
+                            val speedPxPerSec = with(density) { DRAG_SCROLL_SPEED.toPx() }
+                            var lastFrameNanos = 0L
+                            while (true) {
+                                val frameNanos = withFrameNanos { it }
+                                val dtSeconds = if (lastFrameNanos == 0L) 0f else ((frameNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                                lastFrameNanos = frameNanos
+                                val pos = drag.dragged?.position ?: break
+                                val bounds = drag.boardBounds ?: continue
+                                if (pos.y !in bounds.top..bounds.bottom) continue
+                                val direction = when {
+                                    pos.x in bounds.left..(bounds.left + edgePx) -> -1f
+                                    pos.x in (bounds.right - edgePx)..bounds.right -> 1f
+                                    else -> 0f
+                                }
+                                if (direction != 0f && dtSeconds > 0f) {
+                                    boardScroll.scrollBy(direction * speedPxPerSec * dtSeconds)
+                                }
+                            }
+                        }
+
+                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .onGloballyPositioned { drag.boardBounds = it.boundsInWindow() }
+                                    .horizontalScroll(boardScroll)
+                                    .padding(BOARD_PADDING),
+                                horizontalArrangement = Arrangement.spacedBy(TEAM_SPACING),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                allTeams.forEach { team ->
+                                    TeamColumn(
+                                        team = team,
+                                        otherTeams = allTeams.filter { it.id != team.id },
+                                        isActive = team.id == draft.board.activeId,
+                                        canDelete = allTeams.size > 1,
+                                        canSave = savedTeams.all != null && draft.board.toSavedTeam(team.id) != null,
+                                        saveNameExists = savedTeams.all.orEmpty().any { it.name == team.name.trim() },
+                                        onActivate = {
+                                            draft.board.activate(team.id)
+                                            scrollRequest++
+                                        },
+                                        onRename = { draft.board.rename(team.id, it) },
+                                        onRecolor = { draft.board.recolor(team.id, it) },
+                                        onDelete = { draft.board.removeTeam(team.id) },
+                                        onSave = {
+                                            val toSave = draft.board.toSavedTeam(team.id) ?: return@TeamColumn
+                                            savedTeams.save(toSave)?.let {
+                                                NotificationCenter.success(strings.fight.encounterSaved(it.name))
+                                            }
+                                        },
+                                        onCount = { ref, count -> draft.board.setCount(ref, team.id, count) },
+                                        onMove = { ref, toTeamId, count -> draft.board.move(ref, team.id, toTeamId, count) },
+                                        drag = drag,
+                                        onDrop = ::handleDrop
+                                    )
+                                }
+                                ToolbarButton(
+                                    text = strings.fight.addTeam,
+                                    enabled = allTeams.size < MAX_TEAMS,
+                                    onClick = { draft.board.addTeam() }
                                 )
                             }
-                            ToolbarButton(
-                                text = strings.fight.addTeam,
-                                enabled = allTeams.size < MAX_TEAMS,
-                                onClick = { draft.board.addTeam() }
-                            )
+                            if (boardScroll.maxValue > 0) {
+                                HorizontalScrollbar(
+                                    adapter = rememberScrollbarAdapter(boardScroll),
+                                    style = ScrollbarStyle(
+                                        minimalHeight = 24.dp,
+                                        thickness = 8.dp,
+                                        shape = RoundedCornerShape(4.dp),
+                                        hoverDurationMillis = 150,
+                                        unhoverColor = GrimoireColors.GoldPrimary.copy(alpha = 0.6f),
+                                        hoverColor = GrimoireColors.GoldPrimary
+                                    ),
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = BOARD_PADDING, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
 

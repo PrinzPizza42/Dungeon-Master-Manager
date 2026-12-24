@@ -274,7 +274,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh FightResultsTest`, then `./check.sh`
   - Commit: "Show the teams in the log of a fight"
 
-- [ ] 7. Reach teams that do not fit. Do this before `plans/fight-log.md` is started, which branches off here.
+- [x] 7. Reach teams that do not fit. Do this before `plans/fight-log.md` is started, which branches off here.
   - Problem: from the third or fourth team on, or in a small window from the second, columns are outside of the visible part. Nothing shows that, and a normal mouse wheel does not scroll sideways. In a window of 500 dp the active team "Enemies" is not visible at all, so a click on the left seems to do nothing.
   - Change: `ui/StartFightDialog.kt`, the row with the teams: a `HorizontalScrollbar` below it with `rememberScrollbarAdapter(boardScroll)`, only if `boardScroll.maxValue > 0`. Use the colors of the scrollbars that exist in the app, if there are any, otherwise `GrimoireColors.BorderBronze` and `GoldPrimary`. The columns end above it.
   - Change: when the active team changes or a fighter is added to it, scroll until its column is completely visible. The position follows from the index of the team, `TEAM_COLUMN_WIDTH` and the spacing. Do not scroll while something is dragged.

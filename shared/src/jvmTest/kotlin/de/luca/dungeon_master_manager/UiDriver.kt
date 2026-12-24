@@ -5,6 +5,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -55,9 +56,12 @@ class UiDriver(private val scene: ImageComposeScene) {
 
     suspend fun waitForText(text: String) = waitFor("'$text'") { isShown(text) }
 
+    /** Returns the bounds in window coordinates of the [index]th element with exactly this label. */
+    fun boundsOf(label: String, index: Int = 0): Rect =
+        nodes().filter { labelOf(it) == label }[index].boundsInWindow
+
     /** Returns the center of the [index]th element with exactly this label. */
-    fun centerOf(label: String, index: Int = 0): Offset =
-        nodes().filter { labelOf(it) == label }[index].boundsInWindow.center
+    fun centerOf(label: String, index: Int = 0): Offset = boundsOf(label, index).center
 
     /** Clicks the [index]th element with exactly this label. */
     suspend fun click(label: String, index: Int = 0) {
@@ -65,7 +69,7 @@ class UiDriver(private val scene: ImageComposeScene) {
         clickAt(centerOf(label, index))
     }
 
-    suspend fun drag(from: Offset, to: Offset) {
+    suspend fun drag(from: Offset, to: Offset, whileHeld: suspend () -> Unit = {}, dropAt: (() -> Offset)? = null) {
         val pressed = PointerButtons(isPrimaryPressed = true)
         scene.sendPointerEvent(PointerEventType.Move, from, buttons = PointerButtons())
         frames(2)
@@ -78,7 +82,13 @@ class UiDriver(private val scene: ImageComposeScene) {
             scene.sendPointerEvent(PointerEventType.Move, pos, buttons = pressed)
             frames(2)
         }
-        scene.sendPointerEvent(PointerEventType.Release, to, buttons = PointerButtons(), button = PointerButton.Primary)
+        whileHeld()
+        val finalPos = dropAt?.invoke() ?: to
+        if (finalPos != to) {
+            scene.sendPointerEvent(PointerEventType.Move, finalPos, buttons = pressed)
+            frames(2)
+        }
+        scene.sendPointerEvent(PointerEventType.Release, finalPos, buttons = PointerButtons(), button = PointerButton.Primary)
         frames()
     }
 

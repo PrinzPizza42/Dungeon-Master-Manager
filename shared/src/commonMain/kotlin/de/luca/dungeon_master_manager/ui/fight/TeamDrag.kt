@@ -35,7 +35,7 @@ internal data class Dragged(
 
 internal class TeamDrag {
     var dragged by mutableStateOf<Dragged?>(null)
-    val targets = mutableMapOf<Int, Rect>()
+    val targets = mutableStateMapOf<Int, Rect>()
     var boardBounds: Rect? = null
 
     fun targetAt(position: Offset): Int? {
