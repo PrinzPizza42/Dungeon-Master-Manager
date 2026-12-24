@@ -257,7 +257,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh TeamBoardTest StartFightTest`
   - Commit: "Save teams to use them again"
 
-- [ ] 6. Teams in the log
+- [x] 6. Teams in the log
   - Change: `data/FightResults.kt`, `FightResult.toMarkdown`: with at least 2 different values of `FighterResult.team` (null counts as one), first the fighters without a team, directly below "## Participants", then for each team, in the order they appear, a blank line, `### <name>` in one line, and its fighters. Otherwise as before.
   - Test: `FightResultsTest`: the existing log without teams is exactly the same. With Mira in "Helden", Boss and Goblin 1 in "Bande" and "Von Hand" without a team:
     ```

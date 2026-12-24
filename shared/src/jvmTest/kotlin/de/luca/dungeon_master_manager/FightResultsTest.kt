@@ -171,4 +171,61 @@ class FightResultsTest {
         assertTrue(NotificationCenter.notifications.value.any { it.level == NotificationLevel.ERROR })
         assertTrue(exchange.waitingResults().isEmpty())
     }
+
+    @Test
+    fun logGroupsParticipantsByTeamWhenThereAreMultiple() {
+        val withTeams = result.copy(
+            fighters = listOf(
+                FighterResult("Mira", ref("1"), true, 9, 23, team = "Helden"),
+                FighterResult("Boss", ref("2"), false, 12, 40, team = "Bande"),
+                FighterResult("Goblin 1", ref("3"), false, 0, 7, team = "Bande"),
+                FighterResult("Von Hand", null, false, null, null, team = null)
+            )
+        )
+        receive(withTeams)
+        assertEquals(
+            """
+            # Am Fluss: Teil 1
+            2026-12-23 20:15 · 5 rounds
+
+            ## Participants
+            - Von Hand
+
+            ### Helden
+            - @[1]
+
+            ### Bande
+            - @[2]: HP 12/40
+            - Goblin 1 (@[3]): fallen
+
+            ## Notes
+            Die Brücke
+            ist weg
+            """.trimIndent(),
+            logs.single().readText().trim()
+        )
+    }
+
+    @Test
+    fun logOmitsTeamHeadingsWhenEveryoneIsInTheSameTeam() {
+        val singleTeam = result.copy(fighters = result.fighters.map { it.copy(team = "Helden") })
+        receive(singleTeam)
+        assertEquals(
+            """
+            # Am Fluss: Teil 1
+            2026-12-23 20:15 · 5 rounds
+
+            ## Participants
+            - @[1]
+            - @[2]: HP 12/40
+            - Goblin 1 (@[3]): fallen
+            - Von Hand
+
+            ## Notes
+            Die Brücke
+            ist weg
+            """.trimIndent(),
+            logs.single().readText().trim()
+        )
+    }
 }

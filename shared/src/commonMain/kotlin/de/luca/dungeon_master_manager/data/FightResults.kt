@@ -103,11 +103,26 @@ class FightResults(private val exchange: ExchangeFolder) {
 }
 
 internal fun FightResult.toMarkdown(entityOf: (EntityRef) -> Entity?): String = buildString {
+    fun appendFighter(fighter: FighterResult) {
+        appendLine("- ${fighter.linkedName(entityOf)}${fighter.state()?.let { ": $it" }.orEmpty()}")
+    }
+
     appendLine("# ${name.oneLine()}")
     appendLine("${endedAt.replace("T", " ")} · ${strings.fight.rounds(rounds)}")
     appendLine()
     appendLine("## ${strings.fight.participants}")
-    fighters.forEach { fighter -> appendLine("- ${fighter.linkedName(entityOf)}${fighter.state()?.let { ": $it" }.orEmpty()}") }
+    val byTeam = fighters.groupBy { it.team?.oneLine()?.takeIf { name -> name.isNotEmpty() } }
+    if (byTeam.size >= 2) {
+        byTeam[null].orEmpty().forEach(::appendFighter)
+        for ((team, members) in byTeam) {
+            if (team == null) continue
+            appendLine()
+            appendLine("### $team")
+            members.forEach(::appendFighter)
+        }
+    } else {
+        fighters.forEach(::appendFighter)
+    }
     if (notes.isNotBlank()) {
         appendLine()
         appendLine("## ${strings.fight.logNotes}")
