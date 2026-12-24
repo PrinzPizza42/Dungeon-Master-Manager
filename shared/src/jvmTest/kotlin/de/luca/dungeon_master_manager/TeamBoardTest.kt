@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Rect
 import de.luca.dnd_exchange.Team
 import de.luca.dungeon_master_manager.data.PreparedEncounter
 import de.luca.dungeon_master_manager.data.PreparedMember
+import de.luca.dungeon_master_manager.data.SavedTeam
 import de.luca.dungeon_master_manager.data.TEAM_COLORS
 import de.luca.dungeon_master_manager.data.memberText
 import de.luca.dungeon_master_manager.i18n.strings
@@ -239,5 +240,73 @@ class TeamBoardTest {
         drag.targets.remove(TeamDrag.POOL)
         assertNull(drag.targetAt(Offset(150f, 300f)))
         assertEquals(0, drag.targetAt(Offset(270f, 300f)))
+    }
+
+    @Test
+    fun toSavedTeamExcludesCharactersAndReturnsNullWhenOnlyCharacters() {
+        val board = TeamBoard(listOf(mira))
+        val charactersId = board.teams[0].id
+        val enemiesId = board.teams[1].id
+
+        assertNull(board.toSavedTeam(charactersId))
+        assertNull(board.toSavedTeam(enemiesId))
+
+        board.add(goblin, charactersId)
+        board.add(goblin, charactersId)
+        board.rename(charactersId, "Goblin patrol")
+        board.recolor(charactersId, TEAM_COLORS[3])
+
+        val saved = assertNotNull(board.toSavedTeam(charactersId))
+        assertEquals("Goblin patrol", saved.name)
+        assertEquals(TEAM_COLORS[3], saved.color)
+        assertEquals(listOf(PreparedMember("4", false, "Goblin", 2)), saved.members)
+    }
+
+    @Test
+    fun addingSavedTeamTwiceNumbersTheSecondAndCopiesAreIndependent() {
+        val saved = SavedTeam("Goblin patrol", TEAM_COLORS[2], listOf(PreparedMember("4", false, "Goblin", 2)))
+        val board = TeamBoard()
+
+        assertEquals(emptyList(), board.addSaved(saved, listOf(goblin, guard)))
+        val firstAdded = board.teams.last()
+        assertEquals("Goblin patrol", firstAdded.name)
+        assertEquals(firstAdded.id, board.activeId)
+        assertEquals(listOf(goblin to 2), firstAdded.entries.map { it.candidate to it.count })
+
+        assertEquals(emptyList(), board.addSaved(saved, listOf(goblin, guard)))
+        val secondAdded = board.teams.last()
+        assertEquals("Goblin patrol 2", secondAdded.name)
+        assertEquals(secondAdded.id, board.activeId)
+        assertEquals(listOf(goblin to 2), secondAdded.entries.map { it.candidate to it.count })
+
+        // Changing the first copy leaves the second copy and the saved team unchanged
+        board.setCount(goblin.ref, firstAdded.id, 5)
+        board.rename(firstAdded.id, "Changed")
+        assertEquals("Goblin patrol 2", board.teams.first { it.id == secondAdded.id }.name)
+        assertEquals(listOf(goblin to 2), board.teams.first { it.id == secondAdded.id }.entries.map { it.candidate to it.count })
+        assertEquals(SavedTeam("Goblin patrol", TEAM_COLORS[2], listOf(PreparedMember("4", false, "Goblin", 2))), saved)
+    }
+
+    @Test
+    fun addSavedReportsMissingMembersAndRespectsEightTeamLimit() {
+        val missingMember = PreparedMember("99", false, "Dragon", 1)
+        val saved = SavedTeam(
+            "Raiders",
+            TEAM_COLORS[4],
+            listOf(PreparedMember("4", false, "Goblin", 2), missingMember)
+        )
+        val board = TeamBoard()
+
+        val missing = board.addSaved(saved, listOf(goblin))
+        assertEquals(listOf(missingMember), missing)
+        val added = board.teams.last()
+        assertEquals("Raiders", added.name)
+        assertEquals(listOf(goblin to 2), added.entries.map { it.candidate to it.count })
+
+        while (board.teams.size < 8) board.addTeam()
+        assertEquals(8, board.teams.size)
+        val before = board.teams
+        assertEquals(emptyList(), board.addSaved(saved, listOf(goblin)))
+        assertEquals(before, board.teams)
     }
 }

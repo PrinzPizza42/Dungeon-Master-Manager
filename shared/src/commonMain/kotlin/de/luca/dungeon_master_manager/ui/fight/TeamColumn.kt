@@ -38,6 +38,7 @@ import de.luca.dnd_exchange.EntityRef
 import de.luca.dungeon_master_manager.data.TEAM_COLORS
 import de.luca.dungeon_master_manager.data.woundText
 import de.luca.dungeon_master_manager.i18n.strings
+import de.luca.dungeon_master_manager.ui.pdf.ConfirmButton
 import de.luca.dungeon_master_manager.ui.pdf.ToolbarButton
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
@@ -61,10 +62,13 @@ internal fun TeamColumn(
     otherTeams: List<BoardTeam>,
     isActive: Boolean,
     canDelete: Boolean,
+    canSave: Boolean,
+    saveNameExists: Boolean,
     onActivate: () -> Unit,
     onRename: (String) -> Unit,
     onRecolor: (String) -> Unit,
     onDelete: () -> Unit,
+    onSave: () -> Unit,
     onCount: (EntityRef, Int) -> Unit,
     onMove: (EntityRef, Int, Int) -> Unit,
     drag: TeamDrag,
@@ -245,8 +249,29 @@ internal fun TeamColumn(
                 }
             }
 
-            if (hpText != null) {
-                Text(hpText, style = MaterialTheme.typography.bodySmall, color = GrimoireColors.ParchmentMuted)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (hpText != null) {
+                    Text(hpText, style = MaterialTheme.typography.bodySmall, color = GrimoireColors.ParchmentMuted)
+                } else {
+                    Spacer(Modifier.width(1.dp))
+                }
+                if (canSave && saveNameExists) {
+                    key(team.name.trim()) {
+                        ConfirmButton(strings.fight.saveTeam, strings.fight.overwriteQuestion) {
+                            onActivate()
+                            onSave()
+                        }
+                    }
+                } else {
+                    ToolbarButton(strings.fight.saveTeam, enabled = canSave) {
+                        onActivate()
+                        onSave()
+                    }
+                }
             }
 
             if (isAskingDelete) {

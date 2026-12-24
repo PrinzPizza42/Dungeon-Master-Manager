@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.FightMarker
 import de.luca.dungeon_master_manager.data.PreparedEncounter
+import de.luca.dungeon_master_manager.data.SavedTeam
 import de.luca.dungeon_master_manager.data.memberText
 import de.luca.dungeon_master_manager.data.woundText
 import de.luca.dungeon_master_manager.i18n.strings
@@ -38,7 +39,7 @@ import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import de.luca.dungeon_master_manager.ui.theme.parseEntityColor
 import java.io.File
 
-internal enum class PoolTab { FIGHTERS, PREPARED }
+internal enum class PoolTab { FIGHTERS, PREPARED, TEAMS }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -55,6 +56,10 @@ internal fun FighterPool(
     onLoadEncounter: (PreparedEncounter) -> Unit,
     onDeleteEncounter: (PreparedEncounter) -> Unit,
     onStartEncounter: (PreparedEncounter) -> Unit,
+    savedTeams: List<SavedTeam>?,
+    canAddTeam: Boolean,
+    onAddSavedTeam: (SavedTeam) -> Unit,
+    onDeleteSavedTeam: (SavedTeam) -> Unit,
     drag: TeamDrag,
     onDrop: (Dragged, Int?) -> Unit,
     modifier: Modifier = Modifier
@@ -97,6 +102,12 @@ internal fun FighterPool(
                 label = strings.fight.preparedTab,
                 selected = tab == PoolTab.PREPARED,
                 onClick = { onTabChange(PoolTab.PREPARED) },
+                modifier = Modifier.weight(1f)
+            )
+            PoolTabButton(
+                label = strings.fight.teamsTab,
+                selected = tab == PoolTab.TEAMS,
+                onClick = { onTabChange(PoolTab.TEAMS) },
                 modifier = Modifier.weight(1f)
             )
         }
@@ -204,6 +215,34 @@ internal fun FighterPool(
                     }
                 }
             }
+
+            PoolTab.TEAMS -> {
+                if (savedTeams == null) {
+                    Spacer(Modifier.weight(1f))
+                } else if (savedTeams.isEmpty()) {
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            strings.fight.noSavedTeams,
+                            color = GrimoireColors.ParchmentMuted,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        items(savedTeams, key = { "team/${it.name}" }) { team ->
+                            SavedTeamRow(
+                                team = team,
+                                canAdd = canAddTeam,
+                                onAdd = { onAddSavedTeam(team) },
+                                onDelete = { onDeleteSavedTeam(team) }
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -217,7 +256,7 @@ private fun PoolTabButton(label: String, selected: Boolean, onClick: () -> Unit,
             .background(if (selected) GrimoireColors.GoldContainer else GrimoireColors.SurfaceCard, shape)
             .border(BorderStroke(1.dp, if (selected) GrimoireColors.GoldPrimary else GrimoireColors.BorderBronze), shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 4.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -374,6 +413,57 @@ private fun EncounterRow(
             ) {
                 ToolbarButton(strings.fight.load, onClick = onLoad)
                 ToolbarButton("⚔ ${strings.fight.start}", enabled = canStart, onClick = onStart)
+                ConfirmButton(strings.common.delete, strings.fight.deleteQuestion, onDelete)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SavedTeamRow(
+    team: SavedTeam,
+    canAdd: Boolean,
+    onAdd: () -> Unit,
+    onDelete: () -> Unit
+) {
+    GrimoireCard(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        Modifier
+                            .size(12.dp)
+                            .background(parseTeamColor(team.color), RoundedCornerShape(3.dp))
+                            .border(1.dp, GrimoireColors.BorderBronze, RoundedCornerShape(3.dp))
+                    )
+                    Text(
+                        team.name,
+                        color = GrimoireColors.ParchmentLight,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    team.memberText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GrimoireColors.ParchmentMuted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                ToolbarButton(strings.fight.addSavedTeam, enabled = canAdd, onClick = onAdd)
                 ConfirmButton(strings.common.delete, strings.fight.deleteQuestion, onDelete)
             }
         }

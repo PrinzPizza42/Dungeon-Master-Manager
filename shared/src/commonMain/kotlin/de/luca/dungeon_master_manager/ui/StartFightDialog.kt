@@ -27,6 +27,7 @@ import de.luca.dungeon_master_manager.data.FightRequest
 import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.PreparedEncounter
 import de.luca.dungeon_master_manager.data.PreparedEncounters
+import de.luca.dungeon_master_manager.data.SavedTeams
 import de.luca.dungeon_master_manager.data.findFightMarkers
 import de.luca.dungeon_master_manager.data.quotedNames
 import de.luca.dungeon_master_manager.i18n.strings
@@ -114,6 +115,7 @@ fun StartFightDialog(
         FightDraft("$projectName ${LocalDate.now()}", candidates.filter { it.isPlayer && it.projectPath != null })
     }
     val prepared = remember(projectPath) { PreparedEncounters.of(projectPath) }
+    val savedTeams = remember(projectPath) { SavedTeams.of(projectPath) }
     var poolTab by remember { mutableStateOf(PoolTab.FIGHTERS) }
     val drag = remember { TeamDrag() }
     var overlayCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -141,6 +143,10 @@ fun StartFightDialog(
         val missing = encounter.missing(candidates).distinctBy { it.entityId to it.isGlobal }
         if (missing.isNotEmpty()) NotificationCenter.warning(strings.fight.missing(quotedNames(missing.map { it.name })))
         draft.load(encounter, candidates)
+    }
+
+    LaunchedEffect(savedTeams) {
+        savedTeams.load()
     }
 
     LaunchedEffect(prepared) {
@@ -240,6 +246,13 @@ fun StartFightDialog(
                             onLoadEncounter = ::loadEncounter,
                             onDeleteEncounter = { prepared.delete(it.name) },
                             onStartEncounter = ::start,
+                            savedTeams = savedTeams.all,
+                            canAddTeam = draft.board.teams.size < MAX_TEAMS,
+                            onAddSavedTeam = { team ->
+                                val missing = draft.board.addSaved(team, candidates).distinctBy { it.entityId to it.isGlobal }
+                                if (missing.isNotEmpty()) NotificationCenter.warning(strings.fight.missing(quotedNames(missing.map { it.name })))
+                            },
+                            onDeleteSavedTeam = { savedTeams.delete(it.name) },
                             drag = drag,
                             onDrop = ::handleDrop,
                             modifier = Modifier.width(poolWidth)
@@ -274,10 +287,18 @@ fun StartFightDialog(
                                     otherTeams = allTeams.filter { it.id != team.id },
                                     isActive = team.id == draft.board.activeId,
                                     canDelete = allTeams.size > 1,
+                                    canSave = savedTeams.all != null && draft.board.toSavedTeam(team.id) != null,
+                                    saveNameExists = savedTeams.all.orEmpty().any { it.name == team.name.trim() },
                                     onActivate = { draft.board.activate(team.id) },
                                     onRename = { draft.board.rename(team.id, it) },
                                     onRecolor = { draft.board.recolor(team.id, it) },
                                     onDelete = { draft.board.removeTeam(team.id) },
+                                    onSave = {
+                                        val toSave = draft.board.toSavedTeam(team.id) ?: return@TeamColumn
+                                        savedTeams.save(toSave)?.let {
+                                            NotificationCenter.success(strings.fight.encounterSaved(it.name))
+                                        }
+                                    },
                                     onCount = { ref, count -> draft.board.setCount(ref, team.id, count) },
                                     onMove = { ref, toTeamId, count -> draft.board.move(ref, team.id, toTeamId, count) },
                                     drag = drag,

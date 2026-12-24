@@ -12,6 +12,7 @@ import de.luca.dnd_exchange.Team
 import de.luca.dungeon_master_manager.data.PreparedEncounter
 import de.luca.dungeon_master_manager.data.PreparedMember
 import de.luca.dungeon_master_manager.data.PreparedTeam
+import de.luca.dungeon_master_manager.data.SavedTeam
 import de.luca.dungeon_master_manager.data.TEAM_COLORS
 import de.luca.dungeon_master_manager.data.teamsOrDefault
 import de.luca.dungeon_master_manager.i18n.strings
@@ -215,10 +216,65 @@ internal class TeamBoard(initialPlayers: List<Candidate> = emptyList()) {
         teams = loadedTeams
         activeId = (loadedTeams.filterIndexed { idx, _ -> idx != defaultCharTeam }.firstOrNull() ?: loadedTeams.first()).id
     }
+
+    fun toSavedTeam(teamId: Int): SavedTeam? {
+        val team = teams.find { it.id == teamId } ?: return null
+        val name = team.name.trim()
+        if (name.isEmpty()) return null
+        val members = team.entries.filterNot { it.candidate.isPlayer }.map { entry ->
+            PreparedMember(
+                entityId = entry.candidate.entity.id,
+                isGlobal = entry.candidate.projectPath == null,
+                name = entry.candidate.entity.name,
+                count = entry.count
+            )
+        }
+        if (members.isEmpty()) return null
+        return SavedTeam(name = name, color = team.color, members = members)
+    }
+
+    fun addSaved(team: SavedTeam, candidates: List<Candidate>): List<PreparedMember> {
+        if (teams.size >= MAX_TEAMS) return emptyList()
+        val entries = mutableListOf<TeamEntry>()
+        val missing = mutableListOf<PreparedMember>()
+        for (member in team.members) {
+            val candidate = findNonPlayer(member, candidates)
+            if (candidate == null) {
+                missing.add(member)
+            } else {
+                val existing = entries.indexOfFirst { it.candidate.ref == candidate.ref }
+                if (existing >= 0) {
+                    entries[existing] = entries[existing].copy(count = (entries[existing].count + member.count).coerceIn(1, MAX_COUNT))
+                } else {
+                    entries.add(TeamEntry(candidate, member.count.coerceIn(1, MAX_COUNT)))
+                }
+            }
+        }
+        val uniqueName = uniqueTeamName(team.name.trim().ifEmpty { strings.fight.teamName(teams.size + 1) })
+        val id = nextId++
+        teams = teams + BoardTeam(id, uniqueName, team.color, entries.toList())
+        activeId = id
+        return missing
+    }
+
+    private fun uniqueTeamName(base: String): String {
+        val initial = base.take(MAX_TEAM_NAME_LENGTH)
+        if (teams.none { it.name == initial }) return initial
+        var number = 2
+        while (true) {
+            val suffix = " $number"
+            val candidate = base.take((MAX_TEAM_NAME_LENGTH - suffix.length).coerceAtLeast(0)) + suffix
+            if (teams.none { it.name == candidate }) return candidate
+            number++
+        }
+    }
 }
 
+private fun findNonPlayer(member: PreparedMember, candidates: List<Candidate>): Candidate? =
+    candidates.find { !it.isPlayer && it.entity.id == member.entityId && (it.projectPath == null) == member.isGlobal }
+
 internal fun PreparedEncounter.found(candidates: List<Candidate>): List<Pair<Candidate, PreparedMember>> = members.mapNotNull { member ->
-    candidates.find { !it.isPlayer && it.entity.id == member.entityId && (it.projectPath == null) == member.isGlobal }?.to(member)
+    findNonPlayer(member, candidates)?.to(member)
 }
 
 internal fun PreparedEncounter.missing(candidates: List<Candidate>): List<PreparedMember> = members - found(candidates).map { it.second }.toSet()

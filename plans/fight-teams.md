@@ -237,7 +237,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh StartFightTest`, then `./check.sh`
   - Commit: "Drag fighters between teams"
 
-- [ ] 5. Save single teams
+- [x] 5. Save single teams
   - New: `data/SavedTeams.kt`
     ```kotlin
     @Serializable

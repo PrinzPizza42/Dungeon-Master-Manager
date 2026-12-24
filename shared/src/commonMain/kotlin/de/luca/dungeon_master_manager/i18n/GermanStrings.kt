@@ -526,6 +526,12 @@ object GermanStrings : Strings {
         override fun moveTo(team: String) = "Nach $team verschieben"
         override fun moveOneTo(team: String) = "Einen nach $team verschieben"
         override val remove = "Entfernen"
+        override val teamsTab = "Teams"
+        override val saveTeam = "Team speichern"
+        override val addSavedTeam = "Hinzufügen"
+        override val noSavedTeams = "Speichere ein Team, um es in anderen Kämpfen wieder zu verwenden."
+        override val teamsNotSaved = "Die gespeicherten Teams konnten nicht gespeichert werden"
+        override fun teamsNotRead(backup: String) = "Die gespeicherten Teams konnten nicht gelesen werden. Die alte Datei bleibt als $backup erhalten, wenn du neue speicherst"
     }
 
     override val pdf = object : PdfStrings {

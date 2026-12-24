@@ -656,4 +656,56 @@ class StartFightTest {
         }
         assertEquals(listOf("Mira"), assertNotNull(afterRemove).participants.map { it.name })
     }
+
+    private fun savedTeamsList() = runBlocking { SavedTeams(project.path).apply { load() }.all!! }
+
+    @Test
+    fun savingATeamAllowsAddingItInAnotherFightAndAsksBeforeOverwriting() {
+        dialog(listOf(mira, goblin, boss)) {
+            click("Goblin", 0)
+            click("Goblin", 0)
+            waitForText("in teams: 2")
+            click("Save team", 1)
+            waitFor("saved team") { savedTeamsList().singleOrNull()?.name == strings.fight.enemyTeam }
+
+            // Saving the same name again asks before overwriting
+            click("Boss", 0)
+            waitForText("in teams: 1")
+            click("Save team", 1)
+            waitForText("Overwrite?")
+            assertEquals(listOf("Goblin"), savedTeamsList().single().members.map { it.name })
+            click("Overwrite?")
+            waitFor("overwritten") { savedTeamsList().single().members.map { it.name } == listOf("Goblin", "Boss") }
+        }
+
+        // Reset saved team to just 2 goblins and verify adding it in a fresh dialog starts with them
+        val teams = SavedTeams.of(project.path)
+        runBlocking { teams.load() }
+        teams.save(SavedTeam(strings.fight.enemyTeam, TEAM_COLORS[1], listOf(PreparedMember("2", false, "Goblin", 2))))
+
+        var started: Fight? = null
+        dialog(listOf(mira, goblin, boss), { started = it }) {
+            click("Teams")
+            waitForText("2 × Goblin")
+            click("Add")
+            waitForText("3 fighters")
+            click("Start fight")
+        }
+        val fight = assertNotNull(started)
+        val goblinParticipant = fight.participants.single { it.name == "Goblin" }
+        assertEquals(2, goblinParticipant.count)
+        assertEquals("${strings.fight.enemyTeam} 2", fight.teams[goblinParticipant.team!!].name)
+    }
+
+    @Test
+    fun aDamagedSavedTeamsFileIsKeptAsBackup() {
+        val file = File(project, ".saved-teams.json").also { it.writeText("damaged") }
+        val teams = SavedTeams(project.path)
+        runBlocking { teams.load() }
+        assertEquals(1, NotificationCenter.notifications.value.size)
+        teams.save(SavedTeam("Patrol", TEAM_COLORS[2], listOf(PreparedMember("2", false, "Goblin", 2))))
+        assertEquals("Patrol", savedTeamsList().single().name)
+        assertEquals("damaged", File(project, ".saved-teams.json.bak").readText())
+        assertTrue("Patrol" in file.readText())
+    }
 }

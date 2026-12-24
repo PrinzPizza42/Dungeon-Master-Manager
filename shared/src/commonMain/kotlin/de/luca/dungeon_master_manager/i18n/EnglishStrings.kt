@@ -514,6 +514,12 @@ object EnglishStrings : Strings {
         override fun moveTo(team: String) = "Move to $team"
         override fun moveOneTo(team: String) = "Move one to $team"
         override val remove = "Remove"
+        override val teamsTab = "Teams"
+        override val saveTeam = "Save team"
+        override val addSavedTeam = "Add"
+        override val noSavedTeams = "Save a team on the board to use it again in other fights."
+        override val teamsNotSaved = "The saved teams could not be saved"
+        override fun teamsNotRead(backup: String) = "The saved teams could not be read. The old file is kept as $backup if you save new ones"
     }
 
     override val pdf = object : PdfStrings {

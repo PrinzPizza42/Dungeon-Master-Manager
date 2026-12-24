@@ -531,6 +531,12 @@ interface FightStrings {
     fun moveTo(team: String): String
     fun moveOneTo(team: String): String
     val remove: String
+    val teamsTab: String
+    val saveTeam: String
+    val addSavedTeam: String
+    val noSavedTeams: String
+    val teamsNotSaved: String
+    fun teamsNotRead(backup: String): String
 }
 
 interface PdfStrings {
