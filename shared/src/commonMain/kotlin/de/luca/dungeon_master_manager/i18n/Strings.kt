@@ -546,6 +546,9 @@ interface FightStrings {
     fun conditionRemoved(name: String): String
     fun joined(name: String): String
     fun left(name: String): String
+    val summary: String
+    fun fellInRound(rounds: String): String
+    fun hits(count: Int): String
 }
 
 interface PdfStrings {

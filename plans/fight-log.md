@@ -96,7 +96,7 @@ Short version (`isShortLog`), only the rounds are different:
   - Check: `./check.sh FightEventsTextTest FightResultsTest`
   - Commit: "List what happened each round in the log of a fight"
 
-- [ ] 2. Summary and short version
+- [x] 2. Summary and short version
   - Change: `data/FightEventsText.kt`: the summary before the rounds, and the short version if `isShortLog`.
   - Test: `FightEventsTextTest`
     - Both examples above exactly, including the summary.

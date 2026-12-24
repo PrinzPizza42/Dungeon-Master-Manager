@@ -249,6 +249,9 @@ class FightResultsTest {
             - Goblin 1 (@[3]): fallen
             - Von Hand
 
+            ## Summary
+            - Goblin 1: 7 damage, fell in round 1
+
             ## What happened
             ### Round 1
             - Mira → Goblin 1: 7 damage, fallen

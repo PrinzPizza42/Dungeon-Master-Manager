@@ -533,6 +533,9 @@ object EnglishStrings : Strings {
         override fun conditionRemoved(name: String) = "no longer $name"
         override fun joined(name: String) = "$name joins the fight"
         override fun left(name: String) = "$name leaves the fight"
+        override val summary = "Summary"
+        override fun fellInRound(rounds: String) = "fell in round $rounds"
+        override fun hits(count: Int) = "$count hits"
     }
 
     override val pdf = object : PdfStrings {
