@@ -520,6 +520,17 @@ interface FightStrings {
     val characterTeam: String
     val enemyTeam: String
     fun teamName(number: Int): String
+    val addTeam: String
+    val teamNameLabel: String
+    val teamColor: String
+    val deleteTeam: String
+    val fightersTab: String
+    val preparedTab: String
+    fun inTeams(count: Int): String
+    val emptyTeam: String
+    fun moveTo(team: String): String
+    fun moveOneTo(team: String): String
+    val remove: String
 }
 
 interface PdfStrings {

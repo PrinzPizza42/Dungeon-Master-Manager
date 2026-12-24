@@ -515,6 +515,17 @@ object GermanStrings : Strings {
         override val characterTeam = "Charaktere"
         override val enemyTeam = "Gegner"
         override fun teamName(number: Int) = "Team $number"
+        override val addTeam = "+ Team"
+        override val teamNameLabel = "Name des Teams"
+        override val teamColor = "Farbe des Teams"
+        override val deleteTeam = "Team löschen"
+        override val fightersTab = "Kämpfer"
+        override val preparedTab = "Vorbereitet"
+        override fun inTeams(count: Int) = "in Teams: $count"
+        override val emptyTeam = "Links einen Kämpfer anklicken oder hierher ziehen."
+        override fun moveTo(team: String) = "Nach $team verschieben"
+        override fun moveOneTo(team: String) = "Einen nach $team verschieben"
+        override val remove = "Entfernen"
     }
 
     override val pdf = object : PdfStrings {

@@ -1,7 +1,9 @@
 package de.luca.dungeon_master_manager
 
+import androidx.compose.ui.input.key.Key
 import de.luca.dnd_exchange.*
 import de.luca.dungeon_master_manager.data.*
+import de.luca.dungeon_master_manager.i18n.I18n
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.EntityManagerDialog
 import de.luca.dungeon_master_manager.ui.StartFightDialog
@@ -30,7 +32,7 @@ class StartFightTest {
     @Test
     fun charactersArePreselectedAndMonstersAreCounted() {
         var started: Fight? = null
-        UiDriver.run(900, 800, {
+        UiDriver.run(1000, 800, {
             StartFightDialog(
                 projectName = "Test", projectPath = "/p",
                 projectEntities = listOf(entity("1", "Liufre", "PC", red), entity("2", "Goblin", "Monster"), entity("3", "Tavern", "Place")),
@@ -41,9 +43,9 @@ class StartFightTest {
             waitForText("Liufre")
             assertFalse(isShown("Tavern"))
             assertTrue(isShown("1 fighter"))
-            click("More", 2) // Order: character, NPC, monster
-            click("More", 2)
-            click("More", 1)
+            click("Goblin", 0)
+            click("Goblin", 0)
+            click("Guard", 0)
             waitForText("4 fighters")
             System.getenv("SHOTS")?.let { screenshot(File(it, "dialog.png")) }
             click("Start fight")
@@ -65,13 +67,17 @@ class StartFightTest {
 
     @Test
     fun searchingKeepsTheSelection() {
-        UiDriver.run(900, 800, {
-            StartFightDialog("Test", "/p", listOf(entity("1", "Liufre", "PC"), entity("2", "Goblin", "Monster")), emptyList(), {}, {})
+        UiDriver.run(1000, 800, {
+            StartFightDialog(
+                "Test", "/p",
+                listOf(entity("1", "Liufre", "PC"), entity("2", "Goblin", "Monster"), entity("3", "Orc", "Monster")),
+                emptyList(), {}, {}
+            )
         }) {
             click("Search entities...")
             type("gob")
-            waitFor("filtering") { !isShown("Liufre") }
-            click("More")
+            waitFor("filtering") { !isShown("Orc") }
+            click("Goblin", 0)
             waitForText("2 fighters")
         }
     }
@@ -84,8 +90,10 @@ class StartFightTest {
         request: FightRequest = FightRequest(),
         onShowMarker: ((FightMarker) -> Unit)? = null,
         onDismiss: () -> Unit = {},
+        width: Int = 1000,
+        height: Int = 800,
         test: suspend UiDriver.() -> Unit
-    ) = UiDriver.run(900, 900, {
+    ) = UiDriver.run(width, height, {
         StartFightDialog("Test", project.path, entities, emptyList(), onDismiss, onStart, request, onShowMarker)
     }) { test() }
 
@@ -98,12 +106,12 @@ class StartFightTest {
     @Test
     fun aPreparedEncounterStartsWithItsSettingsAndTodaysCharacters() {
         dialog(listOf(mira, goblin, boss)) {
-            click("More", 2) // Order: Mira, Boss, Goblin
-            click("More", 2)
+            click("Goblin", 0)
+            click("Goblin", 0)
             click("Notes for the Fight Manager")
             type("Trap")
-            System.getenv("SHOTS")?.let { screenshot(File(it, "rules.png")) }
             click("Save for later")
+            click("Prepared")
             waitForText("2 × Goblin")
         }
         val encounter = saved().single()
@@ -112,6 +120,7 @@ class StartFightTest {
         var started: Fight? = null
         val liufre = entity("4", "Liufre", "PC")
         dialog(listOf(mira, liufre, goblin, boss), { started = it }) {
+            click("Prepared")
             waitForText("2 × Goblin")
             System.getenv("SHOTS")?.let { screenshot(File(it, "prepared.png")) }
             click("⚔ Start fight")
@@ -130,10 +139,12 @@ class StartFightTest {
         encounters.save(PreparedEncounter("Ambush", listOf(PreparedMember("2", name = "Goblin", count = 3), PreparedMember("9", name = "Dragon"))))
         var started: Fight? = null
         dialog(listOf(mira, goblin, boss), { started = it }) {
-            waitForText("Ambush")
-            click("Fewer", 0)
-            click("More", 1)
+            rightClick("Mira", 1)
+            click("Remove")
+            click("Boss", 0)
             waitForText("1 fighter")
+            click("Prepared")
+            waitForText("Ambush")
             click("Load")
             waitForText("3 fighters")
             click("Start fight")
@@ -148,12 +159,13 @@ class StartFightTest {
         runBlocking { encounters.load() }
         encounters.save(PreparedEncounter("Test ${java.time.LocalDate.now()}", listOf(PreparedMember("3", name = "Boss"))))
         dialog(listOf(goblin, boss)) {
-            waitForText("Prepared encounters".uppercase())
-            click("More", 1)
+            click("Goblin", 0)
             click("Save for later")
             assertEquals("Boss", saved().single().members.single().name)
             click("Overwrite?")
             waitFor("saving") { saved().single().members.single().name == "Goblin" }
+            click("Prepared")
+            waitForText("Goblin")
             click("Delete")
             assertEquals(1, saved().size)
             click("Really delete?")
@@ -290,7 +302,7 @@ class StartFightTest {
             var started: Fight? = null
             dialog(listOf(boss), { started = it }) {
                 waitForText(if (boss.isDead == 1L) "Dead" else "HP 12/40")
-                repeat(count) { click("More") }
+                repeat(count) { click("Boss", 0) }
                 click("Start fight")
             }
             assertEquals(project.path, started!!.projectPath)
@@ -307,10 +319,11 @@ class StartFightTest {
     @Test
     fun aFightNeedsSomeoneInIt() {
         var isStarted = false
-        UiDriver.run(900, 800, {
+        UiDriver.run(1000, 800, {
             StartFightDialog("Test", "/p", listOf(entity("1", "Liufre", "PC")), emptyList(), {}, { isStarted = true })
         }) {
-            click("Fewer")
+            rightClick("Liufre", 1)
+            click("Remove")
             waitForText("0 fighters")
             click("Start fight")
             assertFalse(isStarted)
@@ -373,6 +386,7 @@ class StartFightTest {
         )
         var shown: FightMarker? = null
         dialog(listOf(mira, goblin), onShowMarker = { shown = it }) {
+            click("Prepared")
             waitForText("📍 cave")
             click("📍 cave")
         }
@@ -385,6 +399,7 @@ class StartFightTest {
         runBlocking { encounters.load() }
         val original = assertNotNull(encounters.save(PreparedEncounter("Ambush", listOf(PreparedMember("2", name = "Goblin", count = 1)))))
         dialog(listOf(mira, goblin)) {
+            click("Prepared")
             waitForText("Ambush")
             click("Load")
             waitForText("2 fighters")
@@ -416,7 +431,7 @@ class StartFightTest {
             onDismiss = { isDismissed = true }
         ) {
             waitForText("Goblin")
-            click("More", 1)
+            click("Goblin", 0)
             waitForText("Save and place")
             click("Save and place")
             waitFor("saved and dismissed") { isDismissed && saved().isNotEmpty() }
@@ -446,11 +461,151 @@ class StartFightTest {
         )
         var started: Fight? = null
         dialog(listOf(goblin.copy(isDead = 1)), { started = it }) {
+            click("Prepared")
             waitForText("Two Teams")
             click("⚔ Start fight")
         }
         assertNotNull(started)
         val warning = NotificationCenter.notifications.value.single().message
         assertEquals(1, Regex("Goblin").findAll(warning).count())
+    }
+
+    @Test
+    fun clickingFighterCountsInTeamsAndStartsInActiveTeam() {
+        var started: Fight? = null
+        dialog(listOf(mira, goblin), { started = it }) {
+            repeat(3) { click("Goblin", 0) }
+            waitForText("in teams: 3")
+            click("Start fight")
+        }
+        val fight = assertNotNull(started)
+        val enemyTeamIndex = fight.teams.indexOfFirst { it.name == strings.fight.enemyTeam }
+        assertTrue(enemyTeamIndex >= 0)
+        val goblinParticipant = fight.participants.single { it.name == "Goblin" }
+        assertEquals(3, goblinParticipant.count)
+        assertEquals(enemyTeamIndex, goblinParticipant.team)
+    }
+
+    @Test
+    fun addingTeamAndClickingFighterPutsItInNewTeam() {
+        var started: Fight? = null
+        dialog(listOf(mira, goblin), { started = it }) {
+            click("+ Team")
+            click("Goblin", 0)
+            waitForText("2 fighters")
+            click("Start fight")
+        }
+        val fight = assertNotNull(started)
+        assertEquals(listOf(strings.fight.characterTeam, strings.fight.teamName(3)), fight.teams.map { it.name })
+        assertEquals(listOf("Mira" to 0, "Goblin" to 1), fight.participants.map { it.name to it.team })
+    }
+
+    @Test
+    fun pressingEnterInSearchAddsFirstMatch() {
+        var started: Fight? = null
+        dialog(listOf(mira, goblin, boss), { started = it }) {
+            click("Search entities...")
+            type("gob")
+            press(Key.Enter)
+            press(Key.Enter)
+            waitForText("in teams: 2")
+            click("Start fight")
+        }
+        val fight = assertNotNull(started)
+        assertEquals(2, fight.participants.single { it.name == "Goblin" }.count)
+    }
+
+    @Test
+    fun rightClickMenuMovesOneFighterToOtherTeam() {
+        var started: Fight? = null
+        dialog(listOf(mira, goblin), { started = it }) {
+            click("Goblin", 0)
+            click("Goblin", 0)
+            waitForText("in teams: 2")
+            rightClick("Goblin", 1)
+            click("Move one to Characters")
+            click("Start fight")
+        }
+        val fight = assertNotNull(started)
+        val goblins = fight.participants.filter { it.name == "Goblin" }
+        assertEquals(listOf(0 to 1, 1 to 1), goblins.map { it.team to it.count }.sortedBy { it.first })
+    }
+
+    @Test
+    fun deletingTeamWithFightersAsksFirst() {
+        dialog(listOf(mira, goblin)) {
+            click("Goblin", 0)
+            click("Goblin", 0)
+            waitForText("3 fighters")
+            waitForText("in teams: 2")
+            click("Delete team", 1)
+            waitForText("Really delete?")
+            assertTrue(isShown("3 fighters"))
+            click("Really delete?")
+            waitForText("1 fighter")
+            assertFalse(isShown("in teams: 2"))
+        }
+    }
+
+    @Test
+    fun escClosesOnlyWhenUnchanged() {
+        var dismissed = 0
+        dialog(listOf(mira, goblin), onDismiss = { dismissed++ }) {
+            waitForText("Goblin")
+            click("Search entities...")
+            press(Key.Escape)
+            waitFor("dismiss when clean") { dismissed == 1 }
+            click("Goblin", 0)
+            waitForText("2 fighters")
+            press(Key.Escape)
+            frames()
+            assertEquals(1, dismissed)
+            click("Cancel")
+            waitFor("cancel always closes") { dismissed == 2 }
+        }
+    }
+
+    @Test
+    fun startButtonIsVisibleAndClickableAtLargeAndSmallSizes() {
+        val entities = listOf(
+            mira.copy(maxHp = 23, armorClass = 18),
+            entity("4", "Liufre", "PC").copy(maxHp = 28, armorClass = 15),
+            goblin,
+            boss.copy(maxHp = 40, armorClass = 17),
+            entity("5", "Guard", "NPC").copy(maxHp = 11, armorClass = 16)
+        )
+        for ((w, h, tag) in listOf(Triple(1000, 800, "1000x800"), Triple(500, 600, "500x600"))) {
+            var started: Fight? = null
+            dialog(entities, { started = it }, width = w, height = h) {
+                if (w < 700) click("Monster")
+                click("Goblin", 0)
+                click("Goblin", 0)
+                click("Boss", 0)
+                System.getenv("SHOTS")?.let { screenshot(File(it, "board_${tag}_en_2teams.png")) }
+                click("Start fight")
+            }
+            assertNotNull(started, "Fight should start at ${w}x${h}")
+        }
+        System.getenv("SHOTS")?.let { dir ->
+            dialog(entities, width = 1000, height = 800) {
+                click("Goblin", 0)
+                repeat(4) { click("+ Team") }
+                click("Guard", 0)
+                screenshot(File(dir, "board_1000x800_en_6teams.png"))
+            }
+            try {
+                I18n.use("de")
+                for ((w, h, tag) in listOf(Triple(1000, 800, "1000x800"), Triple(500, 600, "500x600"))) {
+                    dialog(entities, width = w, height = h) {
+                        if (w < 700) click("Monster")
+                        click("Goblin", 0)
+                        click("Boss", 0)
+                        screenshot(File(dir, "board_${tag}_de_2teams.png"))
+                    }
+                }
+            } finally {
+                I18n.use("en")
+            }
+        }
     }
 }

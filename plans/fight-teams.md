@@ -194,7 +194,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh TeamBoardTest StartFightTest`
   - Commit: "Name fighters in several teams only once in warnings"
 
-- [ ] 3. The board, with click, keyboard and menu
+- [x] 3. The board, with click, keyboard and menu
   - New: `ui/fight/TeamColumn.kt` (column and card), `ui/fight/FighterPool.kt` (both tabs on the left). `StartFightDialog` keeps its signature, the header, the footer and everything from `map-fights.md`: `request`, `onShowMarker`, "Rename", "Save and place".
   - Take over `CandidateRow` and `EncounterRow` instead of writing new ones. `EncounterRow` is too wide for the left side: put its buttons below the text, in a `FlowRow`.
   - Left side 35 % of the width, between 220 and 340 dp. Header and footer wrap with `FlowRow`, because windows can be only 400 dp wide. Name and notes are next to each other from 700 dp, otherwise below each other.

@@ -8,6 +8,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -64,6 +66,31 @@ class UiDriver(private val scene: ImageComposeScene) {
         scene.sendPointerEvent(PointerEventType.Press, position)
         frames(2)
         scene.sendPointerEvent(PointerEventType.Release, position)
+        frames()
+    }
+
+    /** Right-clicks the [index]th element with exactly this label. */
+    suspend fun rightClick(label: String, index: Int = 0) {
+        waitFor("'$label' number $index") { nodes().count { labelOf(it) == label } > index }
+        rightClickAt(nodes().filter { labelOf(it) == label }[index].boundsInWindow.center)
+    }
+
+    suspend fun rightClickAt(position: Offset) {
+        scene.sendPointerEvent(PointerEventType.Move, position, buttons = PointerButtons())
+        frames(2)
+        scene.sendPointerEvent(
+            PointerEventType.Press,
+            position,
+            buttons = PointerButtons(isSecondaryPressed = true),
+            button = PointerButton.Secondary
+        )
+        frames(2)
+        scene.sendPointerEvent(
+            PointerEventType.Release,
+            position,
+            buttons = PointerButtons(),
+            button = PointerButton.Secondary
+        )
         frames()
     }
 
