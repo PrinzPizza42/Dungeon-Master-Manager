@@ -173,4 +173,41 @@ class ExchangeTest {
         file.writeText("formatVersion=99")
         assertIs<NewerFormatException>(folder.waitingResults().single().result.exceptionOrNull())
     }
+
+    @Test
+    fun eventsArriveUnchangedAndUnknownOnesAreSkipped() {
+        assertNull(result.toProperties().getProperty("events"))
+        assertNull(result.toProperties().getProperty("isShortLog"))
+        val withEvents = result.copy(
+            events = listOf(
+                FightEvent(1, FightEventKind.DAMAGE, "Boss", "Liufre", 12, 28, 40),
+                FightEvent(1, FightEventKind.HEALING, "Mira", null, 5, 17, 20),
+                FightEvent(2, FightEventKind.HP_SET, "Boss", hp = 10, maxHp = 40),
+                FightEvent(2, FightEventKind.CONDITION_ADDED, "Boss", "Liufre", amount = 3, text = "Vergiftet"),
+                FightEvent(2, FightEventKind.CONDITION_REMOVED, "Boss", text = "Vergiftet"),
+                FightEvent(3, FightEventKind.JOINED, "Ork"),
+                FightEvent(3, FightEventKind.LEFT, "Ork"),
+                FightEvent(3, FightEventKind.NOTE, null, text = "Die Brücke = stürzt ein")
+            ),
+            isShortLog = true
+        )
+        folder.send(withEvents)
+        assertEquals(withEvents, folder.waitingResults().single().result.getOrThrow())
+
+        val withoutEvents = Properties().apply {
+            load(StringReader("formatVersion=1\nname=Test\nendedAt=2026-12-23T20:15\nrounds=1\nfighters=0\noutcomes=0"))
+        }.toFightResult()
+        assertEquals(emptyList(), withoutEvents.events)
+        assertFalse(withoutEvents.isShortLog)
+
+        val withUnknown = Properties().apply {
+            load(StringReader(
+                "formatVersion=1\nname=Test\nendedAt=2026-12-23T20:15\nrounds=2\nfighters=0\noutcomes=0\n" +
+                    "events=2\n" +
+                    "event.0.round=1\nevent.0.kind=TELEPORT\nevent.0.fighter=Boss\n" +
+                    "event.1.round=2\nevent.1.kind=NOTE\nevent.1.text=Weiter"
+            ))
+        }.toFightResult()
+        assertEquals(listOf(FightEvent(2, FightEventKind.NOTE, null, text = "Weiter")), withUnknown.events)
+    }
 }

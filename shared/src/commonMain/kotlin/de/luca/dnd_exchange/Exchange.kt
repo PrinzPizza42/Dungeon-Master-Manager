@@ -59,6 +59,18 @@ data class FighterResult(
 /** What the user wants to keep for an entity. [hp] is null if it is unhurt or dead. */
 data class EntityOutcome(val entity: EntityRef, val name: String, val hp: Int?, val isDead: Boolean)
 
+enum class FightEventKind { DAMAGE, HEALING, HP_SET, CONDITION_ADDED, CONDITION_REMOVED, JOINED, LEFT, NOTE }
+
+/**
+ * Something that happened to [fighter], which is only null for a NOTE. [source] did it, null if nobody or [fighter] itself.
+ * [amount] is the damage or healing, for CONDITION_ADDED the duration in turns or null without a limit.
+ * [hp] is the value afterwards, null if unknown. [text] is the condition or the note.
+ */
+data class FightEvent(
+    val round: Int, val kind: FightEventKind, val fighter: String?, val source: String? = null,
+    val amount: Int? = null, val hp: Int? = null, val maxHp: Int? = null, val text: String? = null
+)
+
 /** [projectPath] is the campaign that gets a log, null for none. [endedAt] looks like "2026-12-23T20:15". */
 data class FightResult(
     val name: String,
@@ -67,7 +79,9 @@ data class FightResult(
     val projectPath: String?,
     val notes: String,
     val fighters: List<FighterResult>,
-    val outcomes: List<EntityOutcome>
+    val outcomes: List<EntityOutcome>,
+    val events: List<FightEvent> = emptyList(),
+    val isShortLog: Boolean = false
 )
 
 /** Asks the Dungeon Master Manager to show an entity. [name] is only for the message if the entity is gone. */
@@ -190,6 +204,20 @@ fun FightResult.toProperties(): Properties {
         put("outcome.$index.hp", outcome.hp)
         put("outcome.$index.isDead", outcome.isDead)
     }
+    if (events.isNotEmpty()) {
+        put("events", events.size)
+        events.forEachIndexed { index, event ->
+            put("event.$index.round", event.round)
+            put("event.$index.kind", event.kind)
+            put("event.$index.fighter", event.fighter)
+            put("event.$index.source", event.source)
+            put("event.$index.amount", event.amount)
+            put("event.$index.hp", event.hp)
+            put("event.$index.maxHp", event.maxHp)
+            put("event.$index.text", event.text)
+        }
+    }
+    if (isShortLog) put("isShortLog", true)
     return properties
 }
 
@@ -218,7 +246,26 @@ fun Properties.toFightResult(): FightResult {
                 hp = getProperty("outcome.$index.hp")?.toIntOrNull(),
                 isDead = getProperty("outcome.$index.isDead") == "true"
             )
-        }
+        },
+        events = if (getProperty("events") != null) {
+            (0 until number("events")).mapNotNull { index ->
+                val round = getProperty("event.$index.round")?.toIntOrNull() ?: return@mapNotNull null
+                val kind = getProperty("event.$index.kind")?.let { name -> FightEventKind.entries.find { it.name == name } } ?: return@mapNotNull null
+                val fighter = getProperty("event.$index.fighter")
+                if (fighter == null && kind != FightEventKind.NOTE) return@mapNotNull null
+                FightEvent(
+                    round = round,
+                    kind = kind,
+                    fighter = fighter,
+                    source = getProperty("event.$index.source"),
+                    amount = getProperty("event.$index.amount")?.toIntOrNull(),
+                    hp = getProperty("event.$index.hp")?.toIntOrNull(),
+                    maxHp = getProperty("event.$index.maxHp")?.toIntOrNull(),
+                    text = getProperty("event.$index.text")
+                )
+            }
+        } else emptyList(),
+        isShortLog = getProperty("isShortLog") == "true"
     )
 }
 
