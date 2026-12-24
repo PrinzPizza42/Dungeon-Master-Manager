@@ -538,6 +538,14 @@ interface FightStrings {
     val noSavedTeams: String
     val teamsNotSaved: String
     fun teamsNotRead(backup: String): String
+    val whatHappened: String
+    fun roundNumber(round: Int): String
+    fun damageTaken(amount: Int): String
+    fun healed(amount: Int): String
+    fun conditionAdded(name: String, turns: Int?): String
+    fun conditionRemoved(name: String): String
+    fun joined(name: String): String
+    fun left(name: String): String
 }
 
 interface PdfStrings {

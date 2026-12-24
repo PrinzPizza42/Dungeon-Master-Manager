@@ -533,6 +533,18 @@ object GermanStrings : Strings {
         override val noSavedTeams = "Speichere ein Team, um es in anderen Kämpfen wieder zu verwenden."
         override val teamsNotSaved = "Die gespeicherten Teams konnten nicht gespeichert werden"
         override fun teamsNotRead(backup: String) = "Die gespeicherten Teams konnten nicht gelesen werden. Die alte Datei bleibt als $backup erhalten, wenn du neue speicherst"
+        override val whatHappened = "Verlauf"
+        override fun roundNumber(round: Int) = "Runde $round"
+        override fun damageTaken(amount: Int) = "$amount Schaden"
+        override fun healed(amount: Int) = "$amount geheilt"
+        override fun conditionAdded(name: String, turns: Int?) = when {
+            turns == null || turns <= 0 -> name
+            turns == 1 -> "$name (1 Zug)"
+            else -> "$name ($turns Züge)"
+        }
+        override fun conditionRemoved(name: String) = "nicht mehr $name"
+        override fun joined(name: String) = "$name kommt dazu"
+        override fun left(name: String) = "$name verlässt den Kampf"
     }
 
     override val pdf = object : PdfStrings {

@@ -123,6 +123,11 @@ internal fun FightResult.toMarkdown(entityOf: (EntityRef) -> Entity?): String = 
     } else {
         fighters.forEach(::appendFighter)
     }
+    val eventLog = eventsToMarkdown()
+    if (eventLog.isNotEmpty()) {
+        appendLine()
+        appendLine(eventLog)
+    }
     if (notes.isNotBlank()) {
         appendLine()
         appendLine("## ${strings.fight.logNotes}")
@@ -143,7 +148,7 @@ private fun FighterResult.state(): String? = when {
     else -> hp?.let { strings.fight.hpNow(it.toLong(), maxHp?.toLong()) }
 }
 
-private fun String.oneLine() = replace(Regex("\\s+"), " ").trim()
+internal fun String.oneLine() = replace(Regex("\\s+"), " ").trim()
 
 /** "Dead" or the remaining hit points. Null for the unhurt and for characters. */
 fun Entity.woundText(): String? = when {

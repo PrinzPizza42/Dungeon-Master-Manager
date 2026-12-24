@@ -71,7 +71,7 @@ Short version (`isShortLog`), only the rounds are different:
 
 ## Steps
 
-- [ ] 1. Write the rounds into the log
+- [x] 1. Write the rounds into the log
   - New: `data/FightEventsText.kt`: `internal fun FightResult.eventsToMarkdown(): String`, empty without anything to show. `toMarkdown` in `data/FightResults.kt` puts it before the notes. All names, conditions and notes through `oneLine()`, which has to become internal. An event that gives no text (`HP_SET` without HP) is left out, also its round if nothing else is in it.
   - Texts, in `Strings.kt`, `EnglishStrings.kt`, `GermanStrings.kt`, group `fight`. `hpNow` and `fallen` exist already. Add those for step 2 there.
 

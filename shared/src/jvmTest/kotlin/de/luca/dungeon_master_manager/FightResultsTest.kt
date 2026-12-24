@@ -228,4 +228,32 @@ class FightResultsTest {
             logs.single().readText().trim()
         )
     }
+
+    @Test
+    fun logEndsWithEventsWhenThereAreNoNotes() {
+        val withEvents = result.copy(
+            notes = "",
+            events = listOf(
+                FightEvent(1, FightEventKind.DAMAGE, "Goblin 1", source = "Mira", amount = 7, hp = 0, maxHp = 7)
+            )
+        )
+        receive(withEvents)
+        assertEquals(
+            """
+            # Am Fluss: Teil 1
+            2026-12-23 20:15 · 5 rounds
+
+            ## Participants
+            - @[1]
+            - @[2]: HP 12/40
+            - Goblin 1 (@[3]): fallen
+            - Von Hand
+
+            ## What happened
+            ### Round 1
+            - Mira → Goblin 1: 7 damage, fallen
+            """.trimIndent(),
+            logs.single().readText().trim()
+        )
+    }
 }

@@ -521,6 +521,18 @@ object EnglishStrings : Strings {
         override val noSavedTeams = "Save a team on the board to use it again in other fights."
         override val teamsNotSaved = "The saved teams could not be saved"
         override fun teamsNotRead(backup: String) = "The saved teams could not be read. The old file is kept as $backup if you save new ones"
+        override val whatHappened = "What happened"
+        override fun roundNumber(round: Int) = "Round $round"
+        override fun damageTaken(amount: Int) = "$amount damage"
+        override fun healed(amount: Int) = "$amount healed"
+        override fun conditionAdded(name: String, turns: Int?) = when {
+            turns == null || turns <= 0 -> name
+            turns == 1 -> "$name (1 turn)"
+            else -> "$name ($turns turns)"
+        }
+        override fun conditionRemoved(name: String) = "no longer $name"
+        override fun joined(name: String) = "$name joins the fight"
+        override fun left(name: String) = "$name leaves the fight"
     }
 
     override val pdf = object : PdfStrings {
