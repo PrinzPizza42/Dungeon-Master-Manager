@@ -490,6 +490,7 @@ interface FightStrings {
     val load: String
     val deleteQuestion: String
     val overwriteQuestion: String
+    val discardQuestion: String
     val saveEncounter: String
     val encountersNotSaved: String
     fun encounterSaved(name: String): String

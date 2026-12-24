@@ -54,6 +54,7 @@ internal fun FighterPool(
     markersByEncounter: Map<String, List<FightMarker>>,
     onShowMarker: ((FightMarker) -> Unit)?,
     onLoadEncounter: (PreparedEncounter) -> Unit,
+    askBeforeLoading: Boolean,
     onDeleteEncounter: (PreparedEncounter) -> Unit,
     onStartEncounter: (PreparedEncounter) -> Unit,
     savedTeams: List<SavedTeam>?,
@@ -204,6 +205,7 @@ internal fun FighterPool(
                                 canStart = playersCount > 0 || encounter.found(candidates).isNotEmpty(),
                                 markers = markersByEncounter[encounter.id].orEmpty(),
                                 onShowMarker = onShowMarker,
+                                askBeforeLoading = askBeforeLoading,
                                 onLoad = {
                                     onLoadEncounter(encounter)
                                     onTabChange(PoolTab.FIGHTERS)
@@ -378,6 +380,7 @@ private fun EncounterRow(
     canStart: Boolean,
     markers: List<FightMarker>,
     onShowMarker: ((FightMarker) -> Unit)?,
+    askBeforeLoading: Boolean,
     onLoad: () -> Unit,
     onDelete: () -> Unit,
     onStart: () -> Unit
@@ -411,7 +414,11 @@ private fun EncounterRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                ToolbarButton(strings.fight.load, onClick = onLoad)
+                if (askBeforeLoading) {
+                    ConfirmButton(strings.fight.load, strings.fight.discardQuestion, onLoad)
+                } else {
+                    ToolbarButton(strings.fight.load, onClick = onLoad)
+                }
                 ToolbarButton("⚔ ${strings.fight.start}", enabled = canStart, onClick = onStart)
                 ConfirmButton(strings.common.delete, strings.fight.deleteQuestion, onDelete)
             }

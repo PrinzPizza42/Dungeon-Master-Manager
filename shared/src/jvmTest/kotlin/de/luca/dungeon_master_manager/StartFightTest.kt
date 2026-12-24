@@ -147,6 +147,10 @@ class StartFightTest {
             click("Prepared")
             waitForText("Ambush")
             click("Load")
+            waitForText("Discard changes?")
+            assertTrue(isShown("1 fighter"))
+            System.getenv("SHOTS")?.let { screenshot(File(it, "discard.png")) }
+            click("Discard changes?")
             waitForText("3 fighters")
             click("Start fight")
         }
@@ -392,6 +396,36 @@ class StartFightTest {
             click("📍 cave")
         }
         assertEquals(FightMarker(encounter.id, mapFile.path, "marker-42"), shown)
+    }
+
+    @Test
+    fun loadingAsksOnlyIfChangesWouldBeLost() {
+        val encounters = PreparedEncounters.of(project.path)
+        runBlocking { encounters.load() }
+        encounters.save(PreparedEncounter("Ambush", listOf(PreparedMember("2", name = "Goblin", count = 3))))
+        dialog(listOf(mira, goblin, boss)) {
+            // Who is there stays the same when loading
+            rightClick("Mira", 1)
+            click("Remove")
+            waitForText("0 fighters")
+            click("Prepared")
+            click("Load")
+            waitForText("3 fighters")
+
+            click("Boss", 0)
+            waitForText("4 fighters")
+            click("Prepared")
+            click("Load")
+            waitForText("Discard changes?")
+            assertTrue(isShown("4 fighters"))
+
+            // Saved changes are not lost
+            click("Save for later")
+            waitFor("no question") { !isShown("Discard changes?") }
+            click("Load")
+            waitForText("in teams: 3")
+            assertTrue(isShown("4 fighters"))
+        }
     }
 
     @Test

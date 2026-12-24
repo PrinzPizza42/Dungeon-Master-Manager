@@ -76,7 +76,7 @@ private class FightDraft(name: String, initialPlayers: List<Candidate>) {
     var savedName by mutableStateOf<String?>(null)
     var savedId by mutableStateOf<String?>(null)
 
-    private var cleanSnapshot = snapshot()
+    private var cleanSnapshot by mutableStateOf(snapshot())
 
     fun countOf(candidate: Candidate) = board.countOf(candidate.ref)
 
@@ -93,6 +93,15 @@ private class FightDraft(name: String, initialPlayers: List<Candidate>) {
     }
 
     fun isClean(): Boolean = snapshot() == cleanSnapshot
+
+    /** Loading keeps who is there, so only adding or removing characters loses nothing. */
+    fun wouldLoseChanges(): Boolean {
+        fun DraftSnapshot.withoutCharacters() = copy(encounter = encounter.copy(characterTeam = 0, characterTeams = emptyMap()))
+        val current = snapshot()
+        val cleanTeams = cleanSnapshot.encounter.characterTeams
+        return current.withoutCharacters() != cleanSnapshot.withoutCharacters() ||
+            current.encounter.characterTeams.any { (id, team) -> (cleanTeams[id] ?: team) != team }
+    }
 
     /** Keeps the chosen characters. */
     fun load(encounter: PreparedEncounter, candidates: List<Candidate>) {
@@ -260,6 +269,7 @@ fun StartFightDialog(
                             markersByEncounter = markersByEncounter,
                             onShowMarker = onShowMarker,
                             onLoadEncounter = ::loadEncounter,
+                            askBeforeLoading = draft.wouldLoseChanges(),
                             onDeleteEncounter = { prepared.delete(it.name) },
                             onStartEncounter = ::start,
                             savedTeams = savedTeams.all,

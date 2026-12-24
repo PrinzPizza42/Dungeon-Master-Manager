@@ -485,6 +485,7 @@ object GermanStrings : Strings {
         override val load = "Laden"
         override val deleteQuestion = "Wirklich löschen?"
         override val overwriteQuestion = "Überschreiben?"
+        override val discardQuestion = "Änderungen verwerfen?"
         override val saveEncounter = "Für später speichern"
         override val encountersNotSaved = "Die vorbereiteten Kämpfe konnten nicht gespeichert werden"
         override fun encounterSaved(name: String) = "'$name' wurde gespeichert."

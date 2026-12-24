@@ -473,6 +473,7 @@ object EnglishStrings : Strings {
         override val load = "Load"
         override val deleteQuestion = "Really delete?"
         override val overwriteQuestion = "Overwrite?"
+        override val discardQuestion = "Discard changes?"
         override val saveEncounter = "Save for later"
         override val encountersNotSaved = "The prepared encounters could not be saved"
         override fun encounterSaved(name: String) = "'$name' was saved."
