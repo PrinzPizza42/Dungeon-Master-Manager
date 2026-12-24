@@ -50,11 +50,15 @@ class StartFightTest {
         }
         assertEquals(
             listOf(
-                Participant(EntityRef("1", "/p"), "Liufre", "PC", "#FF0000", 1),
-                Participant(EntityRef("4", null), "Guard", "NPC", "#FF0000", 1),
-                Participant(EntityRef("2", "/p"), "Goblin", "Monster", null, 2)
+                Participant(EntityRef("1", "/p"), "Liufre", "PC", "#FF0000", 1, team = 0),
+                Participant(EntityRef("2", "/p"), "Goblin", "Monster", null, 2, team = 1),
+                Participant(EntityRef("4", null), "Guard", "NPC", "#FF0000", 1, team = 1)
             ),
             started!!.participants
+        )
+        assertEquals(
+            listOf(Team(strings.fight.characterTeam, TEAM_COLORS[0]), Team(strings.fight.enemyTeam, TEAM_COLORS[1])),
+            started!!.teams
         )
         assertTrue(started!!.name.startsWith("Test "))
     }
@@ -269,6 +273,14 @@ class StartFightTest {
         assertEquals(CombatStats(18, 23), result[1].stats)
         val hurt = Fight("x", listOf(fight.participants[0].copy(stats = entered.copy(hp = 2))))
         assertEquals(CombatStats(18, 23, 2, 0), runBlocking { hurt.withSheetValues { sheet } }.participants.single().stats)
+        val split = Fight(
+            "x",
+            listOf(
+                Participant(EntityRef("1", null), "1", "NPC", null, 1, stats = entered, team = 0),
+                Participant(EntityRef("1", null), "1", "NPC", null, 1, stats = entered, team = 1)
+            )
+        )
+        assertEquals(listOf(CombatStats(18, 23), CombatStats(18, 23)), runBlocking { split.withSheetValues { sheet } }.participants.map { it.stats })
         assertTrue(result.drop(2).all { it.stats == entered })
     }
 

@@ -500,6 +500,9 @@ object EnglishStrings : Strings {
         override val again = "Fight again"
         override val markPlanned = "Mark as planned"
         override val finishedNotSaved = "The map marker of the fight could not be updated"
+        override val characterTeam = "Characters"
+        override val enemyTeam = "Enemies"
+        override fun teamName(number: Int) = "Team $number"
     }
 
     override val pdf = object : PdfStrings {

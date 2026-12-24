@@ -17,13 +17,19 @@ import java.nio.file.StandardCopyOption
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
+val TEAM_COLORS = listOf("#3B82F6", "#EF4444", "#22C55E", "#F59E0B", "#A855F7", "#14B8A6", "#EC4899", "#94A3B8")
+
+@Serializable
+data class PreparedTeam(val name: String, val color: String)
+
 /** The path of the project is not saved, so renaming the project breaks nothing. [name] is only for the overview. */
 @Serializable
 data class PreparedMember(
     val entityId: String,
     val isGlobal: Boolean = false,
     val name: String,
-    val count: Int = 1
+    val count: Int = 1,
+    val team: Int = 1
 )
 
 internal fun legacyEncounterId(name: String) = UUID.nameUUIDFromBytes(name.toByteArray()).toString()
@@ -34,11 +40,31 @@ data class PreparedEncounter(
     val name: String,
     val members: List<PreparedMember>,
     val notes: String = "",
-    val id: String = legacyEncounterId(name)
+    val id: String = legacyEncounterId(name),
+    val teams: List<PreparedTeam> = emptyList(),
+    val characterTeam: Int = 0,
+    val characterTeams: Map<String, Int> = emptyMap()
 )
 
+val PreparedEncounter.teamsOrDefault: List<PreparedTeam>
+    get() = teams.ifEmpty {
+        listOf(
+            PreparedTeam(strings.fight.characterTeam, TEAM_COLORS[0]),
+            PreparedTeam(strings.fight.enemyTeam, TEAM_COLORS[1])
+        )
+    }
+
+fun memberText(members: List<PreparedMember>): String = members
+    .groupBy { it.entityId to it.isGlobal }
+    .values
+    .joinToString { group ->
+        val total = group.sumOf { it.count }
+        val name = group.first().name
+        if (total > 1) "$total × $name" else name
+    }
+
 val PreparedEncounter.memberText: String
-    get() = members.joinToString { if (it.count > 1) "${it.count} × ${it.name}" else it.name }
+    get() = memberText(members)
 
 /** The prepared encounters of a project. */
 class PreparedEncounters(projectPath: String) {

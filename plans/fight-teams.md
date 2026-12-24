@@ -142,7 +142,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh StartFightTest CharacterSheetTest AppSettingsFileTest ExchangeTest`
   - Commit: "Remove initiative, it belongs to the Fight Manager"
 
-- [ ] 2. Teams in the data
+- [x] 2. Teams in the data
   - Change: `data/PreparedEncounters.kt`
     ```kotlin
     @Serializable

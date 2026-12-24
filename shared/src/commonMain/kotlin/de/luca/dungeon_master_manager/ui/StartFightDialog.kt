@@ -14,7 +14,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -22,21 +21,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import de.luca.dnd_exchange.CombatStats
-import de.luca.dnd_exchange.EntityRef
 import de.luca.dnd_exchange.Fight
-import de.luca.dnd_exchange.Participant
 import de.luca.dungeon_master_manager.data.FightMarker
 import de.luca.dungeon_master_manager.data.FightRequest
 import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.PreparedEncounter
 import de.luca.dungeon_master_manager.data.PreparedEncounters
-import de.luca.dungeon_master_manager.data.PreparedMember
 import de.luca.dungeon_master_manager.data.findFightMarkers
 import de.luca.dungeon_master_manager.data.memberText
 import de.luca.dungeon_master_manager.data.quotedNames
 import de.luca.dungeon_master_manager.data.woundText
 import de.luca.dungeon_master_manager.i18n.strings
+import de.luca.dungeon_master_manager.ui.fight.Candidate
+import de.luca.dungeon_master_manager.ui.fight.FIGHTER_TYPES
+import de.luca.dungeon_master_manager.ui.fight.TeamBoard
+import de.luca.dungeon_master_manager.ui.fight.found
+import de.luca.dungeon_master_manager.ui.fight.missing
+import de.luca.dungeon_master_manager.ui.fight.toFight
 import de.luca.dungeon_master_manager.ui.pdf.ConfirmButton
 import de.luca.dungeon_master_manager.ui.pdf.ToolbarButton
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
@@ -48,37 +49,23 @@ import java.io.File
 import java.time.LocalDate
 import java.util.UUID
 
-private const val PLAYER = "PC"
-private const val MAX_COUNT = 30
-internal val FIGHTER_TYPES = listOf(PLAYER, "NPC", "Monster")
-
-/** An entity that can fight. [projectPath] is null for global entities. */
-private data class Candidate(val entity: Entity, val projectPath: String?) {
-    val ref = EntityRef(entity.id, projectPath)
-    val isPlayer = entity.type == PLAYER
-    val maxCount get() = if (isPlayer) 1 else MAX_COUNT
-}
-
 /** The fight that is being put together. */
-private class FightDraft(name: String) {
+private class FightDraft(name: String, initialPlayers: List<Candidate>) {
     var name by mutableStateOf(name)
     var notes by mutableStateOf("")
-    val counts = mutableStateMapOf<EntityRef, Int>()
+    val board = TeamBoard(initialPlayers)
 
     /** The prepared encounter this came from. Saving under its name needs no question. */
     var savedName by mutableStateOf<String?>(null)
     var savedId by mutableStateOf<String?>(null)
 
-    fun countOf(candidate: Candidate) = counts[candidate.ref] ?: 0
+    fun countOf(candidate: Candidate) = board.countOf(candidate.ref)
 
-    fun toEncounter(candidates: List<Candidate>) = PreparedEncounter(
-        name = name.trim(),
-        members = candidates.filter { !it.isPlayer && countOf(it) > 0 }.map {
-            PreparedMember(it.entity.id, it.projectPath == null, it.entity.name, countOf(it))
-        },
-        notes = notes.trim(),
-        id = if (name.trim() == savedName) savedId ?: UUID.randomUUID().toString() else UUID.randomUUID().toString()
-    )
+    fun toEncounter(): PreparedEncounter {
+        val trimmed = name.trim()
+        val id = if (trimmed == savedName) savedId ?: UUID.randomUUID().toString() else UUID.randomUUID().toString()
+        return board.toEncounter(id, trimmed, notes)
+    }
 
     /** Keeps the chosen characters. */
     fun load(encounter: PreparedEncounter, candidates: List<Candidate>) {
@@ -86,45 +73,8 @@ private class FightDraft(name: String) {
         savedName = encounter.name
         savedId = encounter.id
         notes = encounter.notes
-        candidates.filterNot { it.isPlayer }.forEach { counts.remove(it.ref) }
-        for ((candidate, member) in encounter.found(candidates)) {
-            counts[candidate.ref] = member.count.coerceIn(1, MAX_COUNT)
-        }
+        board.load(encounter, candidates)
     }
-}
-
-private fun PreparedEncounter.found(candidates: List<Candidate>): List<Pair<Candidate, PreparedMember>> = members.mapNotNull { member ->
-    candidates.find { !it.isPlayer && it.entity.id == member.entityId && (it.projectPath == null) == member.isGlobal }?.to(member)
-}
-
-private fun PreparedEncounter.missing(candidates: List<Candidate>): List<PreparedMember> = members - found(candidates).map { it.second }.toSet()
-
-private fun PreparedEncounter.toFight(players: List<Candidate>, candidates: List<Candidate>, projectPath: String): Fight {
-    fun participant(candidate: Candidate, count: Int): Participant {
-        val entity = candidate.entity
-        return Participant(
-            entity = candidate.ref,
-            name = entity.name,
-            type = entity.type,
-            color = entity.color?.takeIf { it.isNotBlank() }?.let { "#%06X".format(parseEntityColor(it).toArgb() and 0xFFFFFF) },
-            count = count,
-            stats = CombatStats(
-                armorClass = entity.armorClass?.toInt(),
-                maxHp = entity.maxHp?.toInt(),
-                // Several creatures cannot share the wounds of one entity, and someone dead who fights again starts afresh
-                hp = entity.hp?.toInt().takeIf { !candidate.isPlayer && count == 1 && entity.isDead != 1L }
-            )
-        )
-    }
-    return Fight(
-        name = name,
-        participants = players.map { participant(it, 1) } +
-            found(candidates).map { (candidate, member) ->
-                participant(candidate, member.count.coerceIn(1, MAX_COUNT))
-            },
-        notes = notes,
-        projectPath = projectPath
-    )
 }
 
 /** Lets the user choose who fights, or start a prepared encounter. The characters of the campaign are already selected. */
@@ -145,9 +95,7 @@ fun StartFightDialog(
             .sortedWith(compareBy({ FIGHTER_TYPES.indexOf(it.entity.type) }, { it.entity.name.lowercase() }))
     }
     val draft = remember {
-        FightDraft("$projectName ${LocalDate.now()}").apply {
-            candidates.filter { it.isPlayer && it.projectPath != null }.forEach { counts[it.ref] = 1 }
-        }
+        FightDraft("$projectName ${LocalDate.now()}", candidates.filter { it.isPlayer && it.projectPath != null })
     }
     val prepared = remember(projectPath) { PreparedEncounters.of(projectPath) }
     fun loadEncounter(encounter: PreparedEncounter) {
@@ -233,10 +181,27 @@ fun StartFightDialog(
                         shown.groupBy { it.entity.type }.forEach { (type, ofType) ->
                             item(key = type) { SectionTitle(strings.entities.typeName(type)) }
                             items(ofType, key = { "${it.projectPath}/${it.entity.id}" }) { candidate ->
+                                val current = draft.countOf(candidate)
                                 CandidateRow(
                                     candidate = candidate,
-                                    count = draft.countOf(candidate),
-                                    onCount = { draft.counts[candidate.ref] = it }
+                                    count = current,
+                                    onCount = { newCount ->
+                                        val teamId = if (candidate.isPlayer) {
+                                            draft.board.teams.first().id
+                                        } else {
+                                            (draft.board.teams.getOrNull(1) ?: draft.board.teams.first()).id
+                                        }
+                                        if (newCount > current) {
+                                            draft.board.add(candidate, teamId)
+                                        } else if (newCount < current) {
+                                            val sourceTeam = draft.board.teams.find { it.id == teamId && it.entries.any { e -> e.candidate.ref == candidate.ref } }
+                                                ?: draft.board.teams.lastOrNull { it.entries.any { e -> e.candidate.ref == candidate.ref } }
+                                            if (sourceTeam != null) {
+                                                val entryCount = sourceTeam.entries.first { it.candidate.ref == candidate.ref }.count
+                                                draft.board.setCount(candidate.ref, sourceTeam.id, entryCount - (current - newCount))
+                                            }
+                                        }
+                                    }
                                 )
                             }
                         }
@@ -253,7 +218,7 @@ fun StartFightDialog(
                     val name = draft.name.trim()
                     if (name.isNotEmpty() && prepared.all != null && fighterCount > players.size) {
                         fun save(id: String? = null) {
-                            val encounter = draft.toEncounter(candidates).let { if (id != null) it.copy(id = id) else it }
+                            val encounter = draft.toEncounter().let { if (id != null) it.copy(id = id) else it }
                             val saved = prepared.save(encounter) ?: return
                             draft.savedName = saved.name
                             draft.savedId = saved.id
@@ -277,7 +242,7 @@ fun StartFightDialog(
                     }
                     TextButton(onClick = onDismiss) { Text(strings.common.cancel, color = GrimoireColors.ParchmentMuted) }
                     Button(
-                        onClick = { start(draft.toEncounter(candidates).let { it.copy(name = it.name.ifBlank { projectName }) }) },
+                        onClick = { start(draft.toEncounter().let { it.copy(name = it.name.ifBlank { projectName }) }) },
                         enabled = fighterCount > 0,
                         colors = ButtonDefaults.buttonColors(containerColor = GrimoireColors.GoldPrimary, contentColor = GrimoireColors.Background),
                         shape = RoundedCornerShape(6.dp)

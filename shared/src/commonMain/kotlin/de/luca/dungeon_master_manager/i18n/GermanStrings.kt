@@ -512,6 +512,9 @@ object GermanStrings : Strings {
         override val again = "Nochmal kämpfen"
         override val markPlanned = "Als geplant markieren"
         override val finishedNotSaved = "Der Marker des Kampfes konnte nicht aktualisiert werden"
+        override val characterTeam = "Charaktere"
+        override val enemyTeam = "Gegner"
+        override fun teamName(number: Int) = "Team $number"
     }
 
     override val pdf = object : PdfStrings {

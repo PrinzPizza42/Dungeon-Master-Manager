@@ -517,6 +517,9 @@ interface FightStrings {
     val again: String
     val markPlanned: String
     val finishedNotSaved: String
+    val characterTeam: String
+    val enemyTeam: String
+    fun teamName(number: Int): String
 }
 
 interface PdfStrings {

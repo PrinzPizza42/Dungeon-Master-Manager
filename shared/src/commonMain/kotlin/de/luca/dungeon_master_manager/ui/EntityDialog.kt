@@ -1,5 +1,6 @@
 package de.luca.dungeon_master_manager.ui
 
+import de.luca.dungeon_master_manager.ui.fight.FIGHTER_TYPES
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
