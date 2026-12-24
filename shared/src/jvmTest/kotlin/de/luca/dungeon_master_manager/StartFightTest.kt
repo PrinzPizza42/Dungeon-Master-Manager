@@ -88,7 +88,7 @@ class StartFightTest {
     private fun saved() = runBlocking { PreparedEncounters(project.path).apply { load() }.all!! }
 
     private val mira = entity("1", "Mira", "PC")
-    private val goblin = entity("2", "Goblin", "Monster").copy(initiativeBonus = 2, maxHp = 7, armorClass = 15)
+    private val goblin = entity("2", "Goblin", "Monster").copy(maxHp = 7, armorClass = 15)
     private val boss = entity("3", "Boss", "Monster")
 
     @Test
@@ -96,10 +96,6 @@ class StartFightTest {
         dialog(listOf(mira, goblin, boss)) {
             click("More", 2) // Order: Mira, Boss, Goblin
             click("More", 2)
-            click("Everyone else")
-            click("Initiative: Enter myself ▾", 1)
-            click("Roll each")
-            click("Advantage")
             click("Notes for the Fight Manager")
             type("Trap")
             System.getenv("SHOTS")?.let { screenshot(File(it, "rules.png")) }
@@ -120,9 +116,6 @@ class StartFightTest {
         assertEquals("Trap", fight.notes)
         assertEquals(encounter.name, fight.name)
         assertEquals(listOf("Liufre", "Mira", "Goblin"), fight.participants.map { it.name })
-        assertEquals(InitiativeRule(), fight.participants[0].rule)
-        assertEquals(InitiativeRule(InitiativeMode.ROLL_EACH, roll = RollKind.ADVANTAGE, modifier = 5), fight.participants[2].rule)
-        assertEquals(2, fight.participants[2].initiativeBonus)
         assertEquals(CombatStats(armorClass = 15, maxHp = 7), fight.participants[2].stats)
     }
 
@@ -177,6 +170,39 @@ class StartFightTest {
     }
 
     @Test
+    fun oldEncountersWithInitiativeSettingsStillLoad() {
+        File(project, ".encounters.json").writeText(
+            """
+            [
+              {
+                "name": "River Ambush",
+                "members": [
+                  {
+                    "entityId": "2",
+                    "isGlobal": false,
+                    "name": "Goblin",
+                    "count": 3,
+                    "rule": { "mode": "ROLL_EACH", "fixedValue": 20, "roll": "ADVANTAGE", "modifier": 2, "alwaysFirst": false }
+                  }
+                ],
+                "playerRule": { "mode": "MANUAL", "fixedValue": 20, "roll": "NORMAL", "modifier": 0, "alwaysFirst": false },
+                "ambush": "ENEMIES",
+                "ambushBonus": 5,
+                "notes": "Bridge",
+                "id": "enc-1"
+              }
+            ]
+            """.trimIndent()
+        )
+        val loaded = saved().single()
+        assertEquals("River Ambush", loaded.name)
+        assertEquals("Bridge", loaded.notes)
+        assertEquals("enc-1", loaded.id)
+        assertEquals(listOf(PreparedMember("2", false, "Goblin", 3)), loaded.members)
+        assertTrue(NotificationCenter.notifications.value.isEmpty())
+    }
+
+    @Test
     fun olderDatabasesGetTheBonusAndOtherEditsKeepIt() {
         java.sql.DriverManager.getConnection("jdbc:sqlite:${File(project, ".entities.db").path}").use {
             it.createStatement().execute("CREATE TABLE Entity (id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, color TEXT, notesFilePath TEXT, imageFilePath TEXT, pdfFilePath TEXT)")
@@ -184,13 +210,12 @@ class StartFightTest {
         }
         try {
             val queries = DatabaseHelper.getProjectDatabase(project.path).entityQueries
-            assertNull(queries.selectById("1").executeAsOne().initiativeBonus)
             queries.updateEntity("Goblin", "Monster", null, null, null, "1")
-            queries.updateCombatValues(3, 7, null, "1")
+            queries.updateCombatValues(7, null, "1")
             queries.updateEntity("Grom", "Monster", null, null, null, "1")
             queries.updateWounds(4, 1, "1")
             assertEquals(4L to 1L, queries.selectById("1").executeAsOne().let { it.hp to it.isDead })
-            assertEquals(listOf("Grom", 3L, 7L, null), queries.selectById("1").executeAsOne().let { listOf(it.name, it.initiativeBonus, it.maxHp, it.armorClass) })
+            assertEquals(listOf("Grom", 7L, null), queries.selectById("1").executeAsOne().let { listOf(it.name, it.maxHp, it.armorClass) })
         } finally {
             DatabaseHelper.closeProjectDatabase(project.path)
         }
@@ -200,18 +225,18 @@ class StartFightTest {
     fun theValuesAreEditedWithTheEntity() {
         val database = DatabaseHelper.getProjectDatabase(project.path)
         try {
-            database.entityQueries.insertEntity("2", "Goblin", "Monster", red, null, null, null, 2, null, null)
+            database.entityQueries.insertEntity("2", "Goblin", "Monster", red, null, null, null, null, null)
             UiDriver.run(1000, 900, {
                 EntityManagerDialog(rememberEntityViewModel(project.path), onDismiss = {}, projectPath = project.path)
             }) {
                 click("Edit")
-                waitForText("Initiative bonus")
+                waitForText("Max HP")
                 click("Max HP")
                 type("7")
                 click("HP now")
                 type("3")
                 click("Save")
-                waitFor("saving") { database.entityQueries.selectById("2").executeAsOne().let { it.maxHp == 7L && it.initiativeBonus == 2L && it.armorClass == null && it.hp == 3L && it.isDead == null } }
+                waitFor("saving") { database.entityQueries.selectById("2").executeAsOne().let { it.maxHp == 7L && it.armorClass == null && it.hp == 3L && it.isDead == null } }
                 waitForText("HP 3/7")
                 click("Edit")
                 click("Dead")
@@ -238,13 +263,13 @@ class StartFightTest {
         val damaged = File(root, "damaged.pdf").also { it.writeText("no pdf") }
         val files = mapOf("1" to sheet, "2" to sheet, "3" to other, "4" to damaged, "5" to File(root, "missing.pdf"))
         val entered = CombatStats(armorClass = 10, maxHp = 11)
-        val fight = Fight("x", files.keys.map { Participant(EntityRef(it, null), it, "PC", null, if (it == "2") 3 else 1, 1, stats = entered) })
+        val fight = Fight("x", files.keys.map { Participant(EntityRef(it, null), it, "PC", null, if (it == "2") 3 else 1, stats = entered) })
         val result = runBlocking { fight.withSheetValues { files[it.entityId] } }.participants
-        assertEquals(CombatStats(18, 23, 9, 5) to 4, result[0].let { it.stats to it.initiativeBonus })
+        assertEquals(CombatStats(18, 23, 9, 5), result[0].stats)
         assertEquals(CombatStats(18, 23), result[1].stats)
         val hurt = Fight("x", listOf(fight.participants[0].copy(stats = entered.copy(hp = 2))))
         assertEquals(CombatStats(18, 23, 2, 0), runBlocking { hurt.withSheetValues { sheet } }.participants.single().stats)
-        assertTrue(result.drop(2).all { it.stats == entered && it.initiativeBonus == 1 })
+        assertTrue(result.drop(2).all { it.stats == entered })
     }
 
     @Test

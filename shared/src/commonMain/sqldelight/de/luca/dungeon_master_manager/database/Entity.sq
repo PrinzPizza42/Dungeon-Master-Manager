@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS Entity (
     notesFilePath TEXT,
     imageFilePath TEXT,
     pdfFilePath TEXT,
+    -- Unused; kept so older versions can still open the campaign
     initiativeBonus INTEGER,
     maxHp INTEGER,
     armorClass INTEGER,
@@ -23,8 +24,8 @@ selectByType:
 SELECT * FROM Entity WHERE type = ?;
 
 insertEntity:
-INSERT INTO Entity(id, name, type, color, notesFilePath, imageFilePath, pdfFilePath, initiativeBonus, maxHp, armorClass)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO Entity(id, name, type, color, notesFilePath, imageFilePath, pdfFilePath, maxHp, armorClass)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateEntity:
 UPDATE Entity
@@ -33,7 +34,7 @@ WHERE id = ?;
 
 updateCombatValues:
 UPDATE Entity
-SET initiativeBonus = ?, maxHp = ?, armorClass = ?
+SET maxHp = ?, armorClass = ?
 WHERE id = ?;
 
 updateWounds:

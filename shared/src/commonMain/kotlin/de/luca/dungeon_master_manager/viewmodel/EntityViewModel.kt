@@ -30,7 +30,7 @@ import java.io.File
 import java.util.UUID
 
 /** The values of an entity for fights. Null where nothing was entered. */
-data class CombatValues(val initiativeBonus: Long?, val maxHp: Long?, val armorClass: Long?, val hp: Long? = null, val isDead: Boolean = false)
+data class CombatValues(val maxHp: Long?, val armorClass: Long?, val hp: Long? = null, val isDead: Boolean = false)
 
 class EntityViewModel(private val projectPath: String?, private val viewModel: ProjectEditorViewModel?) : ViewModel() {
 
@@ -88,7 +88,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
     fun addEntity(isGlobal: Boolean, name: String, type: String, color: String?, notesFilePath: String?, imageFilePath: String? = null, combat: CombatValues? = null) {
         launchWrite(strings.entities.notCreated(name)) {
             val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
-            db.entityQueries.insertEntity(UUID.randomUUID().toString(), name, type, color, notesFilePath, imageFilePath, null, combat?.initiativeBonus, combat?.maxHp, combat?.armorClass)
+            db.entityQueries.insertEntity(UUID.randomUUID().toString(), name, type, color, notesFilePath, imageFilePath, null, combat?.maxHp, combat?.armorClass)
             viewModel?.loadEntityColors()
         }
     }
@@ -100,7 +100,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
             db.transaction {
                 db.entityQueries.updateEntity(name, type, color, notesFilePath, imageFilePath, id)
                 if (combat != null) {
-                    db.entityQueries.updateCombatValues(combat.initiativeBonus, combat.maxHp, combat.armorClass, id)
+                    db.entityQueries.updateCombatValues(combat.maxHp, combat.armorClass, id)
                     db.entityQueries.updateWounds(combat.hp.takeUnless { combat.isDead }, if (combat.isDead) 1 else null, id)
                 }
             }
@@ -293,7 +293,7 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
 
             val destDb = if (toGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
             val copyId = UUID.randomUUID().toString()
-            destDb.entityQueries.insertEntity(copyId, entity.name, entity.type, entity.color, targetNotesPath, targetImagePath, targetPdfPath, entity.initiativeBonus, entity.maxHp, entity.armorClass)
+            destDb.entityQueries.insertEntity(copyId, entity.name, entity.type, entity.color, targetNotesPath, targetImagePath, targetPdfPath, entity.maxHp, entity.armorClass)
             destDb.entityQueries.updateWounds(entity.hp, entity.isDead, copyId)
             // The copy is on the other tab, so nothing else shows that it worked
             NotificationCenter.success(

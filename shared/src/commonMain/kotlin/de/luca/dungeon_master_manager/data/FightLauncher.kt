@@ -46,7 +46,6 @@ suspend fun Fight.withSheetValues(sheetOf: (EntityRef) -> File?): Fight = copy(p
             CombatStats(sheet.armorClass ?: stats.armorClass, sheet.maxHp ?: stats.maxHp, stats.hp ?: sheet.hp, if (stats.hp == null) sheet.tempHp else 0)
         } else {
             CombatStats(sheet.armorClass ?: stats.armorClass, sheet.maxHp ?: stats.maxHp)
-        },
-        initiativeBonus = sheet.initiative ?: participant.initiativeBonus
+        }
     )
 })

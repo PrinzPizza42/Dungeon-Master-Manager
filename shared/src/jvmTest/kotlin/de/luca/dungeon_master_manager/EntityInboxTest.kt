@@ -15,8 +15,8 @@ class EntityInboxTest {
     @BeforeTest
     fun setUp() {
         DatabaseHelper.getProjectDatabase(project.path).entityQueries.run {
-            insertEntity("1", "Goblin", "Monster", null, "one.md", null, null, null, null, null)
-            insertEntity("2", "Goblin", "Monster", null, "two.md", null, null, null, null, null)
+            insertEntity("1", "Goblin", "Monster", null, "one.md", null, null, null, null)
+            insertEntity("2", "Goblin", "Monster", null, "two.md", null, null, null, null)
         }
         File(project, "one.md").writeText("# first text") // Headings are listed beside the editor
         File(project, "two.md").writeText("# second text")

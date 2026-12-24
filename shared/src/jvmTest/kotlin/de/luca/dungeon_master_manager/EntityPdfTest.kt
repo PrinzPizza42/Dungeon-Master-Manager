@@ -37,7 +37,7 @@ class EntityPdfTest {
     }
 
     private fun insert(id: String, name: String = "Liufre") = DatabaseHelper.getProjectDatabase(project.path)
-        .entityQueries.insertEntity(id, name, "PC", null, null, null, null, null, null, null)
+        .entityQueries.insertEntity(id, name, "PC", null, null, null, null, null, null)
 
     private fun entity(id: String): Entity =
         DatabaseHelper.getProjectDatabase(project.path).entityQueries.selectById(id).executeAsOne()

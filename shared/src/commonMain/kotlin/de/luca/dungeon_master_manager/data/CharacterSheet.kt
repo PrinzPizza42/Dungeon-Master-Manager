@@ -5,7 +5,6 @@ data class SpellSlots(val level: Int, val total: Int, val used: Int)
 /** The values of a character sheet that matter during a fight. Null where the sheet is empty. */
 data class SheetValues(
     val armorClass: Int?,
-    val initiative: Int?,
     val maxHp: Int?,
     /** An empty field counts as unhurt. */
     val hp: Int?,
@@ -28,7 +27,6 @@ class SheetTemplate private constructor(
 ) {
     fun read(fields: Map<String, String>) = SheetValues(
         armorClass = numberIn(fields[armorClass]),
-        initiative = numberIn(fields[initiative]),
         maxHp = numberIn(fields[maxHp]),
         hp = numberIn(fields[hp].orEmpty().ifBlank { fields[maxHp] }),
         tempHp = numberIn(fields[tempHp]) ?: 0,

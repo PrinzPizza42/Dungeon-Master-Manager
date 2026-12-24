@@ -68,10 +68,6 @@ object AppSettingsRepository {
         updateSettings { it.copy(pdfProgramPath = path) }
     }
 
-    suspend fun setAmbushBonus(bonus: Int) {
-        updateSettings { it.copy(ambushBonus = bonus) }
-    }
-
     fun getShortcut(actionId: String): String {
         return _settings.value.shortcuts[actionId]
             ?: KeybindingRegistry.ALL.find { it.id == actionId }?.defaultShortcut

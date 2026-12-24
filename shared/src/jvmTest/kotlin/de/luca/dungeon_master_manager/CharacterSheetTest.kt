@@ -15,9 +15,8 @@ class CharacterSheetTest {
     @Test
     fun valuesAreRead() {
         val values = sheet.read(fields)
-        assertEquals(listOf(18, 4, 23, 23, 0), listOf(values.armorClass, values.initiative, values.maxHp, values.hp, values.tempHp))
+        assertEquals(listOf(18, 23, 23, 0), listOf(values.armorClass, values.maxHp, values.hp, values.tempHp))
         assertEquals(listOf(SpellSlots(1, 4, 0), SpellSlots(2, 3, 1)), values.slots)
-        assertEquals(-1, sheet.read(fields + ("Initiative" to "– 1")).initiative)
     }
 
     @Test

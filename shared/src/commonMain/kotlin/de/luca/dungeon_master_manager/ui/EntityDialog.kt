@@ -626,7 +626,6 @@ fun CreateEntityDialog(
     var color by remember { mutableStateOf(initialEntity?.color ?: Color.Red.value.toString()) }
     var notesPath by remember { mutableStateOf(initialEntity?.notesFilePath ?: "") }
     var imagePath by remember { mutableStateOf<String?>(initialEntity?.imageFilePath) }
-    var initiativeBonus by remember { mutableStateOf(initialEntity?.initiativeBonus?.toString().orEmpty()) }
     var maxHp by remember { mutableStateOf(initialEntity?.maxHp?.toString().orEmpty()) }
     var armorClass by remember { mutableStateOf(initialEntity?.armorClass?.toString().orEmpty()) }
     var hp by remember { mutableStateOf(initialEntity?.hp?.toString().orEmpty()) }
@@ -658,7 +657,6 @@ fun CreateEntityDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         EntityTextField(maxHp, { maxHp = it.filter(Char::isDigit).take(4) }, strings.fight.maxHp, Modifier.weight(1f))
                         EntityTextField(armorClass, { armorClass = it.filter(Char::isDigit).take(2) }, strings.fight.armorClass, Modifier.weight(1f))
-                        EntityTextField(initiativeBonus, { initiativeBonus = numberInput(it) }, strings.fight.initiativeBonus, Modifier.weight(1f))
                     }
                     // The players keep track of their characters themselves
                     if (initialEntity != null && type != "PC") {
@@ -796,7 +794,7 @@ fun CreateEntityDialog(
             Button(
                 onClick = {
                     if (name.isNotBlank()) {
-                        onCreate(name, type, color, notesPath, imagePath, CombatValues(initiativeBonus.toLongOrNull(), maxHp.toLongOrNull(), armorClass.toLongOrNull(), hp.toLongOrNull(), isDead))
+                        onCreate(name, type, color, notesPath, imagePath, CombatValues(maxHp.toLongOrNull(), armorClass.toLongOrNull(), hp.toLongOrNull(), isDead))
                     }
                 },
                 colors = ButtonDefaults.buttonColors(

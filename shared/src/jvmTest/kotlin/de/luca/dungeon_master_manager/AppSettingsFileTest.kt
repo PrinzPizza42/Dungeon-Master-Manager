@@ -65,4 +65,13 @@ class AppSettingsFileTest {
         repeat(2) { assertFails { settings.write(AppSettings()) } }
         assertEquals("damaged", file.readText())
     }
+
+    @Test
+    fun oldSettingsWithAmbushBonusStillLoad() {
+        file.writeText("""{ "editorFontSize": 20, "ambushBonus": 7, "isBatterySaverMode": true }""")
+        val settings = AppSettingsFile(file).read()
+        assertEquals(20, settings.editorFontSize)
+        assertTrue(settings.isBatterySaverMode)
+        assertTrue(NotificationCenter.notifications.value.isEmpty())
+    }
 }

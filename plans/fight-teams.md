@@ -126,7 +126,7 @@ Colors, in this order: `#3B82F6`, `#EF4444`, `#22C55E`, `#F59E0B`, `#A855F7`, `#
 
 Each step compiles, is tested and gets its own commit.
 
-- [ ] 1. Remove initiative
+- [x] 1. Remove initiative
   - `ui/StartFightDialog.kt`: remove `AmbushRow`, `RuleEditor`, `modeName`, `rollName`, `summaryOf`, `signed`, `isRolled`, `NumberField`, `Choice`, `numberInput`, and the rules in `FightDraft`, `toFight` and `CandidateRow`.
   - `data/PreparedEncounters.kt`: remove `AmbushSide`, `PreparedRule`, `PreparedMember.rule`, `playerRule`, `ambush`, `ambushBonus`. Old files still load, because the file is read with `ignoreUnknownKeys`.
   - `data/AppSettings.kt`, `data/AppSettingsRepository.kt`: remove `ambushBonus` and `setAmbushBonus`.

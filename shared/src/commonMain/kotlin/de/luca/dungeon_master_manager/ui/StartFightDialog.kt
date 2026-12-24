@@ -25,33 +25,25 @@ import androidx.compose.ui.window.DialogProperties
 import de.luca.dnd_exchange.CombatStats
 import de.luca.dnd_exchange.EntityRef
 import de.luca.dnd_exchange.Fight
-import de.luca.dnd_exchange.InitiativeMode
-import de.luca.dnd_exchange.InitiativeRule
 import de.luca.dnd_exchange.Participant
-import de.luca.dnd_exchange.RollKind
-import de.luca.dungeon_master_manager.data.AmbushSide
-import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.FightMarker
 import de.luca.dungeon_master_manager.data.FightRequest
 import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.PreparedEncounter
 import de.luca.dungeon_master_manager.data.PreparedEncounters
 import de.luca.dungeon_master_manager.data.PreparedMember
-import de.luca.dungeon_master_manager.data.PreparedRule
 import de.luca.dungeon_master_manager.data.findFightMarkers
 import de.luca.dungeon_master_manager.data.memberText
 import de.luca.dungeon_master_manager.data.quotedNames
 import de.luca.dungeon_master_manager.data.woundText
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.pdf.ConfirmButton
-import de.luca.dungeon_master_manager.ui.pdf.SmallField
 import de.luca.dungeon_master_manager.ui.pdf.ToolbarButton
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import de.luca.dungeon_master_manager.ui.theme.parseEntityColor
 import de.luca.dungeonmastermanager.database.Entity
-import kotlinx.coroutines.launch
 import java.io.File
 import java.time.LocalDate
 import java.util.UUID
@@ -68,14 +60,10 @@ private data class Candidate(val entity: Entity, val projectPath: String?) {
 }
 
 /** The fight that is being put together. */
-private class FightDraft(name: String, ambushBonus: Int) {
+private class FightDraft(name: String) {
     var name by mutableStateOf(name)
     var notes by mutableStateOf("")
     val counts = mutableStateMapOf<EntityRef, Int>()
-    val rules = mutableStateMapOf<EntityRef, InitiativeRule>()
-    var playerRule by mutableStateOf(InitiativeRule())
-    var ambush by mutableStateOf<AmbushSide?>(null)
-    var ambushBonus by mutableStateOf(ambushBonus)
 
     /** The prepared encounter this came from. Saving under its name needs no question. */
     var savedName by mutableStateOf<String?>(null)
@@ -86,11 +74,8 @@ private class FightDraft(name: String, ambushBonus: Int) {
     fun toEncounter(candidates: List<Candidate>) = PreparedEncounter(
         name = name.trim(),
         members = candidates.filter { !it.isPlayer && countOf(it) > 0 }.map {
-            PreparedMember(it.entity.id, it.projectPath == null, it.entity.name, countOf(it), PreparedRule(rules[it.ref] ?: InitiativeRule()))
+            PreparedMember(it.entity.id, it.projectPath == null, it.entity.name, countOf(it))
         },
-        playerRule = PreparedRule(playerRule),
-        ambush = ambush,
-        ambushBonus = ambushBonus,
         notes = notes.trim(),
         id = if (name.trim() == savedName) savedId ?: UUID.randomUUID().toString() else UUID.randomUUID().toString()
     )
@@ -101,14 +86,9 @@ private class FightDraft(name: String, ambushBonus: Int) {
         savedName = encounter.name
         savedId = encounter.id
         notes = encounter.notes
-        playerRule = encounter.playerRule.toRule()
-        ambush = encounter.ambush
-        ambushBonus = encounter.ambushBonus
         candidates.filterNot { it.isPlayer }.forEach { counts.remove(it.ref) }
-        rules.clear()
         for ((candidate, member) in encounter.found(candidates)) {
             counts[candidate.ref] = member.count.coerceIn(1, MAX_COUNT)
-            rules[candidate.ref] = member.rule.toRule()
         }
     }
 }
@@ -120,8 +100,7 @@ private fun PreparedEncounter.found(candidates: List<Candidate>): List<Pair<Cand
 private fun PreparedEncounter.missing(candidates: List<Candidate>): List<PreparedMember> = members - found(candidates).map { it.second }.toSet()
 
 private fun PreparedEncounter.toFight(players: List<Candidate>, candidates: List<Candidate>, projectPath: String): Fight {
-    fun InitiativeRule.withAmbush(side: AmbushSide) = if (ambush == side) copy(modifier = modifier + ambushBonus) else this
-    fun participant(candidate: Candidate, count: Int, rule: InitiativeRule): Participant {
+    fun participant(candidate: Candidate, count: Int): Participant {
         val entity = candidate.entity
         return Participant(
             entity = candidate.ref,
@@ -129,8 +108,6 @@ private fun PreparedEncounter.toFight(players: List<Candidate>, candidates: List
             type = entity.type,
             color = entity.color?.takeIf { it.isNotBlank() }?.let { "#%06X".format(parseEntityColor(it).toArgb() and 0xFFFFFF) },
             count = count,
-            initiativeBonus = entity.initiativeBonus?.toInt() ?: 0,
-            rule = rule,
             stats = CombatStats(
                 armorClass = entity.armorClass?.toInt(),
                 maxHp = entity.maxHp?.toInt(),
@@ -141,9 +118,9 @@ private fun PreparedEncounter.toFight(players: List<Candidate>, candidates: List
     }
     return Fight(
         name = name,
-        participants = players.map { participant(it, 1, playerRule.toRule().withAmbush(AmbushSide.PLAYERS)) } +
+        participants = players.map { participant(it, 1) } +
             found(candidates).map { (candidate, member) ->
-                participant(candidate, member.count.coerceIn(1, MAX_COUNT), member.rule.toRule().withAmbush(AmbushSide.ENEMIES))
+                participant(candidate, member.count.coerceIn(1, MAX_COUNT))
             },
         notes = notes,
         projectPath = projectPath
@@ -162,14 +139,13 @@ fun StartFightDialog(
     request: FightRequest = FightRequest(),
     onShowMarker: ((FightMarker) -> Unit)? = null
 ) {
-    val scope = rememberCoroutineScope()
     val candidates = remember(projectEntities, globalEntities, projectPath) {
         (projectEntities.map { Candidate(it, projectPath) } + globalEntities.map { Candidate(it, null) })
             .filter { it.entity.type in FIGHTER_TYPES }
             .sortedWith(compareBy({ FIGHTER_TYPES.indexOf(it.entity.type) }, { it.entity.name.lowercase() }))
     }
     val draft = remember {
-        FightDraft("$projectName ${LocalDate.now()}", AppSettingsRepository.settings.value.ambushBonus).apply {
+        FightDraft("$projectName ${LocalDate.now()}").apply {
             candidates.filter { it.isPlayer && it.projectPath != null }.forEach { counts[it.ref] = 1 }
         }
     }
@@ -224,7 +200,6 @@ fun StartFightDialog(
                         FightTextField(query, { query = it }, strings.fight.search, Modifier.weight(1f))
                     }
                     FightTextField(draft.notes, { draft.notes = it }, strings.fight.notes, Modifier.fillMaxWidth(), maxLines = 3)
-                    AmbushRow(draft) { bonus -> scope.launch { AppSettingsRepository.setAmbushBonus(bonus) } }
                 }
                 GrimoireDivider()
 
@@ -257,16 +232,11 @@ fun StartFightDialog(
                         }
                         shown.groupBy { it.entity.type }.forEach { (type, ofType) ->
                             item(key = type) { SectionTitle(strings.entities.typeName(type)) }
-                            if (type == PLAYER && players.isNotEmpty()) {
-                                item(key = "playerRule") { RuleEditor(draft.playerRule) { draft.playerRule = it } }
-                            }
                             items(ofType, key = { "${it.projectPath}/${it.entity.id}" }) { candidate ->
                                 CandidateRow(
                                     candidate = candidate,
                                     count = draft.countOf(candidate),
-                                    onCount = { draft.counts[candidate.ref] = it },
-                                    rule = draft.rules[candidate.ref] ?: InitiativeRule(),
-                                    onRule = { draft.rules[candidate.ref] = it }
+                                    onCount = { draft.counts[candidate.ref] = it }
                                 )
                             }
                         }
@@ -330,27 +300,6 @@ private fun SectionTitle(text: String) = Text(
     modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
 )
 
-@Composable
-private fun AmbushRow(draft: FightDraft, onBonusChosen: (Int) -> Unit) {
-    Row(
-        modifier = Modifier.height(30.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text(strings.fight.ambushBy, fontSize = 13.sp, color = GrimoireColors.ParchmentMuted)
-        Choice(strings.fight.nobody, draft.ambush == null) { draft.ambush = null }
-        Choice(strings.fight.enemies, draft.ambush == AmbushSide.ENEMIES) { draft.ambush = AmbushSide.ENEMIES }
-        Choice(strings.fight.players, draft.ambush == AmbushSide.PLAYERS) { draft.ambush = AmbushSide.PLAYERS }
-        if (draft.ambush != null) {
-            Text(strings.fight.modifier, fontSize = 13.sp, color = GrimoireColors.ParchmentMuted)
-            NumberField(draft.ambushBonus) {
-                draft.ambushBonus = it
-                onBonusChosen(it)
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EncounterRow(
@@ -397,139 +346,50 @@ private fun EncounterRow(
 }
 
 @Composable
-private fun CandidateRow(candidate: Candidate, count: Int, onCount: (Int) -> Unit, rule: InitiativeRule, onRule: (InitiativeRule) -> Unit) {
+private fun CandidateRow(candidate: Candidate, count: Int, onCount: (Int) -> Unit) {
     val entity = candidate.entity
     GrimoireCard(
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
         borderColor = if (count > 0) GrimoireColors.GoldPrimary else null
     ) {
-        Column {
-            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(16.dp)
-                        .background(parseEntityColor(entity.color), RoundedCornerShape(3.dp))
-                        .border(1.dp, GrimoireColors.BorderBronze, RoundedCornerShape(3.dp))
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    entity.name,
-                    color = GrimoireColors.ParchmentLight,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                val wounds = entity.woundText()
-                if (wounds != null) {
-                    Text(wounds, style = MaterialTheme.typography.bodySmall, color = GrimoireColors.CrimsonError, modifier = Modifier.padding(start = 8.dp))
-                }
-                val stats = strings.fight.stats(entity.maxHp.takeIf { wounds == null }, entity.armorClass)
-                if (stats.isNotEmpty()) {
-                    Text(stats, style = MaterialTheme.typography.bodySmall, color = GrimoireColors.ParchmentMuted, modifier = Modifier.padding(horizontal = 8.dp))
-                }
-                if (candidate.projectPath == null) {
-                    Text(strings.fight.global, style = MaterialTheme.typography.bodySmall, color = GrimoireColors.ParchmentMuted)
-                }
-                CountButton(Icons.Default.Remove, strings.fight.fewer, enabled = count > 0) { onCount(count - 1) }
-                Text(
-                    "$count",
-                    color = if (count > 0) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentDim,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.width(24.dp)
-                )
-                CountButton(Icons.Default.Add, strings.fight.more, enabled = count < candidate.maxCount) { onCount(count + 1) }
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(16.dp)
+                    .background(parseEntityColor(entity.color), RoundedCornerShape(3.dp))
+                    .border(1.dp, GrimoireColors.BorderBronze, RoundedCornerShape(3.dp))
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                entity.name,
+                color = GrimoireColors.ParchmentLight,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            val wounds = entity.woundText()
+            if (wounds != null) {
+                Text(wounds, style = MaterialTheme.typography.bodySmall, color = GrimoireColors.CrimsonError, modifier = Modifier.padding(start = 8.dp))
             }
-            if (count > 0 && !candidate.isPlayer) {
-                Box(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp)) { RuleEditor(rule, onRule) }
+            val stats = strings.fight.stats(entity.maxHp.takeIf { wounds == null }, entity.armorClass)
+            if (stats.isNotEmpty()) {
+                Text(stats, style = MaterialTheme.typography.bodySmall, color = GrimoireColors.ParchmentMuted, modifier = Modifier.padding(horizontal = 8.dp))
             }
+            if (candidate.projectPath == null) {
+                Text(strings.fight.global, style = MaterialTheme.typography.bodySmall, color = GrimoireColors.ParchmentMuted)
+            }
+            CountButton(Icons.Default.Remove, strings.fight.fewer, enabled = count > 0) { onCount(count - 1) }
+            Text(
+                "$count",
+                color = if (count > 0) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentDim,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(24.dp)
+            )
+            CountButton(Icons.Default.Add, strings.fight.more, enabled = count < candidate.maxCount) { onCount(count + 1) }
         }
     }
-}
-
-private fun signed(number: Int) = if (number >= 0) "+$number" else "$number"
-
-private fun modeName(mode: InitiativeMode) = when (mode) {
-    InitiativeMode.MANUAL -> strings.fight.manual
-    InitiativeMode.ROLL_EACH -> strings.fight.rollEach
-    InitiativeMode.ROLL_ONCE -> strings.fight.rollOnce
-    InitiativeMode.FIXED -> strings.fight.fixed
-}
-
-private fun rollName(roll: RollKind) = when (roll) {
-    RollKind.NORMAL -> strings.fight.normal
-    RollKind.ADVANTAGE -> strings.fight.advantage
-    RollKind.DISADVANTAGE -> strings.fight.disadvantage
-}
-
-private val InitiativeRule.isRolled get() = mode == InitiativeMode.ROLL_EACH || mode == InitiativeMode.ROLL_ONCE
-
-private fun summaryOf(rule: InitiativeRule) = listOfNotNull(
-    modeName(rule.mode) + if (rule.mode == InitiativeMode.FIXED) " ${rule.fixedValue}" else "",
-    rollName(rule.roll).takeIf { rule.isRolled && rule.roll != RollKind.NORMAL },
-    signed(rule.modifier).takeIf { rule.modifier != 0 },
-    strings.fight.alwaysFirst.takeIf { rule.alwaysFirst }
-).joinToString()
-
-/** One line that opens the settings when clicked. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun RuleEditor(rule: InitiativeRule, onChange: (InitiativeRule) -> Unit) {
-    var isOpen by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        ToolbarButton("${strings.fight.initiative(summaryOf(rule))} ${if (isOpen) "▴" else "▾"}") { isOpen = !isOpen }
-        if (isOpen) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                InitiativeMode.entries.forEach { mode -> Choice(modeName(mode), rule.mode == mode) { onChange(rule.copy(mode = mode)) } }
-                if (rule.mode == InitiativeMode.FIXED) NumberField(rule.fixedValue) { onChange(rule.copy(fixedValue = it)) }
-            }
-            if (rule.isRolled) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    RollKind.entries.forEach { roll -> Choice(rollName(roll), rule.roll == roll) { onChange(rule.copy(roll = roll)) } }
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(strings.fight.modifier, fontSize = 13.sp, color = GrimoireColors.ParchmentMuted)
-                NumberField(rule.modifier) { onChange(rule.copy(modifier = it)) }
-                Choice(strings.fight.alwaysFirst, rule.alwaysFirst) { onChange(rule.copy(alwaysFirst = !rule.alwaysFirst)) }
-            }
-        }
-    }
-}
-
-/** A small button that shows whether it is chosen. */
-@Composable
-private fun Choice(text: String, isSelected: Boolean, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        border = BorderStroke(1.dp, if (isSelected) GrimoireColors.GoldPrimary else GrimoireColors.BorderBronze),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (isSelected) GrimoireColors.GoldPrimary else GrimoireColors.SurfaceLow,
-            contentColor = if (isSelected) GrimoireColors.Background else GrimoireColors.ParchmentLight
-        ),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-        modifier = Modifier.height(30.dp)
-    ) {
-        Text(text, fontSize = 12.sp, maxLines = 1)
-    }
-}
-
-/** Up to three digits with an optional sign. */
-internal fun numberInput(text: String): String {
-    val sign = text.firstOrNull()?.takeIf { it in "+-" }?.toString().orEmpty()
-    return sign + text.filter { it.isDigit() }.take(3)
-}
-
-@Composable
-private fun NumberField(value: Int, onChange: (Int) -> Unit) {
-    var text by remember { mutableStateOf(value.toString()) }
-    // Changed from outside. An empty field counts as 0 and may stay empty while typing.
-    LaunchedEffect(value) { if ((text.toIntOrNull() ?: 0) != value) text = value.toString() }
-    SmallField(text, {
-        text = numberInput(it)
-        onChange(text.toIntOrNull() ?: 0)
-    }, "0", Modifier.width(52.dp))
 }
 
 @Composable

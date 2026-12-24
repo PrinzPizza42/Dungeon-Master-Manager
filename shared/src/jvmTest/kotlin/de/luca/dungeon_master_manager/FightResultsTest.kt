@@ -19,7 +19,7 @@ class FightResultsTest {
     fun setUp() {
         clearMessages() // Other tests may leave some
         listOf(Triple("1", "Mira", "PC"), Triple("2", "Boss", "Monster"), Triple("3", "Goblin", "Monster")).forEach { (id, name, type) ->
-            queries.insertEntity(id, name, type, null, null, null, null, null, 40, null)
+            queries.insertEntity(id, name, type, null, null, null, null, 40, null)
         }
     }
 

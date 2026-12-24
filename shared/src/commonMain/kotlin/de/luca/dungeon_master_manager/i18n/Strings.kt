@@ -482,23 +482,9 @@ interface FightStrings {
     val sent: String
     val notSent: String
     val waiting: String
-    val initiativeBonus: String
     val maxHp: String
     val armorClass: String
     fun stats(maxHp: Long?, armorClass: Long?): String
-    val manual: String
-    val rollEach: String
-    val rollOnce: String
-    val fixed: String
-    val normal: String
-    val advantage: String
-    val disadvantage: String
-    val alwaysFirst: String
-    val modifier: String
-    val ambushBy: String
-    val nobody: String
-    val players: String
-    val enemies: String
     val notes: String
     val prepared: String
     val load: String
@@ -506,7 +492,6 @@ interface FightStrings {
     val overwriteQuestion: String
     val saveEncounter: String
     val encountersNotSaved: String
-    fun initiative(rule: String): String
     fun encounterSaved(name: String): String
     fun missing(names: String): String
     fun encountersNotRead(backup: String): String

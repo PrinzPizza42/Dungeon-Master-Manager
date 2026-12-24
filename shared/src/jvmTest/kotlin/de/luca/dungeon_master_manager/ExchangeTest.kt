@@ -21,7 +21,7 @@ class ExchangeTest {
         "Überfall; am = Fluss: #1",
         listOf(
             Participant(EntityRef("1", "/home/dm/Größe \\ Äpfel"), "Liufre", "PC", "#FF8000"),
-            Participant(EntityRef("2", null), "Goblin;;x", "Monster", null, 6, -1, InitiativeRule(InitiativeMode.FIXED, 15, RollKind.ADVANTAGE, -5, true), CombatStats(15, 7, 3, 2))
+            Participant(EntityRef("2", null), "Goblin;;x", "Monster", null, 6, CombatStats(15, 7, 3, 2))
         ),
         notes = "Runde 3:\nDecke = Einsturz",
         projectPath = "/home/dm/Größe \\ Äpfel"
@@ -52,7 +52,7 @@ class ExchangeTest {
     @Test
     fun sampleFileStaysReadable() {
         val read = Properties().apply { load(StringReader(sample)) }.toFight()
-        assertEquals(Fight("Ambush", listOf(Participant(EntityRef("7", null), "Goblin", "Monster", "#00FF00", 6, 2, InitiativeRule(InitiativeMode.ROLL_EACH, 20, RollKind.ADVANTAGE, 5), CombatStats(maxHp = 7)))), read)
+        assertEquals(Fight("Ambush", listOf(Participant(EntityRef("7", null), "Goblin", "Monster", "#00FF00", 6, CombatStats(maxHp = 7)))), read)
     }
 
     @Test
@@ -74,12 +74,6 @@ class ExchangeTest {
         }.toFight()
         assertEquals(listOf(Team("A", null), Team("B", null)), outOfRange.teams)
         assertNull(outOfRange.participants.single().team)
-    }
-
-    @Test
-    fun unreadableRulesFallBackToTheDefault() {
-        assertEquals(InitiativeRule(), InitiativeRule.fromText(null))
-        assertEquals(InitiativeRule(modifier = 5), InitiativeRule.fromText("SOMETHING_NEW,x,,5"))
     }
 
     @Test
