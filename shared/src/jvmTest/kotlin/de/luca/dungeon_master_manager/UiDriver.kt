@@ -37,7 +37,8 @@ class UiDriver(private val scene: ImageComposeScene) {
     }
 
     private fun labelOf(node: SemanticsNode): String? =
-        node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
+        node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }?.takeIf { it.isNotEmpty() }
+            ?: node.config.getOrNull(SemanticsProperties.EditableText)?.text?.takeIf { it.isNotEmpty() }
             ?: node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString("")
 
     val labels: List<String> get() = nodes().mapNotNull(::labelOf)
@@ -54,10 +55,31 @@ class UiDriver(private val scene: ImageComposeScene) {
 
     suspend fun waitForText(text: String) = waitFor("'$text'") { isShown(text) }
 
+    /** Returns the center of the [index]th element with exactly this label. */
+    fun centerOf(label: String, index: Int = 0): Offset =
+        nodes().filter { labelOf(it) == label }[index].boundsInWindow.center
+
     /** Clicks the [index]th element with exactly this label. */
     suspend fun click(label: String, index: Int = 0) {
         waitFor("'$label' number $index") { nodes().count { labelOf(it) == label } > index }
-        clickAt(nodes().filter { labelOf(it) == label }[index].boundsInWindow.center)
+        clickAt(centerOf(label, index))
+    }
+
+    suspend fun drag(from: Offset, to: Offset) {
+        val pressed = PointerButtons(isPrimaryPressed = true)
+        scene.sendPointerEvent(PointerEventType.Move, from, buttons = PointerButtons())
+        frames(2)
+        scene.sendPointerEvent(PointerEventType.Press, from, buttons = pressed, button = PointerButton.Primary)
+        frames(2)
+        val steps = 5
+        for (i in 1..steps) {
+            val t = i.toFloat() / steps
+            val pos = Offset(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t)
+            scene.sendPointerEvent(PointerEventType.Move, pos, buttons = pressed)
+            frames(2)
+        }
+        scene.sendPointerEvent(PointerEventType.Release, to, buttons = PointerButtons(), button = PointerButton.Primary)
+        frames()
     }
 
     suspend fun clickAt(position: Offset) {

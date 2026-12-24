@@ -213,7 +213,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh StartFightTest TeamBoardTest MapFightTest`
   - Commit: "Add a team board to the fight dialog"
 
-- [ ] 4. Drag and drop
+- [x] 4. Drag and drop
   - New: `ui/fight/TeamDrag.kt`
     ```kotlin
     internal class TeamDrag {

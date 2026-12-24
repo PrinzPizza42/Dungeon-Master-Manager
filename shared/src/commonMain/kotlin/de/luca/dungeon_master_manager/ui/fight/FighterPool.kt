@@ -18,6 +18,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,10 +55,18 @@ internal fun FighterPool(
     onLoadEncounter: (PreparedEncounter) -> Unit,
     onDeleteEncounter: (PreparedEncounter) -> Unit,
     onStartEncounter: (PreparedEncounter) -> Unit,
+    drag: TeamDrag,
+    onDrop: (Dragged, Int?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
     var selectedType by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(drag) {
+        onDispose { drag.targets.remove(TeamDrag.POOL) }
+    }
+
+    val isDropTarget = drag.dragged?.let { it.fromTeam != null && drag.targetAt(it.position) == TeamDrag.POOL } == true
 
     val shown = remember(candidates, query, selectedType) {
         val trimmed = query.trim()
@@ -66,7 +76,13 @@ internal fun FighterPool(
         }
     }
 
-    Column(modifier = modifier.fillMaxHeight().background(GrimoireColors.SurfaceLow)) {
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .onGloballyPositioned { drag.targets[TeamDrag.POOL] = it.boundsInWindow() }
+            .background(if (isDropTarget) GrimoireColors.SurfaceHover else GrimoireColors.SurfaceLow)
+            .then(if (isDropTarget) Modifier.border(2.dp, GrimoireColors.GoldPrimary) else Modifier)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -145,6 +161,8 @@ internal fun FighterPool(
                                 CandidateRow(
                                     candidate = candidate,
                                     count = countOf(candidate),
+                                    drag = drag,
+                                    onDrop = onDrop,
                                     onAdd = { onAddFighter(candidate) }
                                 )
                             }
@@ -246,10 +264,19 @@ private fun SectionTitle(text: String) = Text(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CandidateRow(candidate: Candidate, count: Int, onAdd: () -> Unit) {
+private fun CandidateRow(
+    candidate: Candidate,
+    count: Int,
+    drag: TeamDrag,
+    onDrop: (Dragged, Int?) -> Unit,
+    onAdd: () -> Unit
+) {
     val entity = candidate.entity
     GrimoireCard(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .fighterDragSource(drag, candidate, count = 1, fromTeam = null, onDrop = onDrop),
         borderColor = if (count > 0) GrimoireColors.GoldPrimary else null,
         onClick = onAdd
     ) {

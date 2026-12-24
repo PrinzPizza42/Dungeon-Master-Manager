@@ -608,4 +608,52 @@ class StartFightTest {
             }
         }
     }
+
+    @Test
+    fun draggingFromPoolAddsFighterToTargetTeam() {
+        var started: Fight? = null
+        dialog(listOf(mira, goblin), { started = it }) {
+            waitForText("Goblin")
+            drag(centerOf("Goblin", 0), centerOf("Characters"))
+            waitForText("2 fighters")
+            click("Start fight")
+        }
+        val fight = assertNotNull(started)
+        assertEquals(listOf(strings.fight.characterTeam), fight.teams.map { it.name })
+        assertEquals(listOf("Mira" to 0, "Goblin" to 0), fight.participants.map { it.name to it.team })
+    }
+
+    @Test
+    fun draggingCardBetweenTeamsMovesWholeCountAndDraggingToPoolRemovesIt() {
+        var started: Fight? = null
+        dialog(listOf(mira, goblin), { started = it }) {
+            repeat(3) { click("Goblin", 0) }
+            waitForText("in teams: 3")
+            // Dragging onto the header does nothing
+            drag(centerOf("Goblin", 1), centerOf(strings.fight.dialogTitle))
+            waitForText("in teams: 3")
+
+            // Dragging card with 3 goblins from Enemies to Characters moves all 3
+            drag(centerOf("Goblin", 1), centerOf("Characters"))
+            waitForText("4 fighters")
+            click("Start fight")
+        }
+        val fight = assertNotNull(started)
+        assertEquals(listOf(strings.fight.characterTeam), fight.teams.map { it.name })
+        val goblinParticipant = fight.participants.single { it.name == "Goblin" }
+        assertEquals(3, goblinParticipant.count)
+        assertEquals(0, goblinParticipant.team)
+
+        var afterRemove: Fight? = null
+        dialog(listOf(mira, goblin), { afterRemove = it }) {
+            repeat(3) { click("Goblin", 0) }
+            waitForText("in teams: 3")
+            // Dragging back to the left side removes the card
+            drag(centerOf("Goblin", 1), centerOf("Search entities..."))
+            waitForText("1 fighter")
+            assertFalse(isShown("in teams: 3"))
+            click("Start fight")
+        }
+        assertEquals(listOf("Mira"), assertNotNull(afterRemove).participants.map { it.name })
+    }
 }

@@ -1,5 +1,7 @@
 package de.luca.dungeon_master_manager
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import de.luca.dnd_exchange.Team
 import de.luca.dungeon_master_manager.data.PreparedEncounter
 import de.luca.dungeon_master_manager.data.PreparedMember
@@ -8,6 +10,7 @@ import de.luca.dungeon_master_manager.data.memberText
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.fight.Candidate
 import de.luca.dungeon_master_manager.ui.fight.TeamBoard
+import de.luca.dungeon_master_manager.ui.fight.TeamDrag
 import de.luca.dungeon_master_manager.ui.fight.toFight
 import de.luca.dungeonmastermanager.database.Entity
 import kotlinx.serialization.json.Json
@@ -207,5 +210,34 @@ class TeamBoardTest {
         board.removeTeam(lastId)
         assertEquals(1, board.teams.size)
         assertEquals(lastId, board.teams.single().id)
+    }
+
+    @Test
+    fun teamDragTargetAtHandlesInsideOutsideAndScrolledBehindLeftSide() {
+        val drag = TeamDrag()
+        drag.targets[TeamDrag.POOL] = Rect(0f, 100f, 250f, 700f)
+        drag.boardBounds = Rect(250f, 100f, 950f, 700f)
+        // Team 0 is scrolled partially behind the left side (x = 50..290)
+        drag.targets[0] = Rect(50f, 100f, 290f, 700f)
+        // Team 1 is fully visible on the board
+        drag.targets[1] = Rect(300f, 100f, 540f, 700f)
+        // Team 2 is scrolled completely off to the left behind the pool
+        drag.targets[2] = Rect(10f, 100f, 200f, 700f)
+
+        // Inside visible teams
+        assertEquals(1, drag.targetAt(Offset(400f, 300f)))
+        assertEquals(0, drag.targetAt(Offset(270f, 300f)))
+
+        // Inside the left side, even where team 0 and team 2 overlap behind it
+        assertEquals(TeamDrag.POOL, drag.targetAt(Offset(150f, 300f)))
+
+        // Outside everything (e.g. header)
+        assertNull(drag.targetAt(Offset(400f, 50f)))
+        assertNull(drag.targetAt(Offset(980f, 300f)))
+
+        // Even without POOL bounds, a column outside boardBounds is ignored
+        drag.targets.remove(TeamDrag.POOL)
+        assertNull(drag.targetAt(Offset(150f, 300f)))
+        assertEquals(0, drag.targetAt(Offset(270f, 300f)))
     }
 }

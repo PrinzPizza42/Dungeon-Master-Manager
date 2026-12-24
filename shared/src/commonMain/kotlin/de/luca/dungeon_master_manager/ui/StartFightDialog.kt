@@ -14,6 +14,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -28,12 +31,15 @@ import de.luca.dungeon_master_manager.data.findFightMarkers
 import de.luca.dungeon_master_manager.data.quotedNames
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.fight.Candidate
+import de.luca.dungeon_master_manager.ui.fight.DragGhost
+import de.luca.dungeon_master_manager.ui.fight.Dragged
 import de.luca.dungeon_master_manager.ui.fight.FIGHTER_TYPES
 import de.luca.dungeon_master_manager.ui.fight.FighterPool
 import de.luca.dungeon_master_manager.ui.fight.MAX_TEAMS
 import de.luca.dungeon_master_manager.ui.fight.PoolTab
 import de.luca.dungeon_master_manager.ui.fight.TeamBoard
 import de.luca.dungeon_master_manager.ui.fight.TeamColumn
+import de.luca.dungeon_master_manager.ui.fight.TeamDrag
 import de.luca.dungeon_master_manager.ui.fight.found
 import de.luca.dungeon_master_manager.ui.fight.missing
 import de.luca.dungeon_master_manager.ui.fight.toFight
@@ -109,6 +115,27 @@ fun StartFightDialog(
     }
     val prepared = remember(projectPath) { PreparedEncounters.of(projectPath) }
     var poolTab by remember { mutableStateOf(PoolTab.FIGHTERS) }
+    val drag = remember { TeamDrag() }
+    var overlayCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+
+    fun handleDrop(dragged: Dragged, target: Int?) {
+        when {
+            target == null -> Unit
+            target == TeamDrag.POOL -> {
+                if (dragged.fromTeam != null) {
+                    draft.board.setCount(dragged.candidate.ref, dragged.fromTeam, 0)
+                }
+            }
+            dragged.fromTeam == null -> {
+                draft.board.add(dragged.candidate, target)
+                draft.board.activate(target)
+            }
+            dragged.fromTeam != target -> {
+                draft.board.move(dragged.candidate.ref, dragged.fromTeam, target, dragged.count)
+                draft.board.activate(target)
+            }
+        }
+    }
 
     fun loadEncounter(encounter: PreparedEncounter) {
         val missing = encounter.missing(candidates).distinctBy { it.entityId to it.isGlobal }
@@ -161,7 +188,12 @@ fun StartFightDialog(
             color = GrimoireColors.Surface,
             border = BorderStroke(1.dp, GrimoireColors.BorderBronze)
         ) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { overlayCoords = it }
+            ) {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
                 val wideHeader = maxWidth >= 700.dp
                 val poolWidth = (maxWidth * 0.35f).coerceIn(220.dp, 340.dp)
 
@@ -208,6 +240,8 @@ fun StartFightDialog(
                             onLoadEncounter = ::loadEncounter,
                             onDeleteEncounter = { prepared.delete(it.name) },
                             onStartEncounter = ::start,
+                            drag = drag,
+                            onDrop = ::handleDrop,
                             modifier = Modifier.width(poolWidth)
                         )
                         VerticalDivider(color = GrimoireColors.BorderBronze, thickness = 1.dp)
@@ -215,6 +249,9 @@ fun StartFightDialog(
                         val boardScroll = rememberScrollState()
                         val allTeams = draft.board.teams
                         var previousTeamCount by remember { mutableStateOf(allTeams.size) }
+                        DisposableEffect(drag) {
+                            onDispose { drag.boardBounds = null }
+                        }
                         LaunchedEffect(allTeams.size) {
                             if (allTeams.size > previousTeamCount) {
                                 boardScroll.animateScrollTo(boardScroll.maxValue)
@@ -225,6 +262,7 @@ fun StartFightDialog(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
+                                .onGloballyPositioned { drag.boardBounds = it.boundsInWindow() }
                                 .horizontalScroll(boardScroll)
                                 .padding(12.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -241,7 +279,9 @@ fun StartFightDialog(
                                     onRecolor = { draft.board.recolor(team.id, it) },
                                     onDelete = { draft.board.removeTeam(team.id) },
                                     onCount = { ref, count -> draft.board.setCount(ref, team.id, count) },
-                                    onMove = { ref, toTeamId, count -> draft.board.move(ref, team.id, toTeamId, count) }
+                                    onMove = { ref, toTeamId, count -> draft.board.move(ref, team.id, toTeamId, count) },
+                                    drag = drag,
+                                    onDrop = ::handleDrop
                                 )
                             }
                             ToolbarButton(
@@ -309,6 +349,10 @@ fun StartFightDialog(
                             }
                         }
                     }
+                }
+            }
+                drag.dragged?.let { dragged ->
+                    DragGhost(dragged, overlayCoords)
                 }
             }
         }

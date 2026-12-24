@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -65,10 +67,18 @@ internal fun TeamColumn(
     onDelete: () -> Unit,
     onCount: (EntityRef, Int) -> Unit,
     onMove: (EntityRef, Int, Int) -> Unit,
+    drag: TeamDrag,
+    onDrop: (Dragged, Int?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var colorMenuOpen by remember { mutableStateOf(false) }
     var isAskingDelete by remember(team.id) { mutableStateOf(false) }
+
+    DisposableEffect(drag, team.id) {
+        onDispose { drag.targets.remove(team.id) }
+    }
+
+    val isDropTarget = drag.dragged?.let { it.fromTeam != team.id && drag.targetAt(it.position) == team.id } == true
 
     LaunchedEffect(isAskingDelete) {
         if (isAskingDelete) {
@@ -92,12 +102,20 @@ internal fun TeamColumn(
         modifier = modifier
             .width(TEAM_COLUMN_WIDTH)
             .fillMaxHeight()
+            .onGloballyPositioned { drag.targets[team.id] = it.boundsInWindow() }
             .clip(shape)
-            .background(if (isActive) GrimoireColors.SurfaceCard else GrimoireColors.SurfaceLow, shape)
+            .background(
+                when {
+                    isDropTarget -> GrimoireColors.SurfaceHover
+                    isActive -> GrimoireColors.SurfaceCard
+                    else -> GrimoireColors.SurfaceLow
+                },
+                shape
+            )
             .border(
                 BorderStroke(
-                    width = if (isActive) 2.dp else 1.dp,
-                    color = if (isActive) GrimoireColors.GoldPrimary else GrimoireColors.BorderBronze
+                    width = if (isDropTarget || isActive) 2.dp else 1.dp,
+                    color = if (isDropTarget || isActive) GrimoireColors.GoldPrimary else GrimoireColors.BorderBronze
                 ),
                 shape
             )
@@ -262,7 +280,10 @@ internal fun TeamColumn(
                 items(team.entries, key = { "${it.candidate.projectPath}/${it.candidate.entity.id}" }) { entry ->
                     TeamEntryCard(
                         entry = entry,
+                        teamId = team.id,
                         otherTeams = otherTeams,
+                        drag = drag,
+                        onDrop = onDrop,
                         onActivate = onActivate,
                         onCount = { newCount -> onCount(entry.candidate.ref, newCount) },
                         onMove = { toTeamId, count -> onMove(entry.candidate.ref, toTeamId, count) }
@@ -277,7 +298,10 @@ internal fun TeamColumn(
 @Composable
 private fun TeamEntryCard(
     entry: TeamEntry,
+    teamId: Int,
     otherTeams: List<BoardTeam>,
+    drag: TeamDrag,
+    onDrop: (Dragged, Int?) -> Unit,
     onActivate: () -> Unit,
     onCount: (Int) -> Unit,
     onMove: (Int, Int) -> Unit
@@ -290,6 +314,7 @@ private fun TeamEntryCard(
         GrimoireCard(
             modifier = Modifier
                 .fillMaxWidth()
+                .fighterDragSource(drag, candidate, count = entry.count, fromTeam = teamId, onDrop = onDrop)
                 .pointerInput(candidate.ref) {
                     awaitPointerEventScope {
                         while (true) {
