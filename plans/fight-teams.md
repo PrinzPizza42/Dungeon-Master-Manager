@@ -187,6 +187,13 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh TeamBoardTest StartFightTest FightMarkersTest`
   - Commit: "Add teams to prepared encounters and fights"
 
+- [ ] 2b. Fixes from the review of step 2. If step 3 is already in progress, finish that one first.
+  - Change: `ui/StartFightDialog.kt`, `start` and `loadEncounter`: an entity in two teams is named twice in the warnings about dead and missing fighters. Use `distinctBy` on the entity (`Candidate.ref`, or `entityId` and `isGlobal` of a member) before `quotedNames`. Two different entities with the same name are still both named.
+  - Change: `TeamBoardTest.entity`: the values are shifted by one, because `initiativeBonus` still is a field of `Entity`: `maxHp` ends up in `initiativeBonus` and `armorClass` in `maxHp`. Use named arguments. In `sameEntityInTwoTeamsIsCountedTogetherAndSharesNoCurrentHp` also check that both participants have `maxHp` 7 and `armorClass` 15.
+  - Test: `StartFightTest`: a dead goblin in two teams of a prepared encounter, start it: the warning contains its name once.
+  - Check: `./check.sh TeamBoardTest StartFightTest`
+  - Commit: "Name fighters in several teams only once in warnings"
+
 - [ ] 3. The board, with click, keyboard and menu
   - New: `ui/fight/TeamColumn.kt` (column and card), `ui/fight/FighterPool.kt` (both tabs on the left). `StartFightDialog` keeps its signature, the header, the footer and everything from `map-fights.md`: `request`, `onShowMarker`, "Rename", "Save and place".
   - Take over `CandidateRow` and `EncounterRow` instead of writing new ones. `EncounterRow` is too wide for the left side: put its buttons below the text, in a `FlowRow`.
