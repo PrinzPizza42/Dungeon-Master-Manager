@@ -210,4 +210,76 @@ class ExchangeTest {
         }.toFightResult()
         assertEquals(listOf(FightEvent(2, FightEventKind.NOTE, null, text = "Weiter")), withUnknown.events)
     }
+
+    @Test
+    fun entityRequestFollowModeAndCompatibility() {
+        folder.send(EntityRequest(EntityRef("1", null), "Goblin"))
+        val plainFile = File(root, "entities").listFiles()!!.single()
+        val plainProps = Properties().apply { plainFile.reader(Charsets.UTF_8).use { load(it) } }
+        assertNull(plainProps.getProperty("follow"))
+        assertEquals(listOf(EntityRequest(EntityRef("1", null), "Goblin", null)), folder.takeEntityRequests())
+
+        folder.send(EntityRequest(EntityRef("1", "/p"), "Mira", FollowMode.START))
+        Thread.sleep(5)
+        folder.send(EntityRequest(EntityRef("2", "/p"), "Ork", FollowMode.UPDATE))
+        assertEquals(
+            listOf(
+                EntityRequest(EntityRef("1", "/p"), "Mira", FollowMode.START),
+                EntityRequest(EntityRef("2", "/p"), "Ork", FollowMode.UPDATE)
+            ),
+            folder.takeEntityRequests()
+        )
+
+        val unknownFollow = File(root, "entities/%015d-u.properties".format(System.currentTimeMillis()))
+        unknownFollow.writeText("formatVersion=1\nentityId=3\nname=X\nfollow=OTHER")
+        assertEquals(listOf(EntityRequest(EntityRef("3", null), "X", null)), folder.takeEntityRequests())
+    }
+
+    @Test
+    fun fighterRequestsArriveOnceAndOldOrDamagedOnesAreDropped() {
+        val request = FighterRequest(
+            projectPath = "/home/dm/Größe \\ x",
+            groups = listOf(Team("Helden", "#3B82F6"), Team("Bande", null)),
+            kind = WindowKind.REINFORCEMENTS
+        )
+        folder.send(request)
+        Thread.sleep(5)
+        val prepared = FighterRequest(projectPath = "/p", kind = WindowKind.PREPARED_FIGHTS)
+        folder.send(prepared)
+
+        assertEquals(listOf(request, prepared), folder.takeFighterRequests())
+        assertEquals(emptyList(), folder.takeFighterRequests())
+
+        folder.send(request)
+        Thread.sleep(5)
+        assertEquals(emptyList(), folder.takeFighterRequests(maxAgeMs = 1))
+
+        val damaged = File(root, "fighter-requests/%015d-d.properties".format(System.currentTimeMillis()))
+        damaged.writeText("projectPath=/p")
+        val unknownKind = File(root, "fighter-requests/%015d-k.properties".format(System.currentTimeMillis()))
+        unknownKind.writeText("formatVersion=1\nkind=UNKNOWN")
+        assertEquals(emptyList(), folder.takeFighterRequests())
+        assertFalse(damaged.exists())
+        assertFalse(unknownKind.exists())
+    }
+
+    @Test
+    fun reinforcementsArriveInOrderAndExpireOrDiscardIndividually() {
+        val first = fight.copy(name = "first")
+        val second = fight.copy(name = "second")
+        folder.sendReinforcements(first)
+        Thread.sleep(5)
+        folder.sendReinforcements(second)
+
+        assertNull(folder.newestFight())
+        val waiting = folder.waitingReinforcements()
+        assertEquals(listOf(first, second), waiting.map { it.fight.getOrThrow() })
+
+        folder.discardReinforcements(waiting[0])
+        assertEquals(listOf(second), folder.waitingReinforcements().map { it.fight.getOrThrow() })
+
+        Thread.sleep(5)
+        assertEquals(emptyList(), folder.waitingReinforcements(maxAgeMs = 1))
+        assertEquals(emptyList(), folder.waitingReinforcements())
+    }
 }

@@ -84,8 +84,17 @@ data class FightResult(
     val isShortLog: Boolean = false
 )
 
+/** Which window the request opens. */
+enum class WindowKind { REINFORCEMENTS, PREPARED_FIGHTS }
+
+/** Asks the Dungeon Master Manager for more fighters. [groups] are those that exist, to choose from. */
+data class FighterRequest(val projectPath: String?, val groups: List<Team> = emptyList(), val kind: WindowKind = WindowKind.REINFORCEMENTS)
+
+/** START opens the following window, UPDATE only changes an open one. */
+enum class FollowMode { START, UPDATE }
+
 /** Asks the Dungeon Master Manager to show an entity. [name] is only for the message if the entity is gone. */
-data class EntityRequest(val entity: EntityRef, val name: String)
+data class EntityRequest(val entity: EntityRef, val name: String, val follow: FollowMode? = null)
 
 /** Both apps, with the names of their files in the folder, their command in a NixOS package and their main class. */
 enum class ExchangeApp(val fileName: String, val commandName: String, val mainClass: String) {
@@ -274,6 +283,8 @@ class ExchangeFolder(private val root: File = File(System.getProperty("user.home
     private val fights = File(root, "fights")
     private val entityRequests = File(root, "entities")
     private val results = File(root, "results")
+    private val fighterRequests = File(root, "fighter-requests")
+    private val reinforcements = File(root, "reinforcements")
 
     private fun launcher(app: ExchangeApp) = File(root, "${app.fileName}.properties")
     private fun runningMark(app: ExchangeApp) = File(root, "${app.fileName}.lock")
@@ -297,6 +308,7 @@ class ExchangeFolder(private val root: File = File(System.getProperty("user.home
         properties.setProperty("entityId", request.entity.entityId)
         request.entity.projectPath?.let { properties.setProperty("projectPath", it) }
         properties.setProperty("name", request.name)
+        request.follow?.let { properties.setProperty("follow", it.name) }
         write(newFile(entityRequests), properties)
     }
 
@@ -304,13 +316,64 @@ class ExchangeFolder(private val root: File = File(System.getProperty("user.home
      * Removes all requests from the folder and returns them in the order they were sent.
      * Those older than [maxAgeMs] are dropped: nobody wants windows from last week when the app is opened again.
      */
-    fun takeEntityRequests(maxAgeMs: Long = 60_000): List<EntityRequest> {
+    fun takeEntityRequests(maxAgeMs: Long = 60_000): List<EntityRequest> = takeRequests(entityRequests, maxAgeMs) { properties ->
+        val follow = properties.getProperty("follow")?.let { name -> FollowMode.entries.find { it.name == name } }
+        EntityRequest(EntityRef(properties.getProperty("entityId")!!, properties.getProperty("projectPath")), properties.getProperty("name").orEmpty(), follow)
+    }
+
+    fun send(request: FighterRequest) {
+        val properties = Properties()
+        properties.setProperty("formatVersion", FORMAT_VERSION.toString())
+        request.projectPath?.let { properties.setProperty("projectPath", it) }
+        if (request.groups.isNotEmpty()) {
+            properties.setProperty("groups", request.groups.size.toString())
+            request.groups.forEachIndexed { index, group ->
+                properties.setProperty("group.$index.name", group.name)
+                group.color?.let { properties.setProperty("group.$index.color", it) }
+            }
+        }
+        if (request.kind == WindowKind.PREPARED_FIGHTS) {
+            properties.setProperty("kind", request.kind.name)
+        }
+        write(newFile(fighterRequests), properties)
+    }
+
+    fun takeFighterRequests(maxAgeMs: Long = 60_000): List<FighterRequest> = takeRequests(fighterRequests, maxAgeMs) { properties ->
+        properties.checkVersion()
+        val kind = properties.getProperty("kind")?.let { name ->
+            WindowKind.entries.find { it.name == name } ?: return@takeRequests null
+        } ?: WindowKind.REINFORCEMENTS
+        val groups = if (properties.getProperty("groups") != null) {
+            List(properties.number("groups")) { index ->
+                Team(properties.text("group.$index.name"), properties.getProperty("group.$index.color"))
+            }
+        } else emptyList()
+        FighterRequest(properties.getProperty("projectPath"), groups, kind)
+    }
+
+    fun sendReinforcements(fight: Fight) = write(newFile(reinforcements), fight.toProperties())
+
+    /** Oldest first. Files older than [maxAgeMs] are deleted and skipped. */
+    fun waitingReinforcements(maxAgeMs: Long = 600_000): List<ReceivedFight> {
         val oldest = System.currentTimeMillis() - maxAgeMs
-        return waitingFiles(entityRequests).sortedBy { it.name }.mapNotNull { file ->
-            val request = runCatching {
-                val properties = read(file)
-                EntityRequest(EntityRef(properties.getProperty("entityId")!!, properties.getProperty("projectPath")), properties.getProperty("name").orEmpty())
-            }.getOrNull()
+        return waitingFiles(reinforcements).sortedBy { it.name }.mapNotNull { file ->
+            if ((file.name.substringBefore("-").toLongOrNull() ?: 0) < oldest) {
+                Files.deleteIfExists(file.toPath())
+                null
+            } else {
+                ReceivedFight(file.name, runCatching { read(file).toFight() })
+            }
+        }
+    }
+
+    fun discardReinforcements(received: ReceivedFight) {
+        Files.deleteIfExists(File(reinforcements, received.fileName).toPath())
+    }
+
+    private fun <T> takeRequests(folder: File, maxAgeMs: Long, parse: (Properties) -> T?): List<T> {
+        val oldest = System.currentTimeMillis() - maxAgeMs
+        return waitingFiles(folder).sortedBy { it.name }.mapNotNull { file ->
+            val request = runCatching { parse(read(file)) }.getOrNull()
             // First, so a file that cannot be deleted does not open its window again and again
             Files.deleteIfExists(file.toPath())
             request?.takeIf { (file.name.substringBefore("-").toLongOrNull() ?: 0) >= oldest }
