@@ -87,4 +87,46 @@ class EntityInboxTest {
         inbox.cancelAndJoin()
         assertEquals(listOf(second), received)
     }
+
+    @Test
+    fun followRequestsGoOnlyToOnFollowAndCollapseToTheLastOne() = runBlocking {
+        val exchange = ExchangeFolder(File(root, "exchange-follow"))
+        val opened = mutableListOf<EntityPopoutRequest>()
+        val followed = mutableListOf<Pair<EntityPopoutRequest, FollowMode>>()
+
+        // Normal request reaches onOpen only; two UPDATEs at once deliver only the last one to onFollow
+        exchange.send(EntityRequest(EntityRef("1", project.path), "x"))
+        delay(2)
+        exchange.send(EntityRequest(EntityRef("1", project.path), "x", FollowMode.UPDATE))
+        delay(2)
+        exchange.send(EntityRequest(EntityRef("2", project.path), "x", FollowMode.UPDATE))
+
+        val inbox = launch {
+            EntityInbox(
+                exchange = exchange,
+                onFollow = { req, mode -> followed += req to mode },
+                onOpen = { opened += it }
+            ).run()
+        }
+        withTimeout(10_000) { while (opened.isEmpty() || followed.isEmpty()) delay(50) }
+        assertEquals(listOf(EntityPopoutRequest("Goblin", project.path)), opened)
+        assertEquals(listOf(EntityPopoutRequest("Goblin", project.path, "2") to FollowMode.UPDATE), followed)
+        inbox.cancelAndJoin()
+
+        // START followed by UPDATE in one batch delivers the last entity with START
+        followed.clear()
+        exchange.send(EntityRequest(EntityRef("1", project.path), "x", FollowMode.START))
+        delay(2)
+        exchange.send(EntityRequest(EntityRef("2", project.path), "x", FollowMode.UPDATE))
+        val inbox2 = launch {
+            EntityInbox(
+                exchange = exchange,
+                onFollow = { req, mode -> followed += req to mode },
+                onOpen = { opened += it }
+            ).run()
+        }
+        withTimeout(10_000) { while (followed.isEmpty()) delay(50) }
+        inbox2.cancelAndJoin()
+        assertEquals(listOf(EntityPopoutRequest("Goblin", project.path, "2") to FollowMode.START), followed)
+    }
 }

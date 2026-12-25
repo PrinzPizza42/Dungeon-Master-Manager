@@ -6,6 +6,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import de.luca.dnd_exchange.FighterRequest
+import de.luca.dnd_exchange.FollowMode
 import de.luca.dnd_exchange.WindowKind
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.DocumentSaver
@@ -44,6 +45,8 @@ fun main() {
     var fighterFocusTrigger by remember { mutableIntStateOf(0) }
     var preparedFightsRequest by remember { mutableStateOf<FighterRequest?>(null) }
     var preparedFightsFocusTrigger by remember { mutableIntStateOf(0) }
+    var followRequest by remember { mutableStateOf<EntityPopoutRequest?>(null) }
+    var followFocusTrigger by remember { mutableIntStateOf(0) }
     var mainWindowTitle by remember { mutableStateOf("Dungeon Master Manager") }
     val mainWindowState = rememberWindowState(width = 1200.dp, height = 800.dp)
 
@@ -68,6 +71,17 @@ fun main() {
                     WindowKind.PREPARED_FIGHTS -> {
                         preparedFightsRequest = request
                         preparedFightsFocusTrigger++
+                    }
+                }
+            },
+            onFollow = { request, mode ->
+                when (mode) {
+                    FollowMode.START -> {
+                        followRequest = request
+                        followFocusTrigger++
+                    }
+                    FollowMode.UPDATE -> {
+                        if (followRequest != null) followRequest = request
                     }
                 }
             },
@@ -225,6 +239,51 @@ fun main() {
                         window = window,
                         windowState = preparedState
                     )
+                }
+            }
+        }
+    }
+
+    followRequest?.let { request ->
+        val followState = rememberWindowState(width = 750.dp, height = 580.dp)
+        val campaignName = if (request.projectPath.isNotBlank()) {
+            File(request.projectPath).name
+        } else strings.common.global
+        val followTitle = strings.entities.onTurn(strings.entities.windowTitle(request.entityName, campaignName))
+
+        Window(
+            onCloseRequest = { followRequest = null },
+            title = followTitle,
+            state = followState,
+            undecorated = true,
+            icon = appIcon,
+        ) {
+            LaunchedEffect(window) {
+                AppIconManager.applyToWindow(window)
+            }
+
+            GrimoireTheme {
+                GrimoireWindowFrame(
+                    window = window,
+                    windowState = followState,
+                    focusTrigger = followFocusTrigger,
+                    minWidth = 400.dp,
+                    minHeight = 300.dp
+                ) {
+                    key(request) {
+                        de.luca.dungeon_master_manager.ui.EntityPopoutScreen(
+                            request = request,
+                            window = window,
+                            windowState = followState,
+                            title = followTitle,
+                            onClose = { followRequest = null },
+                            onOpenEntityPopout = handleOpenEntityPopout,
+                            onOpenFileInMain = { file ->
+                                de.luca.dungeon_master_manager.data.GlobalFileOpener.openFile(file)
+                                mainWindowState.isMinimized = false
+                            }
+                        )
+                    }
                 }
             }
         }

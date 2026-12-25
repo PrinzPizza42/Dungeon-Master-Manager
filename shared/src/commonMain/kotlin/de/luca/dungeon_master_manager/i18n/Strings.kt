@@ -331,6 +331,7 @@ interface EntityStrings {
     val noPortraitSet: String
     val addImage: String
     fun windowTitle(name: String, campaign: String): String
+    fun onTurn(title: String): String
     fun notesTemplate(name: String): String
     val imageNotImported: String
     val notesNotCreated: String

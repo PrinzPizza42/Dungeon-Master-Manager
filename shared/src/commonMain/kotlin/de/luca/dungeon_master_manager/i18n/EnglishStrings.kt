@@ -314,6 +314,7 @@ object EnglishStrings : Strings {
         override val noPortraitSet = "No portrait or image set for this entity."
         override val addImage = "+ Select Image..."
         override fun windowTitle(name: String, campaign: String) = "$name - Entity ($campaign)"
+        override fun onTurn(title: String) = "On turn: $title"
         override fun notesTemplate(name: String) = "# $name\n\n## Description\n\n## Details\n"
         override val imageNotImported = "Image could not be imported"
         override val notesNotCreated = "Notes file could not be created"

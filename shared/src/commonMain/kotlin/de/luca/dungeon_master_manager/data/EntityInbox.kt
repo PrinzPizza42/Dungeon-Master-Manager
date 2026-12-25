@@ -4,6 +4,7 @@ import de.luca.dnd_exchange.EntityRequest
 import de.luca.dnd_exchange.ExchangeApp
 import de.luca.dnd_exchange.ExchangeFolder
 import de.luca.dnd_exchange.FighterRequest
+import de.luca.dnd_exchange.FollowMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -15,6 +16,7 @@ import java.io.IOException
 class EntityInbox(
     private val exchange: ExchangeFolder = ExchangeFolder(),
     private val onRequestFighters: (FighterRequest) -> Unit = {},
+    private val onFollow: (EntityPopoutRequest, FollowMode) -> Unit = { _, _ -> },
     private val onOpen: (EntityPopoutRequest) -> Unit
 ) {
     private val results = FightResults(exchange)
@@ -27,7 +29,17 @@ class EntityInbox(
             while (true) {
                 if (mark == null) mark = withContext(Dispatchers.IO) { orNull { exchange.markRunning(ExchangeApp.DUNGEON_MASTER_MANAGER) } }
                 if (mark != null) {
-                    withContext(Dispatchers.IO) { orNull { exchange.takeEntityRequests().map(::popoutFor) } }?.forEach(onOpen)
+                    val entityRequests = withContext(Dispatchers.IO) { orNull { exchange.takeEntityRequests() } }.orEmpty()
+                    val normal = entityRequests.filter { it.follow == null }
+                    val follow = entityRequests.filter { it.follow != null }
+                    if (normal.isNotEmpty()) {
+                        withContext(Dispatchers.IO) { normal.map(::popoutFor) }.forEach(onOpen)
+                    }
+                    if (follow.isNotEmpty()) {
+                        val mode = if (follow.any { it.follow == FollowMode.START }) FollowMode.START else FollowMode.UPDATE
+                        val last = withContext(Dispatchers.IO) { popoutFor(follow.last()) }
+                        onFollow(last, mode)
+                    }
                     withContext(Dispatchers.IO) {
                         orNull { exchange.takeFighterRequests().groupBy { it.kind }.values.map { it.last() } }
                     }?.forEach(onRequestFighters)

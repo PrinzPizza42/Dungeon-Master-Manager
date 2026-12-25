@@ -121,7 +121,7 @@ When the Fight Manager asks for more fighters, a small window opens here. The us
   - Check: `./check.sh PreparedFightsTest StartFightTest`, then `./check.sh`
   - Commit: "Choose a prepared fight for the Fight Manager"
 
-- [ ] 5. Window that follows the turn
+- [x] 5. Window that follows the turn
   - Change: `data/EntityInbox.kt`: requests with `follow` go to a new parameter `onFollow: (EntityPopoutRequest, FollowMode) -> Unit = { _, _ -> }`, also before `onOpen`. Of several at once: only the last one counts, with `START` if any of them was.
   - Change: `main.kt`: `var followRequest by remember { mutableStateOf<EntityPopoutRequest?>(null) }`. `START` sets it and raises a counter for `focusTrigger`, `UPDATE` changes it only if it is not null, closing sets it to null. It is separate from `openEntityWindows`.
   - The `Window` stays the same, only its content changes: `key(followRequest) { EntityPopoutScreen(...) }`, because that screen remembers the entity it was opened with. `focusTrigger` must not depend on the entity.
