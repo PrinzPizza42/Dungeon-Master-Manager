@@ -23,8 +23,8 @@ data class EntityRef(val entityId: String, val projectPath: String?)
 /** Null where nothing is known. A missing [hp] counts as unhurt. */
 data class CombatStats(val armorClass: Int? = null, val maxHp: Int? = null, val hp: Int? = null, val tempHp: Int = 0)
 
-/** Fighters on the same side. [color] looks like "#RRGGBB". */
-data class Team(val name: String, val color: String?)
+/** Fighters on the same side. [color] looks like "#RRGGBB". Waiting teams do not fight yet. */
+data class Team(val name: String, val color: String?, val isWaiting: Boolean = false)
 
 /** [type] is the entity type, such as "PC", "NPC" or "Monster". [color] looks like "#RRGGBB". */
 data class Participant(
@@ -110,14 +110,15 @@ class ReceivedResult(val fileName: String, val result: Result<FightResult>)
 
 class NewerFormatException(version: Int) : IOException("Format $version is newer than $FORMAT_VERSION")
 
-const val FORMAT_VERSION = 1
+const val FORMAT_VERSION = 2
+private const val BASE_VERSION = 1
 
 fun Fight.toProperties(): Properties {
     val properties = Properties()
     fun put(key: String, value: Any?) {
         if (value != null) properties.setProperty(key, value.toString())
     }
-    put("formatVersion", FORMAT_VERSION)
+    put("formatVersion", if (teams.any { it.isWaiting }) FORMAT_VERSION else BASE_VERSION)
     put("name", name)
     put("notes", notes)
     put("projectPath", projectPath)
@@ -140,6 +141,7 @@ fun Fight.toProperties(): Properties {
         teams.forEachIndexed { index, team ->
             put("team.$index.name", team.name)
             put("team.$index.color", team.color)
+            if (team.isWaiting) put("team.$index.isWaiting", true)
         }
     }
     return properties
@@ -149,7 +151,7 @@ fun Properties.toFight(): Fight {
     checkVersion()
     val teams = if (getProperty("teams") != null) {
         List(number("teams")) { index ->
-            Team(text("team.$index.name"), getProperty("team.$index.color"))
+            Team(text("team.$index.name"), getProperty("team.$index.color"), getProperty("team.$index.isWaiting") == "true")
         }
     } else emptyList()
     return Fight(
@@ -189,7 +191,7 @@ fun FightResult.toProperties(): Properties {
     fun put(key: String, value: Any?) {
         if (value != null) properties.setProperty(key, value.toString())
     }
-    put("formatVersion", FORMAT_VERSION)
+    put("formatVersion", BASE_VERSION)
     put("name", name)
     put("endedAt", endedAt)
     put("rounds", rounds)
@@ -304,7 +306,7 @@ class ExchangeFolder(private val root: File = File(System.getProperty("user.home
 
     fun send(request: EntityRequest) {
         val properties = Properties()
-        properties.setProperty("formatVersion", FORMAT_VERSION.toString())
+        properties.setProperty("formatVersion", BASE_VERSION.toString())
         properties.setProperty("entityId", request.entity.entityId)
         request.entity.projectPath?.let { properties.setProperty("projectPath", it) }
         properties.setProperty("name", request.name)
@@ -323,7 +325,7 @@ class ExchangeFolder(private val root: File = File(System.getProperty("user.home
 
     fun send(request: FighterRequest) {
         val properties = Properties()
-        properties.setProperty("formatVersion", FORMAT_VERSION.toString())
+        properties.setProperty("formatVersion", BASE_VERSION.toString())
         request.projectPath?.let { properties.setProperty("projectPath", it) }
         if (request.groups.isNotEmpty()) {
             properties.setProperty("groups", request.groups.size.toString())

@@ -77,6 +77,41 @@ class ExchangeTest {
     }
 
     @Test
+    fun waitingTeamsRaiseFormatVersionOnlyWhenUsed() {
+        val plain = fight.copy(teams = listOf(Team("Helden", "#3B82F6"), Team("Bande", null)))
+        val plainProps = plain.toProperties()
+        assertEquals("1", plainProps.getProperty("formatVersion"))
+        assertNull(plainProps.getProperty("team.0.isWaiting"))
+        assertNull(plainProps.getProperty("team.1.isWaiting"))
+
+        val withWaiting = fight.copy(
+            participants = listOf(
+                fight.participants[0].copy(team = 0),
+                fight.participants[1].copy(team = 1)
+            ),
+            teams = listOf(Team("Helden", "#3B82F6"), Team("Wachen", "#FF0000", isWaiting = true))
+        )
+        val waitingProps = withWaiting.toProperties()
+        assertEquals("2", waitingProps.getProperty("formatVersion"))
+        assertNull(waitingProps.getProperty("team.0.isWaiting"))
+        assertEquals("true", waitingProps.getProperty("team.1.isWaiting"))
+        folder.send(withWaiting)
+        assertEquals(withWaiting, folder.newestFight()!!.fight.getOrThrow())
+
+        assertEquals("1", result.toProperties().getProperty("formatVersion"))
+
+        folder.send(FighterRequest(projectPath = "/p", groups = listOf(Team("Helden", "#3B82F6"))))
+        val requestFile = File(root, "fighter-requests").listFiles()!!.single()
+        val requestProps = Properties().apply { requestFile.reader(Charsets.UTF_8).use { load(it) } }
+        assertEquals("1", requestProps.getProperty("formatVersion"))
+
+        folder.send(EntityRequest(EntityRef("1", null), "Goblin"))
+        val entityFile = File(root, "entities").listFiles()!!.single()
+        val entityProps = Properties().apply { entityFile.reader(Charsets.UTF_8).use { load(it) } }
+        assertEquals("1", entityProps.getProperty("formatVersion"))
+    }
+
+    @Test
     fun theNewestFightCountsAndDiscardingKeepsLaterOnes() {
         folder.send(fight.copy(name = "old"))
         Thread.sleep(5)
