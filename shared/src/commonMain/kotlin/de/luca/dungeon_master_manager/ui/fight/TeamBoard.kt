@@ -235,24 +235,11 @@ internal class TeamBoard(initialPlayers: List<Candidate> = emptyList()) {
 
     fun addSaved(team: SavedTeam, candidates: List<Candidate>): List<PreparedMember> {
         if (teams.size >= MAX_TEAMS) return emptyList()
-        val entries = mutableListOf<TeamEntry>()
-        val missing = mutableListOf<PreparedMember>()
-        for (member in team.members) {
-            val candidate = findNonPlayer(member, candidates)
-            if (candidate == null) {
-                missing.add(member)
-            } else {
-                val existing = entries.indexOfFirst { it.candidate.ref == candidate.ref }
-                if (existing >= 0) {
-                    entries[existing] = entries[existing].copy(count = (entries[existing].count + member.count).coerceIn(1, MAX_COUNT))
-                } else {
-                    entries.add(TeamEntry(candidate, member.count.coerceIn(1, MAX_COUNT)))
-                }
-            }
-        }
+        val (found, missing) = matchMembers(team.members, candidates)
+        val entries = found.map { (candidate, count) -> TeamEntry(candidate, count) }
         val uniqueName = uniqueTeamName(team.name.trim().ifEmpty { strings.fight.teamName(teams.size + 1) })
         val id = nextId++
-        teams = teams + BoardTeam(id, uniqueName, team.color, entries.toList())
+        teams = teams + BoardTeam(id, uniqueName, team.color, entries)
         activeId = id
         return missing
     }
@@ -272,6 +259,39 @@ internal class TeamBoard(initialPlayers: List<Candidate> = emptyList()) {
 
 private fun findNonPlayer(member: PreparedMember, candidates: List<Candidate>): Candidate? =
     candidates.find { !it.isPlayer && it.entity.id == member.entityId && (it.projectPath == null) == member.isGlobal }
+
+internal fun fighterCandidates(
+    projectEntities: List<Entity>,
+    globalEntities: List<Entity>,
+    projectPath: String?
+): List<Candidate> =
+    (if (projectPath != null) projectEntities.map { Candidate(it, projectPath) } else emptyList())
+        .plus(globalEntities.map { Candidate(it, null) })
+        .filter { it.entity.type in FIGHTER_TYPES }
+        .sortedWith(compareBy({ FIGHTER_TYPES.indexOf(it.entity.type) }, { it.entity.name.lowercase() }))
+
+internal fun matchMembers(
+    members: List<PreparedMember>,
+    candidates: List<Candidate>
+): Pair<List<Pair<Candidate, Int>>, List<PreparedMember>> {
+    val found = mutableListOf<Pair<Candidate, Int>>()
+    val missing = mutableListOf<PreparedMember>()
+    for (member in members) {
+        val candidate = findNonPlayer(member, candidates)
+        if (candidate == null) {
+            missing.add(member)
+        } else {
+            val existing = found.indexOfFirst { it.first.ref == candidate.ref }
+            if (existing >= 0) {
+                val prev = found[existing]
+                found[existing] = prev.first to (prev.second + member.count).coerceIn(1, MAX_COUNT)
+            } else {
+                found.add(candidate to member.count.coerceIn(1, MAX_COUNT))
+            }
+        }
+    }
+    return found to missing
+}
 
 internal fun PreparedEncounter.found(candidates: List<Candidate>): List<Pair<Candidate, PreparedMember>> = members.mapNotNull { member ->
     findNonPlayer(member, candidates)?.to(member)

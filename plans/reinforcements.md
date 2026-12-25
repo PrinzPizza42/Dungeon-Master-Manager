@@ -75,7 +75,7 @@ When the Fight Manager asks for more fighters, a small window opens here. The us
   - Check: `./check.sh StartFightTest`
   - Commit: "Create reinforcements for a running fight"
 
-- [ ] 2. The screen
+- [x] 2. The screen
   - New: `ui/fight/ReinforcementsScreen.kt`
     ```kotlin
     /** [onAdd] gets the function that finds the linked sheet of an entity, for [withSheetValues]. */

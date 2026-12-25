@@ -39,7 +39,6 @@ import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.fight.Candidate
 import de.luca.dungeon_master_manager.ui.fight.DragGhost
 import de.luca.dungeon_master_manager.ui.fight.Dragged
-import de.luca.dungeon_master_manager.ui.fight.FIGHTER_TYPES
 import de.luca.dungeon_master_manager.ui.fight.FighterPool
 import de.luca.dungeon_master_manager.ui.fight.MAX_TEAMS
 import de.luca.dungeon_master_manager.ui.fight.PoolTab
@@ -47,6 +46,7 @@ import de.luca.dungeon_master_manager.ui.fight.TEAM_COLUMN_WIDTH
 import de.luca.dungeon_master_manager.ui.fight.TeamBoard
 import de.luca.dungeon_master_manager.ui.fight.TeamColumn
 import de.luca.dungeon_master_manager.ui.fight.TeamDrag
+import de.luca.dungeon_master_manager.ui.fight.fighterCandidates
 import de.luca.dungeon_master_manager.ui.fight.found
 import de.luca.dungeon_master_manager.ui.fight.missing
 import de.luca.dungeon_master_manager.ui.fight.toFight
@@ -128,9 +128,7 @@ fun StartFightDialog(
     onShowMarker: ((FightMarker) -> Unit)? = null
 ) {
     val candidates = remember(projectEntities, globalEntities, projectPath) {
-        (projectEntities.map { Candidate(it, projectPath) } + globalEntities.map { Candidate(it, null) })
-            .filter { it.entity.type in FIGHTER_TYPES }
-            .sortedWith(compareBy({ FIGHTER_TYPES.indexOf(it.entity.type) }, { it.entity.name.lowercase() }))
+        fighterCandidates(projectEntities, globalEntities, projectPath)
     }
     val draft = remember {
         FightDraft("$projectName ${LocalDate.now()}", candidates.filter { it.isPlayer && it.projectPath != null })

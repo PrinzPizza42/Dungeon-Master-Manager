@@ -273,7 +273,7 @@ private fun PoolTabButton(label: String, selected: Boolean, onClick: () -> Unit,
 }
 
 @Composable
-private fun TypeFilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun TypeFilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Box(
         modifier = Modifier
@@ -294,7 +294,7 @@ private fun TypeFilterChip(label: String, selected: Boolean, onClick: () -> Unit
 }
 
 @Composable
-private fun SectionTitle(text: String) = Text(
+internal fun SectionTitle(text: String) = Text(
     text = text.uppercase(),
     style = MaterialTheme.typography.titleSmall,
     color = GrimoireColors.GoldPrimary,

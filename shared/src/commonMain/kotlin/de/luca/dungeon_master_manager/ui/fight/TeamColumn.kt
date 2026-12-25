@@ -460,7 +460,7 @@ private fun TeamEntryCard(
 }
 
 @Composable
-private fun CountButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun CountButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
     IconButton(
         onClick = onClick,
         enabled = enabled,
