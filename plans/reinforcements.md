@@ -132,6 +132,10 @@ When the Fight Manager asks for more fighters, a small window opens here. The us
   - Check: `./check.sh`
   - Commit: "Show whoever has the turn in one window"
 
+- [x] 6. Keep dialogs and the tab when the turn changes (found in the review)
+  - The window that follows the turn discarded an open dialog, with everything typed in it, and went back to the notes. `FollowWindowState` now waits until the dialog is closed, then shows whoever has the turn, and keeps the tab.
+  - Test: `FollowWindowTest`
+
 ## Risks
 
 - `toFight` is used for every fight. Its tests must pass unchanged.
@@ -139,5 +143,5 @@ When the Fight Manager asks for more fighters, a small window opens here. The us
 
 ## Done when
 
-- [ ] `./check.sh` passes in both repos
+- [x] `./check.sh` passes in both repos
 - [ ] Click through by the user: see the plan in the other app

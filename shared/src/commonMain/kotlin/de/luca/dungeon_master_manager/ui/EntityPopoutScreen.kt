@@ -54,14 +54,21 @@ fun EntityPopoutScreen(
     onOpenFileInMain: ((File) -> Unit)? = null,
     window: Window? = null,
     windowState: androidx.compose.ui.window.WindowState? = null,
-    title: String = request.entityName
+    title: String = request.entityName,
+    initialTab: Int = 0,
+    onTabChange: (Int) -> Unit = {},
+    /** True while a dialog is open that would lose its input if this screen disappeared. */
+    onDialogChange: (Boolean) -> Unit = {}
 ) {
     GrimoireTheme {
         val coroutineScope = rememberCoroutineScope()
         val viewModel = rememberEntityViewModel(request.projectPath.ifBlank { null })
         var showEditDialog by remember { mutableStateOf(false) }
         var showLinkFileDialog by remember { mutableStateOf(false) }
-        var selectedTabIndex by remember { mutableStateOf(0) }
+        var selectedTabIndex by remember { mutableStateOf(initialTab) }
+        LaunchedEffect(selectedTabIndex) { onTabChange(selectedTabIndex) }
+        val isDialogOpen = showEditDialog || showLinkFileDialog
+        LaunchedEffect(isDialogOpen) { onDialogChange(isDialogOpen) }
 
         val projectEnts by viewModel.projectEntities.collectAsState()
         val globalEnts by viewModel.globalEntities.collectAsState()
