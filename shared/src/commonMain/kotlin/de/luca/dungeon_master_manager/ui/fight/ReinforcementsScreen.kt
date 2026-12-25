@@ -68,14 +68,15 @@ internal fun snapshotSheetFiles(candidates: List<Candidate>, viewModel: EntityVi
         candidate.ref to viewModel.entityPdfFile(candidate.entity.pdfFilePath, candidate.projectPath == null)
     }
 
-/** [onAdd] gets the function that finds the linked sheet of an entity, for [withSheetValues]. */
+/** Shared window frame and campaign loading for Fight Manager picker windows. */
 @Composable
-fun ReinforcementsScreen(
-    request: FighterRequest,
+internal fun FightPickerWindow(
+    title: String,
+    requestedProjectPath: String?,
     onClose: () -> Unit,
-    onAdd: (Fight, (EntityRef) -> File?) -> Unit,
-    window: Window? = null,
-    windowState: WindowState? = null
+    window: Window?,
+    windowState: WindowState?,
+    content: @Composable (projects: List<ProjectInfo>, selectedPath: String?, onSelectPath: (String?) -> Unit, modifier: Modifier) -> Unit
 ) {
     GrimoireTheme {
         var projects by remember { mutableStateOf<List<ProjectInfo>?>(null) }
@@ -84,7 +85,7 @@ fun ReinforcementsScreen(
         LaunchedEffect(Unit) {
             val loaded = ProjectRepository().listProjects()
             projects = loaded
-            selectedPath = resolveInitialCampaignPath(request.projectPath, loaded)
+            selectedPath = resolveInitialCampaignPath(requestedProjectPath, loaded)
         }
 
         Surface(
@@ -104,7 +105,7 @@ fun ReinforcementsScreen(
                 if (window != null && windowState != null) {
                     GrimoireTitleBar(
                         window = window,
-                        title = strings.fight.reinforcementsTitle,
+                        title = title,
                         windowState = windowState,
                         onCloseRequest = onClose
                     )
@@ -116,18 +117,38 @@ fun ReinforcementsScreen(
                         CircularProgressIndicator(color = GrimoireColors.GoldPrimary)
                     }
                 } else {
-                    ReinforcementsContent(
-                        request = request,
-                        projects = loadedProjects,
-                        selectedPath = selectedPath,
-                        onSelectPath = { selectedPath = it },
-                        onClose = onClose,
-                        onAdd = onAdd,
-                        modifier = Modifier.weight(1f).fillMaxWidth()
-                    )
+                    content(loadedProjects, selectedPath, { selectedPath = it }, Modifier.weight(1f).fillMaxWidth())
                 }
             }
         }
+    }
+}
+
+/** [onAdd] gets the function that finds the linked sheet of an entity, for [withSheetValues]. */
+@Composable
+fun ReinforcementsScreen(
+    request: FighterRequest,
+    onClose: () -> Unit,
+    onAdd: (Fight, (EntityRef) -> File?) -> Unit,
+    window: Window? = null,
+    windowState: WindowState? = null
+) {
+    FightPickerWindow(
+        title = strings.fight.reinforcementsTitle,
+        requestedProjectPath = request.projectPath,
+        onClose = onClose,
+        window = window,
+        windowState = windowState
+    ) { projects, selectedPath, onSelectPath, modifier ->
+        ReinforcementsContent(
+            request = request,
+            projects = projects,
+            selectedPath = selectedPath,
+            onSelectPath = onSelectPath,
+            onClose = onClose,
+            onAdd = onAdd,
+            modifier = modifier
+        )
     }
 }
 

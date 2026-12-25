@@ -112,7 +112,7 @@ When the Fight Manager asks for more fighters, a small window opens here. The us
   - Check: `./check.sh`
   - Commit: "Open the window for reinforcements from the Fight Manager"
 
-- [ ] 4. Window with the prepared fights
+- [x] 4. Window with the prepared fights
   - New: `ui/fight/PreparedFightsScreen.kt`, `@Composable fun PreparedFightsScreen(request: FighterRequest, onClose, onStart: (Fight, (EntityRef) -> File?) -> Unit, window, windowState)`. Campaigns, candidates and the function for sheets as in step 2: move what both need into shared functions instead of copying it.
   - `PreparedEncounters.of(path).load()`, `encounter.toFight(players, candidates, path)`. Warnings for missing and dead entities exactly as in `StartFightDialog.start`: move them into a function that both use.
   - `main.kt`: a second `Window` like in step 3, for `PREPARED_FIGHTS`. `onStart` uses `startFight(fight.withSheetValues(...))`.

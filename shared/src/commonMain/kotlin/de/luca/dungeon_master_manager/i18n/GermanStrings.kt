@@ -556,6 +556,9 @@ object GermanStrings : Strings {
         override val reinforcementsSent = "Die Kämpfer wurden an den Fight Manager geschickt."
         override val reinforcementsNotSent = "Die Kämpfer konnten nicht geschickt werden"
         override val reinforcementsWaiting = "Der Fight Manager ließ sich von hier nicht öffnen. Öffne ihn in den nächsten 10 Minuten selbst, dann kommen die Kämpfer dazu."
+        override val preparedFightsTitle = "Vorbereiteten Kampf laden"
+        override val present = "Dabei:"
+        override val noPrepared = "Diese Kampagne hat keine vorbereiteten Kämpfe."
     }
 
     override val pdf = object : PdfStrings {

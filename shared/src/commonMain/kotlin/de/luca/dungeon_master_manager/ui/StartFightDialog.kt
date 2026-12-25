@@ -50,6 +50,7 @@ import de.luca.dungeon_master_manager.ui.fight.fighterCandidates
 import de.luca.dungeon_master_manager.ui.fight.found
 import de.luca.dungeon_master_manager.ui.fight.missing
 import de.luca.dungeon_master_manager.ui.fight.toFight
+import de.luca.dungeon_master_manager.ui.fight.warnBeforeStart
 import de.luca.dungeon_master_manager.ui.pdf.ConfirmButton
 import de.luca.dungeon_master_manager.ui.pdf.ToolbarButton
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
@@ -187,10 +188,7 @@ fun StartFightDialog(
     val fighterCount = candidates.sumOf(draft::countOf)
 
     fun start(encounter: PreparedEncounter) {
-        val missing = encounter.missing(candidates).distinctBy { it.entityId to it.isGlobal }
-        if (missing.isNotEmpty()) NotificationCenter.warning(strings.fight.missing(quotedNames(missing.map { it.name })))
-        val dead = encounter.found(candidates).map { it.first }.distinctBy { it.ref }.map { it.entity }.filter { it.isDead == 1L }
-        if (dead.isNotEmpty()) NotificationCenter.warning(strings.fight.startedDead(quotedNames(dead.map { it.name })))
+        encounter.warnBeforeStart(candidates)
         onStart(encounter.toFight(players, candidates, projectPath))
     }
 

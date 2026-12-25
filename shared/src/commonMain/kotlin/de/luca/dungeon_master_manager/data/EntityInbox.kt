@@ -4,7 +4,6 @@ import de.luca.dnd_exchange.EntityRequest
 import de.luca.dnd_exchange.ExchangeApp
 import de.luca.dnd_exchange.ExchangeFolder
 import de.luca.dnd_exchange.FighterRequest
-import de.luca.dnd_exchange.WindowKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -30,8 +29,8 @@ class EntityInbox(
                 if (mark != null) {
                     withContext(Dispatchers.IO) { orNull { exchange.takeEntityRequests().map(::popoutFor) } }?.forEach(onOpen)
                     withContext(Dispatchers.IO) {
-                        orNull { exchange.takeFighterRequests().filter { it.kind == WindowKind.REINFORCEMENTS }.lastOrNull() }
-                    }?.let(onRequestFighters)
+                        orNull { exchange.takeFighterRequests().groupBy { it.kind }.values.map { it.last() } }
+                    }?.forEach(onRequestFighters)
                     results.takeOver()
                 }
                 delay(250)

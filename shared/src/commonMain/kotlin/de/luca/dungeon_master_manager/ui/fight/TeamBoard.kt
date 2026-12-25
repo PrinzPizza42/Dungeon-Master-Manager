@@ -9,11 +9,13 @@ import de.luca.dnd_exchange.EntityRef
 import de.luca.dnd_exchange.Fight
 import de.luca.dnd_exchange.Participant
 import de.luca.dnd_exchange.Team
+import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.PreparedEncounter
 import de.luca.dungeon_master_manager.data.PreparedMember
 import de.luca.dungeon_master_manager.data.PreparedTeam
 import de.luca.dungeon_master_manager.data.SavedTeam
 import de.luca.dungeon_master_manager.data.TEAM_COLORS
+import de.luca.dungeon_master_manager.data.quotedNames
 import de.luca.dungeon_master_manager.data.teamsOrDefault
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.parseEntityColor
@@ -298,6 +300,13 @@ internal fun PreparedEncounter.found(candidates: List<Candidate>): List<Pair<Can
 }
 
 internal fun PreparedEncounter.missing(candidates: List<Candidate>): List<PreparedMember> = members - found(candidates).map { it.second }.toSet()
+
+internal fun PreparedEncounter.warnBeforeStart(candidates: List<Candidate>) {
+    val missing = missing(candidates).distinctBy { it.entityId to it.isGlobal }
+    if (missing.isNotEmpty()) NotificationCenter.warning(strings.fight.missing(quotedNames(missing.map { it.name })))
+    val dead = found(candidates).map { it.first }.distinctBy { it.ref }.map { it.entity }.filter { it.isDead == 1L }
+    if (dead.isNotEmpty()) NotificationCenter.warning(strings.fight.startedDead(quotedNames(dead.map { it.name })))
+}
 
 private data class AssignedParticipant(val candidate: Candidate, val count: Int, val teamIndex: Int)
 

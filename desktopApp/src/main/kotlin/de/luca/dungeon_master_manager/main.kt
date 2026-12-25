@@ -6,17 +6,20 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import de.luca.dnd_exchange.FighterRequest
+import de.luca.dnd_exchange.WindowKind
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EntityInbox
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
 import de.luca.dungeon_master_manager.data.sendReinforcements
+import de.luca.dungeon_master_manager.data.startFight
 import de.luca.dungeon_master_manager.data.withSheetValues
 import de.luca.dungeon_master_manager.i18n.I18n
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.ExitDialog
 import de.luca.dungeon_master_manager.ui.components.ExitGuard
 import de.luca.dungeon_master_manager.ui.components.GrimoireWindowFrame
+import de.luca.dungeon_master_manager.ui.fight.PreparedFightsScreen
 import de.luca.dungeon_master_manager.ui.fight.ReinforcementsScreen
 import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
 import kotlinx.coroutines.launch
@@ -39,6 +42,8 @@ fun main() {
     val openEntityWindows = remember { mutableStateListOf<OpenEntityPopoutWindow>() }
     var fighterRequest by remember { mutableStateOf<FighterRequest?>(null) }
     var fighterFocusTrigger by remember { mutableIntStateOf(0) }
+    var preparedFightsRequest by remember { mutableStateOf<FighterRequest?>(null) }
+    var preparedFightsFocusTrigger by remember { mutableIntStateOf(0) }
     var mainWindowTitle by remember { mutableStateOf("Dungeon Master Manager") }
     val mainWindowState = rememberWindowState(width = 1200.dp, height = 800.dp)
 
@@ -55,8 +60,16 @@ fun main() {
     LaunchedEffect(Unit) {
         EntityInbox(
             onRequestFighters = { request ->
-                fighterRequest = request
-                fighterFocusTrigger++
+                when (request.kind) {
+                    WindowKind.REINFORCEMENTS -> {
+                        fighterRequest = request
+                        fighterFocusTrigger++
+                    }
+                    WindowKind.PREPARED_FIGHTS -> {
+                        preparedFightsRequest = request
+                        preparedFightsFocusTrigger++
+                    }
+                }
             },
             onOpen = handleOpenEntityPopout
         ).run()
@@ -175,6 +188,42 @@ fun main() {
                         },
                         window = window,
                         windowState = reinforcementsState
+                    )
+                }
+            }
+        }
+    }
+
+    preparedFightsRequest?.let { request ->
+        val preparedState = rememberWindowState(width = 620.dp, height = 640.dp)
+        Window(
+            onCloseRequest = { preparedFightsRequest = null },
+            title = strings.fight.preparedFightsTitle,
+            state = preparedState,
+            undecorated = true,
+            icon = appIcon,
+        ) {
+            LaunchedEffect(window) {
+                AppIconManager.applyToWindow(window)
+            }
+
+            GrimoireTheme {
+                GrimoireWindowFrame(
+                    window = window,
+                    windowState = preparedState,
+                    focusTrigger = preparedFightsFocusTrigger,
+                    minWidth = 420.dp,
+                    minHeight = 400.dp
+                ) {
+                    PreparedFightsScreen(
+                        request = request,
+                        onClose = { preparedFightsRequest = null },
+                        onStart = { fight, sheetOf ->
+                            preparedFightsRequest = null
+                            exitScope.launch { startFight(fight.withSheetValues(sheetOf)) }
+                        },
+                        window = window,
+                        windowState = preparedState
                     )
                 }
             }

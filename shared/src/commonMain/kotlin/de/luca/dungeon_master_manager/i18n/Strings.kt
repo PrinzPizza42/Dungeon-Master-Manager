@@ -557,6 +557,9 @@ interface FightStrings {
     val reinforcementsSent: String
     val reinforcementsNotSent: String
     val reinforcementsWaiting: String
+    val preparedFightsTitle: String
+    val present: String
+    val noPrepared: String
 }
 
 interface PdfStrings {
