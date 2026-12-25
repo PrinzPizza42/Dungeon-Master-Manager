@@ -104,7 +104,7 @@ When the Fight Manager asks for more fighters, a small window opens here. The us
   - Check: `./check.sh ReinforcementsTest StartFightTest`
   - Commit: "Add a window to choose reinforcements"
 
-- [ ] 3. Open it on request
+- [x] 3. Open it on request
   - Change: `data/EntityInbox.kt`: new parameter `onRequestFighters: (FighterRequest) -> Unit = {}` **before** `onOpen`, because tests pass `onOpen` as trailing lambda. In `run`: `takeFighterRequests()`, of several only the last. `REINFORCEMENTS` only here, the other kind comes in step 4.
   - Change: `main.kt`: `var fighterRequest by remember { mutableStateOf<FighterRequest?>(null) }` and a counter for `focusTrigger`, raised with every request. A `Window` like those for entities. `onAdd`: `exitScope.launch { sendReinforcements(fight.withSheetValues(sheetOf)) }` and close. Not with a scope from the window, which ends when it closes. Show the warning for dead entities there or in the screen, as `StartFightDialog.start` does.
   - Test: `EntityInboxTest`: like `requestsAreOpenedWhileTheAppRuns`, with two requests: only the last one arrives. That existing test passes unchanged.

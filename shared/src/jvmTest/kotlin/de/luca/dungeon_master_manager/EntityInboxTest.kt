@@ -66,4 +66,25 @@ class EntityInboxTest {
         assertEquals(listOf(EntityPopoutRequest("Goblin", project.path, "2")), opened)
         assertFalse(exchange.isRunning(ExchangeApp.DUNGEON_MASTER_MANAGER))
     }
+
+    @Test
+    fun fighterRequestsDeliverOnlyTheLastOne() = runBlocking {
+        val exchange = ExchangeFolder(File(root, "exchange-fighters"))
+        val received = mutableListOf<FighterRequest>()
+        val first = FighterRequest(project.path, groups = listOf(Team("First", null)))
+        val second = FighterRequest(project.path, groups = listOf(Team("Second", "#112233")))
+        exchange.send(first)
+        delay(2)
+        exchange.send(second)
+        val inbox = launch {
+            EntityInbox(
+                exchange = exchange,
+                onRequestFighters = { received += it },
+                onOpen = {}
+            ).run()
+        }
+        withTimeout(10_000) { while (received.isEmpty()) delay(50) }
+        inbox.cancelAndJoin()
+        assertEquals(listOf(second), received)
+    }
 }

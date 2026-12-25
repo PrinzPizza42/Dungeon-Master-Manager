@@ -5,16 +5,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import de.luca.dnd_exchange.FighterRequest
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EntityInbox
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
+import de.luca.dungeon_master_manager.data.sendReinforcements
+import de.luca.dungeon_master_manager.data.withSheetValues
 import de.luca.dungeon_master_manager.i18n.I18n
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.ExitDialog
 import de.luca.dungeon_master_manager.ui.components.ExitGuard
 import de.luca.dungeon_master_manager.ui.components.GrimoireWindowFrame
+import de.luca.dungeon_master_manager.ui.fight.ReinforcementsScreen
 import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
+import kotlinx.coroutines.launch
 import java.io.File
 
 private data class OpenEntityPopoutWindow(
@@ -32,6 +37,8 @@ fun main() {
 
     application {
     val openEntityWindows = remember { mutableStateListOf<OpenEntityPopoutWindow>() }
+    var fighterRequest by remember { mutableStateOf<FighterRequest?>(null) }
+    var fighterFocusTrigger by remember { mutableIntStateOf(0) }
     var mainWindowTitle by remember { mutableStateOf("Dungeon Master Manager") }
     val mainWindowState = rememberWindowState(width = 1200.dp, height = 800.dp)
 
@@ -45,7 +52,15 @@ fun main() {
         }
     }
 
-    LaunchedEffect(Unit) { EntityInbox(onOpen = handleOpenEntityPopout).run() }
+    LaunchedEffect(Unit) {
+        EntityInbox(
+            onRequestFighters = { request ->
+                fighterRequest = request
+                fighterFocusTrigger++
+            },
+            onOpen = handleOpenEntityPopout
+        ).run()
+    }
 
     val appIcon = AppIconManager.rememberAppIconPainter()
 
@@ -125,6 +140,42 @@ fun main() {
                             }
                         )
                     }
+                }
+            }
+        }
+    }
+
+    fighterRequest?.let { request ->
+        val reinforcementsState = rememberWindowState(width = 620.dp, height = 640.dp)
+        Window(
+            onCloseRequest = { fighterRequest = null },
+            title = strings.fight.reinforcementsTitle,
+            state = reinforcementsState,
+            undecorated = true,
+            icon = appIcon,
+        ) {
+            LaunchedEffect(window) {
+                AppIconManager.applyToWindow(window)
+            }
+
+            GrimoireTheme {
+                GrimoireWindowFrame(
+                    window = window,
+                    windowState = reinforcementsState,
+                    focusTrigger = fighterFocusTrigger,
+                    minWidth = 420.dp,
+                    minHeight = 400.dp
+                ) {
+                    ReinforcementsScreen(
+                        request = request,
+                        onClose = { fighterRequest = null },
+                        onAdd = { fight, sheetOf ->
+                            fighterRequest = null
+                            exitScope.launch { sendReinforcements(fight.withSheetValues(sheetOf)) }
+                        },
+                        window = window,
+                        windowState = reinforcementsState
+                    )
                 }
             }
         }

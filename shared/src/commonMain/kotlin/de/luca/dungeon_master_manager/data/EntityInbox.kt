@@ -3,6 +3,8 @@ package de.luca.dungeon_master_manager.data
 import de.luca.dnd_exchange.EntityRequest
 import de.luca.dnd_exchange.ExchangeApp
 import de.luca.dnd_exchange.ExchangeFolder
+import de.luca.dnd_exchange.FighterRequest
+import de.luca.dnd_exchange.WindowKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -13,6 +15,7 @@ import java.io.IOException
 /** Opens the entities that are clicked in the Fight Manager and takes over the results of its fights. */
 class EntityInbox(
     private val exchange: ExchangeFolder = ExchangeFolder(),
+    private val onRequestFighters: (FighterRequest) -> Unit = {},
     private val onOpen: (EntityPopoutRequest) -> Unit
 ) {
     private val results = FightResults(exchange)
@@ -26,6 +29,9 @@ class EntityInbox(
                 if (mark == null) mark = withContext(Dispatchers.IO) { orNull { exchange.markRunning(ExchangeApp.DUNGEON_MASTER_MANAGER) } }
                 if (mark != null) {
                     withContext(Dispatchers.IO) { orNull { exchange.takeEntityRequests().map(::popoutFor) } }?.forEach(onOpen)
+                    withContext(Dispatchers.IO) {
+                        orNull { exchange.takeFighterRequests().filter { it.kind == WindowKind.REINFORCEMENTS }.lastOrNull() }
+                    }?.let(onRequestFighters)
                     results.takeOver()
                 }
                 delay(250)

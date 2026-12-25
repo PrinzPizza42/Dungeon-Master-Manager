@@ -1,5 +1,7 @@
 This is a Kotlin Multiplatform project targeting Desktop (JVM).
 
+It integrates with DnD-Fight-Manager-KMP to start prepared fights, send reinforcements to a running fight, and open entity windows on request.
+
 * [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
   It contains several subfolders:
   - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
