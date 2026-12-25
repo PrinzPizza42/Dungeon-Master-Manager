@@ -866,4 +866,48 @@ class StartFightTest {
         val received = exchange.waitingReinforcements().single().fight.getOrThrow()
         assertEquals(fight, received)
     }
+
+    @Test
+    fun markingTeamAsWaitingSendsWaitingTeamDisablesStartWhenOnlyWaitingAndPersists() {
+        var started: Fight? = null
+        dialog(listOf(mira, goblin), { started = it }) {
+            click("+ Team")
+            click("Goblin", 0)
+            click(strings.fight.joinsLater, 2)
+            waitForText(strings.fight.selectedAndWaiting(1, 1))
+            click("Start fight")
+        }
+        val fight = assertNotNull(started)
+        assertEquals(
+            listOf(strings.fight.characterTeam to false, strings.fight.teamName(3) to true),
+            fight.teams.map { it.name to it.isWaiting }
+        )
+
+        // Only waiting fighters: Start fight does nothing, but saving works and loading keeps the mark
+        var startedWaitingOnly: Fight? = null
+        dialog(listOf(goblin), { startedWaitingOnly = it }) {
+            click("Goblin", 0)
+            click(strings.fight.joinsLater, 1)
+            waitForText(strings.fight.selectedAndWaiting(0, 1))
+            click("Start fight")
+            frames()
+            assertNull(startedWaitingOnly)
+            click("Save for later")
+            waitFor("saved") { saved().isNotEmpty() }
+        }
+        assertEquals(listOf(false, true), saved().single().teams.map { it.isWaiting })
+
+        var reloadedFight: Fight? = null
+        dialog(listOf(mira, goblin), { reloadedFight = it }) {
+            click("Prepared")
+            waitForText("Goblin")
+            click("Load")
+            waitForText(strings.fight.selectedAndWaiting(1, 1))
+            click("Start fight")
+        }
+        assertEquals(
+            listOf(strings.fight.characterTeam to false, strings.fight.enemyTeam to true),
+            assertNotNull(reloadedFight).teams.map { it.name to it.isWaiting }
+        )
+    }
 }

@@ -560,6 +560,9 @@ object GermanStrings : Strings {
         override val preparedFightsTitle = "Vorbereiteten Kampf laden"
         override val present = "Dabei:"
         override val noPrepared = "Diese Kampagne hat keine vorbereiteten Kämpfe."
+        override val joinsLater = "Kommt später dazu"
+        override fun selectedAndWaiting(count: Int, waiting: Int) =
+            "${selected(count)}, $waiting ${if (waiting == 1) "kommt" else "kommen"} später"
     }
 
     override val pdf = object : PdfStrings {

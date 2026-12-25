@@ -548,6 +548,9 @@ object EnglishStrings : Strings {
         override val preparedFightsTitle = "Load a prepared fight"
         override val present = "Present:"
         override val noPrepared = "This campaign has no prepared fights."
+        override val joinsLater = "Joins later"
+        override fun selectedAndWaiting(count: Int, waiting: Int) =
+            "${selected(count)}, $waiting ${if (waiting == 1) "joins" else "join"} later"
     }
 
     override val pdf = object : PdfStrings {

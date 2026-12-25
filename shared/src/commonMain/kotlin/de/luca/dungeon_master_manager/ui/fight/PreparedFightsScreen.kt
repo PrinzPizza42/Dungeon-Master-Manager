@@ -128,7 +128,7 @@ private fun PreparedFightsContent(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     items(encounters, key = { it.id }) { encounter ->
-                        val canStart = presentPlayers.isNotEmpty() || encounter.found(candidates).isNotEmpty()
+                        val canStart = encounter.canStart(presentPlayers, candidates)
                         PreparedFightRow(
                             encounter = encounter,
                             canStart = canStart,

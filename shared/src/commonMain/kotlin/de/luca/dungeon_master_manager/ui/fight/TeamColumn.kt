@@ -69,6 +69,7 @@ internal fun TeamColumn(
     onRecolor: (String) -> Unit,
     onDelete: () -> Unit,
     onSave: () -> Unit,
+    onWaiting: (Boolean) -> Unit,
     onCount: (EntityRef, Int) -> Unit,
     onMove: (EntityRef, Int, Int) -> Unit,
     drag: TeamDrag,
@@ -272,6 +273,40 @@ internal fun TeamColumn(
                         onSave()
                     }
                 }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .clickable {
+                        onActivate()
+                        onWaiting(!team.isWaiting)
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Checkbox(
+                    checked = team.isWaiting,
+                    onCheckedChange = {
+                        onActivate()
+                        onWaiting(it)
+                    },
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = GrimoireColors.GoldPrimary,
+                        uncheckedColor = GrimoireColors.BorderBronze,
+                        checkmarkColor = GrimoireColors.Background
+                    ),
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = strings.fight.joinsLater,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GrimoireColors.ParchmentLight,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             if (isAskingDelete) {

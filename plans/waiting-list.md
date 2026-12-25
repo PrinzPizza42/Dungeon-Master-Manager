@@ -42,7 +42,7 @@ When preparing a fight, a team can be marked as "Kommt später dazu". Its fighte
   - Check: `./check.sh TeamBoardTest`, then `./check.sh`
   - Commit: "Prepare teams that join later"
 
-- [ ] 2. Show it
+- [x] 2. Show it
   - Change: `TeamColumn` gets `onWaiting: (Boolean) -> Unit`. A row below the one with "Team speichern": checkbox and text, the whole row clickable, height 28 dp, colors like the checkbox in `PreparedFightsScreen.kt`. A click also calls `onActivate`. The text fits into the 240 dp of the column in both languages.
   - Change: `StartFightDialog`: the text at the bottom, and `enabled` of "Kampf starten" with `canStart`. The condition for the save button keeps using the count of all fighters.
   - Change: `PreparedFightsContent`: `canStart` uses the new function.
@@ -57,5 +57,5 @@ When preparing a fight, a team can be marked as "Kommt später dazu". Its fighte
 
 ## Done when
 
-- [ ] `./check.sh` passes in both repos, both on `waiting-list`
+- [x] `./check.sh` passes in both repos, both on `waiting-list`
 - [ ] Click through by the user: see the plan in the other app

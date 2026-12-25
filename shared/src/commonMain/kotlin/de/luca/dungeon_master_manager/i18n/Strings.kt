@@ -561,6 +561,8 @@ interface FightStrings {
     val preparedFightsTitle: String
     val present: String
     val noPrepared: String
+    val joinsLater: String
+    fun selectedAndWaiting(count: Int, waiting: Int): String
 }
 
 interface PdfStrings {

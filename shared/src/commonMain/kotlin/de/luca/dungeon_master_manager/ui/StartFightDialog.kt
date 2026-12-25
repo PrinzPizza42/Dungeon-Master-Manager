@@ -46,6 +46,7 @@ import de.luca.dungeon_master_manager.ui.fight.TEAM_COLUMN_WIDTH
 import de.luca.dungeon_master_manager.ui.fight.TeamBoard
 import de.luca.dungeon_master_manager.ui.fight.TeamColumn
 import de.luca.dungeon_master_manager.ui.fight.TeamDrag
+import de.luca.dungeon_master_manager.ui.fight.canStart
 import de.luca.dungeon_master_manager.ui.fight.fighterCandidates
 import de.luca.dungeon_master_manager.ui.fight.found
 import de.luca.dungeon_master_manager.ui.fight.missing
@@ -389,6 +390,7 @@ fun StartFightDialog(
                                                 NotificationCenter.success(strings.fight.encounterSaved(it.name))
                                             }
                                         },
+                                        onWaiting = { draft.board.setWaiting(team.id, it) },
                                         onCount = { ref, count -> draft.board.setCount(ref, team.id, count) },
                                         onMove = { ref, toTeamId, count -> draft.board.move(ref, team.id, toTeamId, count) },
                                         drag = drag,
@@ -425,7 +427,12 @@ fun StartFightDialog(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                         itemVerticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(strings.fight.selected(fighterCount), color = GrimoireColors.ParchmentMuted)
+                        val waitingCount = draft.board.teams.filter { it.isWaiting }.sumOf { team -> team.entries.sumOf { it.count } }
+                        val activeCount = fighterCount - waitingCount
+                        Text(
+                            if (waitingCount > 0) strings.fight.selectedAndWaiting(activeCount, waitingCount) else strings.fight.selected(fighterCount),
+                            color = GrimoireColors.ParchmentMuted
+                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -462,7 +469,7 @@ fun StartFightDialog(
                             }
                             Button(
                                 onClick = { start(draft.toEncounter().let { it.copy(name = it.name.ifBlank { projectName }) }) },
-                                enabled = fighterCount > 0,
+                                enabled = draft.toEncounter().canStart(players, candidates),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = GrimoireColors.GoldPrimary,
                                     contentColor = GrimoireColors.Background,
