@@ -297,22 +297,8 @@ internal fun PreparedEncounter.toFight(players: List<Candidate>, candidates: Lis
     val fightTeams = nonEmptyTeamIndexes.map { idx -> Team(preparedTeams[idx].name, preparedTeams[idx].color) }
 
     val participants = assigned.map { (candidate, count, oldTeamIdx) ->
-        val entity = candidate.entity
         val totalCount = totalCountByRef[candidate.ref] ?: count
-        Participant(
-            entity = candidate.ref,
-            name = entity.name,
-            type = entity.type,
-            color = entity.color?.takeIf { it.isNotBlank() }?.let { "#%06X".format(parseEntityColor(it).toArgb() and 0xFFFFFF) },
-            count = count,
-            stats = CombatStats(
-                armorClass = entity.armorClass?.toInt(),
-                maxHp = entity.maxHp?.toInt(),
-                // Several creatures cannot share the wounds of one entity, and someone dead who fights again starts afresh
-                hp = entity.hp?.toInt().takeIf { !candidate.isPlayer && totalCount == 1 && entity.isDead != 1L }
-            ),
-            team = indexMap[oldTeamIdx]
-        )
+        participantOf(candidate, count, totalCount, indexMap[oldTeamIdx])
     }
     return Fight(
         name = name,
@@ -320,5 +306,37 @@ internal fun PreparedEncounter.toFight(players: List<Candidate>, candidates: Lis
         notes = notes,
         projectPath = projectPath,
         teams = fightTeams
+    )
+}
+
+internal fun participantOf(candidate: Candidate, count: Int, totalCount: Int, team: Int?): Participant {
+    val entity = candidate.entity
+    return Participant(
+        entity = candidate.ref,
+        name = entity.name,
+        type = entity.type,
+        color = entity.color?.takeIf { it.isNotBlank() }?.let { "#%06X".format(parseEntityColor(it).toArgb() and 0xFFFFFF) },
+        count = count,
+        stats = CombatStats(
+            armorClass = entity.armorClass?.toInt(),
+            maxHp = entity.maxHp?.toInt(),
+            // Several creatures cannot share the wounds of one entity, and someone dead who fights again starts afresh
+            hp = entity.hp?.toInt().takeIf { !candidate.isPlayer && totalCount == 1 && entity.isDead != 1L }
+        ),
+        team = team
+    )
+}
+
+internal fun reinforcements(chosen: List<Pair<Candidate, Int>>, projectPath: String?, group: Team?): Fight {
+    val teamIndex = if (group != null) 0 else null
+    val normalized = chosen.filter { it.second > 0 }.map { (candidate, count) -> candidate to count.coerceIn(1, candidate.maxCount) }
+    val totalCountByRef = normalized.groupBy { it.first.ref }.mapValues { (_, list) -> list.sumOf { it.second } }
+    return Fight(
+        name = "",
+        participants = normalized.map { (candidate, count) ->
+            participantOf(candidate, count, totalCountByRef[candidate.ref] ?: count, teamIndex)
+        },
+        projectPath = projectPath,
+        teams = listOfNotNull(group)
     )
 }

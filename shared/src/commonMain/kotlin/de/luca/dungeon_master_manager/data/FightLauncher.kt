@@ -23,6 +23,18 @@ suspend fun startFight(fight: Fight, exchange: ExchangeFolder = ExchangeFolder()
     }
 }
 
+/** Sends [fight] as reinforcements to the Fight Manager, opens that app if necessary and tells the user how it went. */
+suspend fun sendReinforcements(fight: Fight, exchange: ExchangeFolder = ExchangeFolder(), timeoutMs: Long = 30_000) {
+    NotificationCenter.reportingFailure(strings.fight.reinforcementsNotSent) {
+        withContext(Dispatchers.IO) { exchange.sendReinforcements(fight) }
+        if (withContext(Dispatchers.IO) { exchange.ensureRunning(ExchangeApp.FIGHT_MANAGER, timeoutMs) }) {
+            NotificationCenter.success(strings.fight.reinforcementsSent)
+        } else {
+            NotificationCenter.warning(strings.fight.reinforcementsWaiting)
+        }
+    }
+}
+
 /**
  * Takes the values of linked character sheets, which are newer than those of the entity.
  * Only wounds that were kept after a fight stay, because those are never written into a sheet.

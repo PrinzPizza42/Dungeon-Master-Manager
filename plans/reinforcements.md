@@ -60,7 +60,7 @@ When the Fight Manager asks for more fighters, a small window opens here. The us
 
 ## Steps
 
-- [ ] 1. Create and send them
+- [x] 1. Create and send them
   - Change: `ui/fight/TeamBoard.kt`: move the creation of a `Participant` out of `toFight` into `internal fun participantOf(candidate: Candidate, count: Int, totalCount: Int, team: Int?): Participant`. `toFight` uses it and behaves as before.
   - New, same file: `internal fun reinforcements(chosen: List<Pair<Candidate, Int>>, projectPath: String?, group: Team?): Fight`: name "", `teams = listOfNotNull(group)`, `team` 0 or null.
   - Change: `data/FightLauncher.kt`: `suspend fun sendReinforcements(fight: Fight, exchange: ExchangeFolder = ExchangeFolder(), timeoutMs: Long = 30_000)`, like `startFight`, with `exchange.sendReinforcements` and the texts below.

@@ -549,6 +549,14 @@ interface FightStrings {
     val summary: String
     fun fellInRound(rounds: String): String
     fun hits(count: Int): String
+    val reinforcementsTitle: String
+    val campaign: String
+    val group: String
+    val automaticGroup: String
+    val addFighters: String
+    val reinforcementsSent: String
+    val reinforcementsNotSent: String
+    val reinforcementsWaiting: String
 }
 
 interface PdfStrings {

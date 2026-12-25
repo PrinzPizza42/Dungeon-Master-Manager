@@ -536,6 +536,14 @@ object EnglishStrings : Strings {
         override val summary = "Summary"
         override fun fellInRound(rounds: String) = "fell in round $rounds"
         override fun hits(count: Int) = "$count hits"
+        override val reinforcementsTitle = "Add fighters to the fight"
+        override val campaign = "Campaign"
+        override val group = "Group"
+        override val automaticGroup = "Automatic"
+        override val addFighters = "Add"
+        override val reinforcementsSent = "The fighters were sent to the Fight Manager."
+        override val reinforcementsNotSent = "The fighters could not be sent"
+        override val reinforcementsWaiting = "The Fight Manager could not be opened from here. Open it yourself within 10 minutes and the fighters will join."
     }
 
     override val pdf = object : PdfStrings {

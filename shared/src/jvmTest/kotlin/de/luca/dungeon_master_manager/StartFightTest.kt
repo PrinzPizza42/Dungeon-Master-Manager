@@ -9,6 +9,8 @@ import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.EntityManagerDialog
 import de.luca.dungeon_master_manager.ui.StartFightDialog
 import de.luca.dungeon_master_manager.ui.components.rememberEntityViewModel
+import de.luca.dungeon_master_manager.ui.fight.Candidate
+import de.luca.dungeon_master_manager.ui.fight.reinforcements
 import de.luca.dungeonmastermanager.database.Entity
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -816,5 +818,52 @@ class StartFightTest {
         val fight = assertNotNull(started)
         val goblinParticipant = fight.participants.single { it.name == "Goblin" }
         assertEquals(strings.fight.teamName(6), fight.teams[goblinParticipant.team!!].name)
+    }
+
+    @Test
+    fun reinforcementsAssignGroupAndWoundsLikeANewFight() {
+        val wachen = Team("Wachen", TEAM_COLORS[2])
+        val withGroup = reinforcements(
+            chosen = listOf(Candidate(goblin, project.path) to 2, Candidate(mira, project.path) to 1),
+            projectPath = project.path,
+            group = wachen
+        )
+        assertEquals("", withGroup.name)
+        assertEquals(project.path, withGroup.projectPath)
+        assertEquals(listOf(wachen), withGroup.teams)
+        assertEquals(listOf("Goblin" to 0, "Mira" to 0), withGroup.participants.map { it.name to it.team })
+        assertEquals(listOf(2, 1), withGroup.participants.map { it.count })
+
+        val withoutGroup = reinforcements(
+            chosen = listOf(Candidate(goblin, project.path) to 2, Candidate(mira, project.path) to 1),
+            projectPath = project.path,
+            group = null
+        )
+        assertTrue(withoutGroup.teams.isEmpty())
+        assertTrue(withoutGroup.participants.all { it.team == null })
+
+        val woundedNpc = entity("5", "Guard", "NPC").copy(maxHp = 20, hp = 8)
+        val woundedChar = mira.copy(maxHp = 25, hp = 10)
+        val singleNpc = reinforcements(listOf(Candidate(woundedNpc, project.path) to 1), project.path, null)
+        assertEquals(8, singleNpc.participants.single().stats.hp)
+        val twoNpcs = reinforcements(listOf(Candidate(woundedNpc, project.path) to 2), project.path, null)
+        assertNull(twoNpcs.participants.single().stats.hp)
+        val charFight = reinforcements(listOf(Candidate(woundedChar, project.path) to 1), project.path, null)
+        assertNull(charFight.participants.single().stats.hp)
+    }
+
+    @Test
+    fun sendReinforcementsWritesOnlyToReinforcementsFolder() {
+        val fight = reinforcements(listOf(Candidate(goblin, project.path) to 2), project.path, Team("Wachen", TEAM_COLORS[2]))
+        val mark = exchange.markRunning(ExchangeApp.FIGHT_MANAGER)!!
+        try {
+            runBlocking { sendReinforcements(fight, exchange, timeoutMs = 2_000) }
+        } finally {
+            mark.close()
+        }
+        assertEquals(strings.fight.reinforcementsSent, NotificationCenter.notifications.value.single().message)
+        assertNull(exchange.newestFight())
+        val received = exchange.waitingReinforcements().single().fight.getOrThrow()
+        assertEquals(fight, received)
     }
 }
