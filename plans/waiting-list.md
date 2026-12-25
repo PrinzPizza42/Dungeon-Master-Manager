@@ -33,7 +33,7 @@ When preparing a fight, a team can be marked as "Kommt später dazu". Its fighte
 
 ## Steps
 
-- [ ] 1. Save and send it
+- [x] 1. Save and send it
   - Change: `PreparedTeam` and `BoardTeam` get the last parameter `isWaiting: Boolean = false`. `TeamBoard.setWaiting(id: Int, isWaiting: Boolean)`, like `recolor`.
   - Pass it on in `TeamBoard.toEncounter`, `TeamBoard.load` and `PreparedEncounter.toFight` (`Team(...)`). `FightDraft` then notices the change by itself.
   - `characterTeam` in `toEncounter`: the team with the most characters among those that do not wait. If no such team has characters, as before. Otherwise a new character would wait without anyone noticing.

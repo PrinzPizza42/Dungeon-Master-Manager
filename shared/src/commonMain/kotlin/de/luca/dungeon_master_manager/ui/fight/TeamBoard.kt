@@ -35,7 +35,7 @@ internal data class Candidate(val entity: Entity, val projectPath: String?) {
 }
 
 internal data class TeamEntry(val candidate: Candidate, val count: Int)
-internal data class BoardTeam(val id: Int, val name: String, val color: String, val entries: List<TeamEntry>)
+internal data class BoardTeam(val id: Int, val name: String, val color: String, val entries: List<TeamEntry>, val isWaiting: Boolean = false)
 
 internal class TeamBoard(initialPlayers: List<Candidate> = emptyList()) {
     private var nextId = 2
@@ -150,6 +150,10 @@ internal class TeamBoard(initialPlayers: List<Candidate> = emptyList()) {
         teams = teams.map { if (it.id == id) it.copy(color = color) else it }
     }
 
+    fun setWaiting(id: Int, isWaiting: Boolean) {
+        teams = teams.map { if (it.id == id) it.copy(isWaiting = isWaiting) else it }
+    }
+
     fun activate(id: Int) {
         if (teams.any { it.id == id }) activeId = id
     }
@@ -158,8 +162,14 @@ internal class TeamBoard(initialPlayers: List<Candidate> = emptyList()) {
 
     fun toEncounter(id: String, name: String, notes: String): PreparedEncounter {
         val charCounts = teams.map { team -> team.entries.count { it.candidate.isPlayer } }
+        val activeCharCounts = teams.mapIndexed { idx, team -> if (team.isWaiting) 0 else charCounts[idx] }
+        val maxActiveChars = activeCharCounts.maxOrNull() ?: 0
         val maxChars = charCounts.maxOrNull() ?: 0
-        val characterTeam = if (maxChars > 0) charCounts.indexOfFirst { it == maxChars } else 0
+        val characterTeam = when {
+            maxActiveChars > 0 -> activeCharCounts.indexOfFirst { it == maxActiveChars }
+            maxChars > 0 -> charCounts.indexOfFirst { it == maxChars }
+            else -> 0
+        }
         val characterTeams = buildMap {
             teams.forEachIndexed { teamIndex, team ->
                 team.entries.filter { it.candidate.isPlayer }.forEach { entry ->
@@ -183,7 +193,7 @@ internal class TeamBoard(initialPlayers: List<Candidate> = emptyList()) {
             members = members,
             notes = notes.trim(),
             id = id,
-            teams = teams.map { PreparedTeam(it.name.trim(), it.color) },
+            teams = teams.map { PreparedTeam(it.name.trim(), it.color, it.isWaiting) },
             characterTeam = characterTeam,
             characterTeams = characterTeams
         )
@@ -213,7 +223,7 @@ internal class TeamBoard(initialPlayers: List<Candidate> = emptyList()) {
         }
 
         val loadedTeams = preparedTeams.mapIndexed { idx, team ->
-            BoardTeam(nextId++, team.name, team.color, entriesByTeam[idx].toList())
+            BoardTeam(nextId++, team.name, team.color, entriesByTeam[idx].toList(), team.isWaiting)
         }
         teams = loadedTeams
         activeId = (loadedTeams.filterIndexed { idx, _ -> idx != defaultCharTeam }.firstOrNull() ?: loadedTeams.first()).id
@@ -323,7 +333,7 @@ internal fun PreparedEncounter.toFight(players: List<Candidate>, candidates: Lis
     val totalCountByRef = assigned.groupBy { it.candidate.ref }.mapValues { (_, list) -> list.sumOf { it.count } }
     val nonEmptyTeamIndexes = preparedTeams.indices.filter { idx -> assigned.any { it.teamIndex == idx } }
     val indexMap = nonEmptyTeamIndexes.withIndex().associate { (newIdx, oldIdx) -> oldIdx to newIdx }
-    val fightTeams = nonEmptyTeamIndexes.map { idx -> Team(preparedTeams[idx].name, preparedTeams[idx].color) }
+    val fightTeams = nonEmptyTeamIndexes.map { idx -> Team(preparedTeams[idx].name, preparedTeams[idx].color, preparedTeams[idx].isWaiting) }
 
     val participants = assigned.map { (candidate, count, oldTeamIdx) ->
         val totalCount = totalCountByRef[candidate.ref] ?: count
@@ -336,6 +346,14 @@ internal fun PreparedEncounter.toFight(players: List<Candidate>, candidates: Lis
         projectPath = projectPath,
         teams = fightTeams
     )
+}
+
+internal fun PreparedEncounter.canStart(players: List<Candidate>, candidates: List<Candidate>): Boolean {
+    val fight = toFight(players, candidates, "")
+    return fight.participants.any { participant ->
+        val team = participant.team?.let(fight.teams::getOrNull)
+        team == null || !team.isWaiting
+    }
 }
 
 internal fun participantOf(candidate: Candidate, count: Int, totalCount: Int, team: Int?): Participant {

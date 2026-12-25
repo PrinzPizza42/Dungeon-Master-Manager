@@ -12,8 +12,10 @@ import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.fight.Candidate
 import de.luca.dungeon_master_manager.ui.fight.TeamBoard
 import de.luca.dungeon_master_manager.ui.fight.TeamDrag
+import de.luca.dungeon_master_manager.ui.fight.canStart
 import de.luca.dungeon_master_manager.ui.fight.toFight
 import de.luca.dungeonmastermanager.database.Entity
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.test.*
 
@@ -308,5 +310,68 @@ class TeamBoardTest {
         val before = board.teams
         assertEquals(emptyList(), board.addSaved(saved, listOf(goblin)))
         assertEquals(before, board.teams)
+    }
+
+    @Test
+    fun waitingTeamRoundTripsThroughJsonAndToFightSkipsEmptyFirstTeam() {
+        val board = TeamBoard()
+        val enemiesId = board.teams[1].id
+        board.addTeam()
+        val guardsId = board.activeId
+        board.rename(guardsId, "Guards")
+        board.setWaiting(guardsId, true)
+        board.add(goblin, enemiesId)
+        board.add(guard, guardsId)
+
+        val encounter = board.toEncounter("enc-w", "Gate", "")
+        val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+        val decoded = json.decodeFromString<PreparedEncounter>(json.encodeToString(encounter))
+
+        val reloaded = TeamBoard()
+        reloaded.load(decoded, listOf(goblin, guard))
+        assertEquals(listOf(false, false, true), reloaded.teams.map { it.isWaiting })
+
+        val fight = decoded.toFight(emptyList(), listOf(goblin, guard), "/p")
+        assertEquals(
+            listOf(Team(strings.fight.enemyTeam, TEAM_COLORS[1], false), Team("Guards", TEAM_COLORS[2], true)),
+            fight.teams
+        )
+        assertTrue(decoded.canStart(emptyList(), listOf(goblin, guard)))
+
+        // Old JSON without isWaiting loads with false
+        val old = json.decodeFromString<PreparedEncounter>(
+            """
+            {
+              "name": "Legacy",
+              "members": [{ "entityId": "4", "isGlobal": false, "name": "Goblin", "count": 1, "team": 1 }],
+              "teams": [
+                { "name": "Characters", "color": "#3B82F6" },
+                { "name": "Enemies", "color": "#EF4444" }
+              ],
+              "id": "old-2"
+            }
+            """.trimIndent()
+        )
+        assertEquals(listOf(false, false), old.teams.map { it.isWaiting })
+    }
+
+    @Test
+    fun characterTeamPrefersNonWaitingTeamAndCanStartRequiresActiveParticipant() {
+        val board = TeamBoard(listOf(mira, liufre, elara))
+        val charactersId = board.teams[0].id
+        val enemiesId = board.teams[1].id
+        board.setWaiting(charactersId, true)
+        board.add(elara, enemiesId)
+
+        val encounter = board.toEncounter("enc-c", "Ambush", "")
+        assertEquals(1, encounter.characterTeam)
+
+        val waitingOnly = TeamBoard()
+        val onlyTeamId = waitingOnly.teams[1].id
+        waitingOnly.setWaiting(onlyTeamId, true)
+        waitingOnly.add(goblin, onlyTeamId)
+        val waitingEncounter = waitingOnly.toEncounter("enc-only", "Wait", "")
+        assertFalse(waitingEncounter.canStart(emptyList(), listOf(goblin)))
+        assertTrue(waitingEncounter.canStart(listOf(mira), listOf(mira, goblin)))
     }
 }

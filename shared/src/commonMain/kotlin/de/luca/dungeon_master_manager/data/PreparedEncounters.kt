@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
 val TEAM_COLORS = listOf("#3B82F6", "#EF4444", "#22C55E", "#F59E0B", "#A855F7", "#14B8A6", "#EC4899", "#94A3B8")
 
 @Serializable
-data class PreparedTeam(val name: String, val color: String)
+data class PreparedTeam(val name: String, val color: String, val isWaiting: Boolean = false)
 
 /** The path of the project is not saved, so renaming the project breaks nothing. [name] is only for the overview. */
 @Serializable
