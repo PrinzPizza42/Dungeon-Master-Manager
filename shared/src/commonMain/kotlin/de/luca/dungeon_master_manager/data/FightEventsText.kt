@@ -180,8 +180,10 @@ private fun FightResult.summaryLines(eventsByRound: Map<Int, List<FightEvent>>):
         }
     }
 
-    val participantLines = byFighter.entries.mapNotNull { (name, summary) -> summary.format(name) }
-    if (participantLines.isEmpty()) return emptyList()
+    val activeEntries = byFighter.entries.mapNotNull { (name, summary) ->
+        summary.format(name)?.let { line -> Triple(name, summary, line) }
+    }
+    if (activeEntries.isEmpty()) return emptyList()
 
     val highlightParts = listOfNotNull(
         rounds.takeIf { it > 0 }?.let(strings.fight::inGameDuration),
@@ -190,7 +192,32 @@ private fun FightResult.summaryLines(eventsByRound: Map<Int, List<FightEvent>>):
         biggestHit?.let { (actor, amount) -> strings.fight.biggestHit(amount, actor) }
     )
     val highlightLine = highlightParts.takeIf { it.isNotEmpty() }?.let { "*${it.joinToString(" · ")}*" }
-    return listOfNotNull(highlightLine) + participantLines
+
+    val teamByFighterName = LinkedHashMap<String, String?>()
+    for (fighter in fighters) {
+        val name = fighter.name.oneLine()
+        if (name.isNotEmpty() && name !in teamByFighterName) {
+            teamByFighterName[name] = fighter.team?.oneLine()?.takeIf { it.isNotEmpty() }
+        }
+    }
+    val grouped = activeEntries.groupBy { (name, _, _) -> teamByFighterName[name] }
+    if (grouped.size < 2) {
+        return listOfNotNull(highlightLine) + activeEntries.map { it.third }
+    }
+
+    return buildList {
+        highlightLine?.let(::add)
+        grouped[null].orEmpty().forEach { add(it.third) }
+        for ((team, members) in grouped) {
+            if (team == null) continue
+            add("")
+            val dealt = members.sumOf { it.second.damageDealt }
+            val taken = members.sumOf { it.second.damageTaken }
+            val totals = strings.fight.teamTotals(dealt, taken)
+            add(if (totals.isEmpty()) "### $team" else "### $team ($totals)")
+            members.forEach { add(it.third) }
+        }
+    }
 }
 
 private class ShortRoundFighter {

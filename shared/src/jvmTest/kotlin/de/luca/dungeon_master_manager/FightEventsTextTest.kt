@@ -267,4 +267,61 @@ class FightEventsTextTest {
             shortWhatHappened
         )
     }
+
+    @Test
+    fun summaryGroupsByTeamsWithTotalsAndKeepsSingleTeamFlat() {
+        val events = arrayOf(
+            FightEvent(1, FightEventKind.DAMAGE, "Goblin 1", source = "Mira", amount = 14, hp = 0, maxHp = 12, overkill = 2),
+            FightEvent(1, FightEventKind.DAMAGE, "Alrik", source = "Goblin 1", amount = 10, hp = 10, maxHp = 20),
+            FightEvent(2, FightEventKind.HEALING, "Alrik", source = "Mira", amount = 6, hp = 16, maxHp = 20),
+            FightEvent(2, FightEventKind.DAMAGE, "Goblin 2", source = "Alrik", amount = 12, hp = 3, maxHp = 15),
+            FightEvent(2, FightEventKind.DAMAGE, "Bystander", source = "Goblin 2", amount = 4, hp = 6, maxHp = 10)
+        )
+        val multiTeam = resultWith(
+            *events,
+            rounds = 4,
+            fighters = listOf(
+                FighterResult("Mira", null, true, 20, 20, team = "Heroes"),
+                FighterResult("Alrik", null, true, 16, 20, team = "Heroes"),
+                FighterResult("Goblin 1", null, false, 0, 12, team = "Goblins"),
+                FighterResult("Goblin 2", null, false, 3, 15, team = "Goblins"),
+                FighterResult("Bystander", null, false, 6, 10, team = null)
+            )
+        )
+
+        assertEquals(
+            """
+            ## Summary
+            *4 rounds (24 sec) · 40 total damage · 6 healing · biggest hit: 14 (Mira)*
+            - Bystander: 4 damage
+
+            ### Heroes (26 damage dealt, 10 taken)
+            - Mira: 14 damage dealt, 1 defeated, 6 healing given
+            - Alrik: 12 damage dealt, 10 damage, 6 healed
+
+            ### Goblins (14 damage dealt, 26 taken)
+            - Goblin 1: 10 damage dealt, 14 damage, fell in round 1
+            - Goblin 2: 4 damage dealt, 12 damage
+            """.trimIndent(),
+            multiTeam.eventsToMarkdown().substringBefore("\n\n## What happened")
+        )
+
+        val singleTeam = resultWith(
+            FightEvent(1, FightEventKind.DAMAGE, "Alrik", source = "Mira", amount = 5, hp = 15, maxHp = 20),
+            rounds = 1,
+            fighters = listOf(
+                FighterResult("Mira", null, true, 20, 20, team = "Heroes"),
+                FighterResult("Alrik", null, true, 15, 20, team = "Heroes")
+            )
+        )
+        assertEquals(
+            """
+            ## Summary
+            *1 round (6 sec) · 5 total damage · biggest hit: 5 (Mira)*
+            - Mira: 5 damage dealt
+            - Alrik: 5 damage
+            """.trimIndent(),
+            singleTeam.eventsToMarkdown().substringBefore("\n\n## What happened")
+        )
+    }
 }
