@@ -55,6 +55,13 @@ data class ActiveDocument(
     val loadError: String? = null,
 )
 
+/** Target map text note to pan/zoom and highlight when jumping from Universal Search. */
+data class MapNoteFocusTarget(
+    val noteId: String,
+    val x: Float,
+    val y: Float
+)
+
 class ProjectEditorViewModel(
     val project: ProjectInfo,
 ) : ViewModel() {
@@ -104,6 +111,9 @@ class ProjectEditorViewModel(
     private val _targetMapMarkerId = MutableStateFlow<String?>(null)
     val targetMapMarkerId: StateFlow<String?> = _targetMapMarkerId
 
+    private val _targetMapNote = MutableStateFlow<MapNoteFocusTarget?>(null)
+    val targetMapNote: StateFlow<MapNoteFocusTarget?> = _targetMapNote
+
     init {
         loadFileTree()
         loadEntityColors()
@@ -141,6 +151,14 @@ class ProjectEditorViewModel(
         }
     }
 
+    fun openMapAtNote(mapFilePath: String, noteId: String, x: Float, y: Float) {
+        _targetMapNote.value = MapNoteFocusTarget(noteId = noteId, x = x, y = y)
+        val file = File(mapFilePath)
+        if (file.exists()) {
+            openFile(FileNode(name = file.name, path = file.absolutePath, isDirectory = false))
+        }
+    }
+
     private val _pdfTarget = MutableStateFlow<PdfTarget?>(null)
     /** Where to scroll in a PDF that was opened from the search. */
     val pdfTarget: StateFlow<PdfTarget?> = _pdfTarget
@@ -159,6 +177,10 @@ class ProjectEditorViewModel(
 
     fun clearTargetMapMarkerId() {
         _targetMapMarkerId.value = null
+    }
+
+    fun clearTargetMapNote() {
+        _targetMapNote.value = null
     }
 
     fun expandTargetDir(targetDirPath: String) {

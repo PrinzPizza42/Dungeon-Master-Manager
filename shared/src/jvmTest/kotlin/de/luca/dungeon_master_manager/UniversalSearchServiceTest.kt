@@ -1,12 +1,19 @@
 package de.luca.dungeon_master_manager
 
+import de.luca.dungeon_master_manager.data.DatabaseHelper
 import de.luca.dungeon_master_manager.data.FuzzyMatcher
+import de.luca.dungeon_master_manager.data.MapData
+import de.luca.dungeon_master_manager.data.MapNotes
 import de.luca.dungeon_master_manager.data.PreparedEncounter
 import de.luca.dungeon_master_manager.data.PreparedEncounters
 import de.luca.dungeon_master_manager.data.SearchItemType
 import de.luca.dungeon_master_manager.data.SearchScope
+import de.luca.dungeon_master_manager.data.TextNote
 import de.luca.dungeon_master_manager.data.UniversalSearchService
+import de.luca.dungeon_master_manager.data.resolveMapNoteDisplayText
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.*
@@ -84,6 +91,14 @@ class UniversalSearchServiceTest {
         val p9 = service.parseQuery("### Subsection")
         assertEquals("Subsection", p9.cleanQuery)
         assertEquals(SearchItemType.HEADING, p9.typeFilter)
+
+        val p10 = service.parseQuery("note: Ambush")
+        assertEquals("Ambush", p10.cleanQuery)
+        assertEquals(SearchItemType.MAP_NOTE, p10.typeFilter)
+
+        val p11 = service.parseQuery("notiz: Falle")
+        assertEquals("Falle", p11.cleanQuery)
+        assertEquals(SearchItemType.MAP_NOTE, p11.typeFilter)
     }
 
     @Test
@@ -180,6 +195,68 @@ class UniversalSearchServiceTest {
             val markerItem = results.find { it.type == SearchItemType.MAP_MARKER && it.markerId == "m-1" }
             assertNotNull(markerItem)
             assertEquals("New", markerItem.title)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testResolveMapNoteDisplayText() {
+        val resolved = resolveMapNoteDisplayText(
+            rawText = "Ambush by @[ent-1] during @[fight-1] near \\@[literal]",
+            entityNamesById = mapOf("ent-1" to "Goblin Scout"),
+            fightNamesById = mapOf("fight-1" to "Bridge Skirmish")
+        )
+        assertEquals("Ambush by Goblin Scout during Bridge Skirmish near @[literal]", resolved)
+    }
+
+    @Test
+    fun testMapTextNotesIndexedWithEntityResolutionAndNotePrefix() = runBlocking {
+        val tempDir = Files.createTempDirectory("dmm_search_map_note_test").toFile()
+        try {
+            val db = DatabaseHelper.getProjectDatabase(tempDir.absolutePath)
+            db.entityQueries.insertEntity("ent-1", "Goblin King", "Monster", null, null, null, null, null, null)
+
+            val mapData = MapData(
+                imagePath = "",
+                notes = MapNotes(
+                    elements = listOf(
+                        TextNote(
+                            id = "note-42",
+                            colorULong = "4294967295",
+                            x = 0.25f,
+                            y = 0.75f,
+                            text = "Secret trapdoor guarded by @[ent-1]"
+                        )
+                    )
+                )
+            )
+            val mapFile = File(tempDir, "Dungeon.map")
+            mapFile.writeText(Json.encodeToString(mapData))
+
+            val service = UniversalSearchService(tempDir.absolutePath)
+
+            // Search by plain clue text
+            val clueResults = service.search("trapdoor")
+            val clueNote = clueResults.find { it.type == SearchItemType.MAP_NOTE }
+            assertNotNull(clueNote)
+            assertEquals("note-42", clueNote.noteId)
+            assertEquals(0.25f, clueNote.mapX)
+            assertEquals(0.75f, clueNote.mapY)
+            assertEquals(mapFile.absolutePath, clueNote.filePath)
+            assertTrue(clueNote.previewSnippet?.contains("Goblin King") == true)
+
+            // Search by linked entity name resolves @[ent-1]
+            val entityResults = service.search("Goblin King")
+            val noteByEntity = entityResults.find { it.type == SearchItemType.MAP_NOTE && it.noteId == "note-42" }
+            assertNotNull(noteByEntity)
+            assertEquals("Secret trapdoor guarded by Goblin King", noteByEntity.previewSnippet)
+
+            // Prefix note: filters strictly to MAP_NOTE items
+            val prefixResults = service.search("note: Goblin")
+            assertTrue(prefixResults.isNotEmpty())
+            assertTrue(prefixResults.all { it.type == SearchItemType.MAP_NOTE })
+            assertEquals("note-42", prefixResults.first().noteId)
         } finally {
             tempDir.deleteRecursively()
         }

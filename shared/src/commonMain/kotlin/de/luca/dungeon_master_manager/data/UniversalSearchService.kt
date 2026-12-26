@@ -1,6 +1,8 @@
 package de.luca.dungeon_master_manager.data
 
 import de.luca.dungeon_master_manager.i18n.strings
+import de.luca.dungeon_master_manager.ui.map.NoteTextSegment
+import de.luca.dungeon_master_manager.ui.map.parseNoteTextSegments
 import de.luca.dungeonmastermanager.database.Entity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,6 +14,7 @@ enum class SearchItemType {
     HEADING,
     ENTITY,
     MAP_MARKER,
+    MAP_NOTE,
     PDF_TEXT,
     COMMAND,
     CREATE_NOTE
@@ -37,6 +40,9 @@ data class SearchResultItem(
     val entityType: String? = null,
     val entityColor: String? = null,
     val markerId: String? = null,
+    val noteId: String? = null,
+    val mapX: Float? = null,
+    val mapY: Float? = null,
     val pdfTarget: PdfTarget? = null,
     val headingIndex: Int? = null,
     val headingLevel: Int? = null,
@@ -74,6 +80,13 @@ class UniversalSearchService(
         val level: Int
     )
 
+    data class CachedMapNote(
+        val id: String,
+        val x: Float,
+        val y: Float,
+        val text: String
+    )
+
     private data class CachedFile(
         val file: File,
         val relativePath: String,
@@ -81,7 +94,8 @@ class UniversalSearchService(
         val extension: String,
         val isImage: Boolean,
         val headings: List<CachedHeading> = emptyList(),
-        val markers: List<CachedMarker> = emptyList()
+        val markers: List<CachedMarker> = emptyList(),
+        val mapNotes: List<CachedMapNote> = emptyList()
     )
 
     private var cachedProjectFiles: List<CachedFile>? = null
@@ -198,13 +212,15 @@ class UniversalSearchService(
                     emptyList()
                 }
 
-                // If map file, extract markers
-                val markers = if (ext == "map") {
+                // If map file, extract markers and text notes in a single decode pass
+                var markers: List<CachedMarker> = emptyList()
+                var mapNotes: List<CachedMapNote> = emptyList()
+                if (ext == "map") {
                     try {
                         val text = f.readText()
                         if (text.isNotBlank()) {
                             val mapData = json.decodeFromString<MapData>(text)
-                            mapData.markers.map { m ->
+                            markers = mapData.markers.map { m ->
                                 CachedMarker(
                                     id = m.id,
                                     title = m.title ?: "",
@@ -214,12 +230,23 @@ class UniversalSearchService(
                                     fightId = m.fightId
                                 )
                             }
-                        } else emptyList()
+                            mapNotes = mapData.notes?.elements
+                                ?.filterIsInstance<TextNote>()
+                                ?.filter { it.text.isNotBlank() }
+                                ?.map { n ->
+                                    CachedMapNote(
+                                        id = n.id,
+                                        x = n.x,
+                                        y = n.y,
+                                        text = n.text
+                                    )
+                                }
+                                ?: emptyList()
+                        }
                     } catch (_: Exception) {
-                        emptyList()
+                        markers = emptyList()
+                        mapNotes = emptyList()
                     }
-                } else {
-                    emptyList()
                 }
 
                 destination.add(
@@ -230,7 +257,8 @@ class UniversalSearchService(
                         extension = ext,
                         isImage = isImg,
                         headings = headings,
-                        markers = markers
+                        markers = markers,
+                        mapNotes = mapNotes
                     )
                 )
             }
@@ -281,6 +309,10 @@ class UniversalSearchService(
                 "pin", "marker" -> return ParsedPrefix(
                     cleanQuery = queryAfter,
                     typeFilter = SearchItemType.MAP_MARKER
+                )
+                "note", "notiz" -> return ParsedPrefix(
+                    cleanQuery = queryAfter,
+                    typeFilter = SearchItemType.MAP_NOTE
                 )
                 "pdf" -> return ParsedPrefix(
                     cleanQuery = queryAfter,
@@ -495,6 +527,52 @@ class UniversalSearchService(
             }
         }
 
+        // 4b. Search Map Text Notes
+        if (parsed.typeFilter == null || parsed.typeFilter == SearchItemType.MAP_NOTE || parsed.extensionFilter?.contains("map") == true) {
+            val entityNamesById = entityById.mapValues { it.value.name }
+            for (cf in candidateFiles) {
+                if (cf.extension != "map" || cf.mapNotes.isEmpty()) continue
+                val scopedFightNames = if (cf.scope == SearchScope.PROJECT) fightNames else emptyMap()
+                val scopeLabel = if (cf.scope == SearchScope.PROJECT) strings.common.project else strings.common.global
+                val subtitle = "$scopeLabel › ${strings.finder.mapFile(cf.file.name)} › ${strings.finder.mapNoteBadge}"
+
+                for (note in cf.mapNotes) {
+                    val resolvedText = resolveMapNoteDisplayText(note.text, entityNamesById, scopedFightNames).trim()
+                    if (resolvedText.isEmpty()) continue
+
+                    val singleLine = resolvedText.replace(Regex("\\s+"), " ").trim()
+                    val title = if (singleLine.length <= 72) singleLine else singleLine.take(71) + "…"
+
+                    val match = if (query.isEmpty()) {
+                        FuzzyMatchResult(500.0, emptyList())
+                    } else {
+                        FuzzyMatcher.match(query, singleLine)
+                    }
+
+                    if (match != null) {
+                        results.add(
+                            SearchResultItem(
+                                id = "map_note::${cf.file.absolutePath}::${note.id}",
+                                type = SearchItemType.MAP_NOTE,
+                                title = title,
+                                subtitle = subtitle,
+                                filePath = cf.file.absolutePath,
+                                relativePath = cf.relativePath,
+                                scope = cf.scope,
+                                extension = "map",
+                                noteId = note.id,
+                                mapX = note.x,
+                                mapY = note.y,
+                                matchedIndices = match.matchedIndices.filter { it < title.length },
+                                previewSnippet = resolvedText,
+                                score = match.score * 0.94
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
         // 5. Search Entities
         if (parsed.typeFilter == null || parsed.typeFilter == SearchItemType.ENTITY) {
             for ((ent, scope) in entities) {
@@ -692,6 +770,28 @@ class UniversalSearchService(
             }
         } catch (_: Exception) {
             null
+        }
+    }
+}
+
+/** Resolves `@[entityId]` references in a map text note to their current entity or fight names. */
+internal fun resolveMapNoteDisplayText(
+    rawText: String,
+    entityNamesById: Map<String, String>,
+    fightNamesById: Map<String, String>
+): String {
+    if (rawText.isEmpty()) return ""
+    return buildString(rawText.length) {
+        for (segment in parseNoteTextSegments(rawText)) {
+            when (segment) {
+                is NoteTextSegment.Plain -> append(segment.text)
+                is NoteTextSegment.EntityRef -> {
+                    val resolved = entityNamesById[segment.entityId]
+                        ?: fightNamesById[segment.entityId]
+                        ?: strings.entities.unknownEntity
+                    append(resolved)
+                }
+            }
         }
     }
 }

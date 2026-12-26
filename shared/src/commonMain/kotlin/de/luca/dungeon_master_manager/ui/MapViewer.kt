@@ -31,9 +31,14 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isAltPressed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.layout.onSizeChanged
@@ -81,6 +86,7 @@ import de.luca.dungeon_master_manager.data.MapMarker
 import de.luca.dungeon_master_manager.data.MapNoteElement
 import de.luca.dungeon_master_manager.data.MapNoteShapeKind
 import de.luca.dungeon_master_manager.data.MapNotes
+import de.luca.dungeon_master_manager.data.MapScale
 import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.PreparedEncounter
 import de.luca.dungeon_master_manager.data.PreparedEncounters
@@ -114,8 +120,14 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Refresh
+import de.luca.dungeon_master_manager.viewmodel.MapNoteFocusTarget
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import java.awt.Cursor
+import java.awt.FileDialog
+import java.awt.Frame
 import java.io.File
 import java.util.UUID
 
@@ -159,6 +171,17 @@ private data class PendingMapTextNote(
     val isPlayerTemp: Boolean
 )
 
+private fun pickSnapshotSaveFile(dialogTitle: String, defaultName: String): File? {
+    val dialog = FileDialog(null as Frame?, dialogTitle, FileDialog.SAVE).apply {
+        file = defaultName
+        isVisible = true
+    }
+    val dir = dialog.directory ?: return null
+    val rawName = dialog.file?.takeIf { it.isNotBlank() } ?: return null
+    val finalName = if (rawName.endsWith(".png", ignoreCase = true)) rawName else "$rawName.png"
+    return File(dir, finalName)
+}
+
 @Composable
 fun MapViewer(
     projectPath: String,
@@ -168,7 +191,9 @@ fun MapViewer(
     initialFocusMarkerId: String? = null,
     onMarkerFocused: (() -> Unit)? = null,
     onOpenFight: (FightRequest) -> Unit = {},
-    mapFilePath: String = ""
+    mapFilePath: String = "",
+    initialFocusNote: MapNoteFocusTarget? = null,
+    onMapNoteFocused: (() -> Unit)? = null
 ) {
     val json = remember { Json { ignoreUnknownKeys = true } }
 
@@ -370,6 +395,30 @@ fun MapViewer(
     var pendingTextNote by remember { mutableStateOf<PendingMapTextNote?>(null) }
     val isExtendedCanvas = mapData.notes?.extendedCanvas == true
 
+    // Live tabletop session tools: Ping beacon, Distance Ruler, PNG snapshot export menu
+    var activePings by remember { mutableStateOf<List<MapPing>>(emptyList()) }
+    var isPingMode by remember { mutableStateOf(false) }
+    var isRulerMode by remember { mutableStateOf(false) }
+    var isCalibratingScale by remember { mutableStateOf(false) }
+    var pendingCalibrationNormDist by remember { mutableStateOf<Float?>(null) }
+    var showExportMenu by remember { mutableStateOf(false) }
+
+    fun emitPing(normX: Float, normY: Float) {
+        activePings = activePings + MapPing(
+            id = UUID.randomUUID().toString(),
+            x = normX,
+            y = normY,
+            createdAtMs = System.currentTimeMillis()
+        )
+    }
+
+    fun clearSessionTools() {
+        isPingMode = false
+        isRulerMode = false
+        isCalibratingScale = false
+        pendingCalibrationNormDist = null
+    }
+
     fun saveDmNotes(
         elements: List<MapNoteElement>,
         extendedCanvas: Boolean = latestMapData.value.notes?.extendedCanvas == true
@@ -409,6 +458,71 @@ fun MapViewer(
             addPinMode = false
             fightToPlace = null
             hoveredMarkerData = null
+            clearSessionTools()
+        }
+    }
+
+    fun togglePingMode() {
+        val next = !isPingMode
+        isPingMode = next
+        if (next) {
+            isRulerMode = false
+            isCalibratingScale = false
+            pendingCalibrationNormDist = null
+            fogTool = null
+            activeNoteTool = null
+            addPinMode = false
+            fightToPlace = null
+            hoveredMarkerData = null
+        }
+    }
+
+    fun toggleRulerMode() {
+        val next = !isRulerMode
+        isRulerMode = next
+        if (next) {
+            isPingMode = false
+            fogTool = null
+            activeNoteTool = null
+            addPinMode = false
+            fightToPlace = null
+            hoveredMarkerData = null
+        } else {
+            isCalibratingScale = false
+            pendingCalibrationNormDist = null
+        }
+    }
+
+    fun exportSnapshot(isPlayerView: Boolean) {
+        val baseName = File(mapFilePath.ifBlank { mapData.imagePath }).nameWithoutExtension.ifBlank { "map" }
+        val defaultName = if (isPlayerView) "$baseName-player.png" else "$baseName-dm.png"
+        val dialogTitle = strings.map.exportDialogTitle
+        val failMessage = strings.map.exportFailed
+        val snapshotMapData = mapData
+        val snapshotFogMask = fogMask
+        val snapshotProjectEnts = projectEnts
+        val snapshotGlobalEnts = globalEnts
+        val snapshotFinished = finishedIds
+        val snapshotPlayerNotes = playerNotesController.elements.toList()
+        coroutineScope.launch {
+            val outputFile = withContext(Dispatchers.IO) {
+                pickSnapshotSaveFile(dialogTitle, defaultName)
+            } ?: return@launch
+            NotificationCenter.reportingFailure(failMessage) {
+                MapSnapshotExporter.exportToPng(
+                    imageFile = imageFile,
+                    mapData = snapshotMapData,
+                    fogMask = snapshotFogMask,
+                    projectEntities = snapshotProjectEnts,
+                    globalEntities = snapshotGlobalEnts,
+                    projectPath = projectPath,
+                    finishedFights = snapshotFinished,
+                    isPlayerView = isPlayerView,
+                    playerTempNotes = snapshotPlayerNotes,
+                    outputFile = outputFile
+                )
+                NotificationCenter.success(strings.map.exportSuccess(outputFile.name))
+            }
         }
     }
 
@@ -437,7 +551,10 @@ fun MapViewer(
 
     fun selectFogTool(tool: FogTool?) {
         fogTool = tool
-        if (tool != null) activeNoteTool = null
+        if (tool != null) {
+            activeNoteTool = null
+            clearSessionTools()
+        }
         addPinMode = false
         fightToPlace = null
         hoveredMarkerData = null
@@ -445,6 +562,8 @@ fun MapViewer(
 
     fun startPlayerPreview() {
         selectFogTool(null)
+        clearSessionTools()
+        showExportMenu = false
         activeNoteTool = null
         isDmNotesOpen = false
         pendingTextNote = null
@@ -454,6 +573,8 @@ fun MapViewer(
     }
 
     fun exitPlayerPreview() {
+        clearSessionTools()
+        showExportMenu = false
         activeNoteTool = null
         isPlayerNotesOpen = false
         pendingTextNote = null
@@ -598,8 +719,8 @@ fun MapViewer(
     val heldPanDirs = remember { mutableStateListOf<PanDirection>() }
     var isShiftHeld by remember { mutableStateOf(false) }
 
-    LaunchedEffect(showMarkerDialog != null, liveFogEdit != null, pendingTextNote != null) {
-        if (showMarkerDialog != null || liveFogEdit != null || pendingTextNote != null) {
+    LaunchedEffect(showMarkerDialog != null, liveFogEdit != null, pendingTextNote != null, pendingCalibrationNormDist != null) {
+        if (showMarkerDialog != null || liveFogEdit != null || pendingTextNote != null || pendingCalibrationNormDist != null) {
             heldPanDirs.clear()
         }
     }
@@ -649,9 +770,16 @@ fun MapViewer(
         val activeNotesController = if (isPlayerPreview) playerNotesController else dmNotesController
         if (event.key == Key.Escape) {
             when {
+                pendingCalibrationNormDist != null -> {
+                    pendingCalibrationNormDist = null
+                    isCalibratingScale = false
+                }
+                isCalibratingScale -> isCalibratingScale = false
                 pendingTextNote != null -> pendingTextNote = null
                 activeNotesController.selectedElementId != null -> activeNotesController.selectedElementId = null
                 activeNoteTool != null -> activeNoteTool = null
+                isRulerMode -> isRulerMode = false
+                isPingMode -> isPingMode = false
                 isPlayerPreview && playerCardMarkerId != null -> playerCardMarkerId = null
                 isPlayerPreview -> exitPlayerPreview()
                 fogTool != null -> fogTool = null
@@ -659,8 +787,8 @@ fun MapViewer(
             }
             return true
         }
-        // Let the text note editor handle all typing and shortcuts while open
-        if (pendingTextNote != null) return false
+        // Let modal text editors handle all typing and shortcuts while open
+        if (pendingTextNote != null || pendingCalibrationNormDist != null) return false
         // The mouse button is still down, so the unfinished change has to end first
         if (liveFogEdit != null) return false
         if (isShortcut(KeybindingAction.PLAYER_PREVIEW)) {
@@ -763,9 +891,13 @@ fun MapViewer(
         isDmNotesOpen,
         isPlayerNotesOpen,
         activeNoteTool,
-        pendingTextNote == null
+        isPingMode,
+        isRulerMode,
+        isCalibratingScale,
+        pendingTextNote == null,
+        pendingCalibrationNormDist == null
     ) {
-        if (pendingTextNote == null && showMarkerDialog == null) {
+        if (pendingTextNote == null && showMarkerDialog == null && pendingCalibrationNormDist == null) {
             // Shortcuts only reach the map while it has focus, and a clicked button that
             // disappears or gets disabled would take the focus with it
             mapFocusRequester.requestFocus()
@@ -811,25 +943,18 @@ fun MapViewer(
         LaunchedEffect(isSidebarOpen) { mapFocusRequester.requestFocus() }
         var highlightedMarkerId by remember { mutableStateOf<String?>(null) }
         var highlightClearJob by remember { mutableStateOf<Job?>(null) }
+        var noteHighlightClearJob by remember { mutableStateOf<Job?>(null) }
 
-        fun focusOnMarker(marker: MapMarker) {
+        fun focusOnPoint(x: Float, y: Float) {
             if (viewportSize.width <= 0 || viewportSize.height <= 0) return
-            highlightedMarkerId = marker.id
-            highlightClearJob?.cancel()
-            highlightClearJob = coroutineScope.launch {
-                delay(3000)
-                if (highlightedMarkerId == marker.id) {
-                    highlightedMarkerId = null
-                }
-            }
 
             val targetZoom = maxOf(scale, 1.8f).coerceIn(MIN_MAP_ZOOM, MAX_MAP_ZOOM)
             val maxPanX = (viewportSize.width / 2f) + (outerWidth * targetZoom / 2f) - 100f
             val maxPanY = (viewportSize.height / 2f) + (outerHeight * targetZoom / 2f) - 100f
 
             val sidebarWidthPx = if (isSidebarOpen) with(density) { MAP_MARKER_SIDEBAR_WIDTH.toPx() } else 0f
-            var newTargetX = (sidebarWidthPx / 2f) - (marker.x - 0.5f) * baseMapWidth * targetZoom
-            var newTargetY = -(marker.y - 0.5f) * baseMapHeight * targetZoom
+            var newTargetX = (sidebarWidthPx / 2f) - (x - 0.5f) * baseMapWidth * targetZoom
+            var newTargetY = -(y - 0.5f) * baseMapHeight * targetZoom
 
             if (maxPanX > 0) newTargetX = newTargetX.coerceIn(-maxPanX, maxPanX)
             if (maxPanY > 0) newTargetY = newTargetY.coerceIn(-maxPanY, maxPanY)
@@ -855,6 +980,19 @@ fun MapViewer(
             }
         }
 
+        fun focusOnMarker(marker: MapMarker) {
+            if (viewportSize.width <= 0 || viewportSize.height <= 0) return
+            highlightedMarkerId = marker.id
+            highlightClearJob?.cancel()
+            highlightClearJob = coroutineScope.launch {
+                delay(3000)
+                if (highlightedMarkerId == marker.id) {
+                    highlightedMarkerId = null
+                }
+            }
+            focusOnPoint(marker.x, marker.y)
+        }
+
         LaunchedEffect(initialFocusMarkerId, viewportSize, isLoaded, mapData.markers) {
             val markerId = initialFocusMarkerId
             if (markerId != null && viewportSize.width > 0 && viewportSize.height > 0) {
@@ -867,25 +1005,43 @@ fun MapViewer(
             }
         }
 
+        LaunchedEffect(initialFocusNote, viewportSize) {
+            val target = initialFocusNote
+            if (target != null && viewportSize.width > 0 && viewportSize.height > 0) {
+                delay(150)
+                areDmNotesVisible = true
+                dmNotesController.selectedElementId = target.noteId
+                noteHighlightClearJob?.cancel()
+                noteHighlightClearJob = coroutineScope.launch {
+                    delay(3000)
+                    if (dmNotesController.selectedElementId == target.noteId) {
+                        dmNotesController.selectedElementId = null
+                    }
+                }
+                focusOnPoint(target.x, target.y)
+                onMapNoteFocused?.invoke()
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .clipToBounds()
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, _, _ ->
-                        if (!addPinMode && viewportSize.width > 0) {
+                        if (!addPinMode && !isRulerMode && !isPingMode && viewportSize.width > 0) {
                             panBy(pan)
                         }
                     }
                 }
-                .pointerInput(fogTool != null, baseMapWidth, baseMapHeight, viewportSize) {
-                    // The left button paints while a fog tool is active, so the middle or right one pans
-                    if (fogTool == null) return@pointerInput
+                .pointerInput(fogTool != null || isPingMode, baseMapWidth, baseMapHeight, viewportSize) {
+                    // The left button paints or pings while active, so the middle or right one pans
+                    if (fogTool == null && !isPingMode) return@pointerInput
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
                             val isPanning = event.buttons.isTertiaryPressed || event.buttons.isSecondaryPressed
-                            if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Move &&
+                            if (event.type == PointerEventType.Move &&
                                 isPanning && !event.buttons.isPrimaryPressed
                             ) {
                                 panBy(event.changes.first().positionChangeIgnoreConsumed())
@@ -977,6 +1133,29 @@ fun MapViewer(
                         translationY = offsetY
                     }
                     .size(outerWidthDp, outerHeightDp)
+                    .then(
+                        if (isPingMode) {
+                            Modifier.pointerHoverIcon(PointerIcon(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR)))
+                        } else Modifier
+                    )
+                    .pointerInput(baseMapWidth, baseMapHeight, canvasOffsetX, canvasOffsetY, isPingMode) {
+                        if (baseMapWidth <= 0f || baseMapHeight <= 0f) return@pointerInput
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.type == PointerEventType.Press &&
+                                    event.buttons.isPrimaryPressed &&
+                                    (event.keyboardModifiers.isAltPressed || isPingMode)
+                                ) {
+                                    val change = event.changes.firstOrNull() ?: continue
+                                    val normX = (change.position.x - canvasOffsetX) / baseMapWidth
+                                    val normY = (change.position.y - canvasOffsetY) / baseMapHeight
+                                    emitPing(normX, normY)
+                                    change.consume()
+                                }
+                            }
+                        }
+                    }
             ) {
                 if (!isEcoMode) {
                     // 0. Fur Pelt Rug on stone floor peeking out from under the table
@@ -1233,6 +1412,39 @@ fun MapViewer(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
+
+                // 5. Golden Ping / Beacon Overlay (above markers & notes, never mutates .map)
+                MapPingOverlay(
+                    pings = activePings,
+                    mapWidthPx = baseMapWidth,
+                    mapHeightPx = baseMapHeight,
+                    canvasOffsetX = canvasOffsetX,
+                    canvasOffsetY = canvasOffsetY,
+                    scaleProvider = { scale },
+                    isEcoMode = isEcoMode,
+                    onExpire = { expiredIds ->
+                        activePings = activePings.filterNot { it.id in expiredIds }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                // 6. Distance Ruler Overlay (temporary drag-to-measure & DM scale calibration)
+                if (isRulerMode) {
+                    MapRulerOverlay(
+                        mapScale = mapData.scale,
+                        isCalibrating = isCalibratingScale && !isPlayerPreview,
+                        mapWidthPx = baseMapWidth,
+                        mapHeightPx = baseMapHeight,
+                        canvasOffsetX = canvasOffsetX,
+                        canvasOffsetY = canvasOffsetY,
+                        scaleProvider = { scale },
+                        onPanBy = ::panBy,
+                        onCalibrationDragged = { normDist ->
+                            pendingCalibrationNormDist = normDist
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
 
@@ -1361,6 +1573,7 @@ fun MapViewer(
                     hoveredMarkerData = null
                     fogTool = null
                     activeNoteTool = null
+                    clearSessionTools()
                 },
                 onOpenFight = onOpenFight
             )
@@ -1381,14 +1594,35 @@ fun MapViewer(
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
+                            onClick = { togglePingMode() },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isPingMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                                contentColor = if (isPingMode) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondary
+                            )
+                        ) {
+                            Text(strings.map.pingTool)
+                        }
+                        Button(
+                            onClick = { toggleRulerMode() },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isRulerMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                                contentColor = if (isRulerMode) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondary
+                            )
+                        ) {
+                            Text(strings.map.rulerTool)
+                        }
+                        Button(
                             onClick = {
                                 isPlayerNotesOpen = !isPlayerNotesOpen
                                 if (!isPlayerNotesOpen) {
                                     activeNoteTool = null
                                     playerNotesController.selectedElementId = null
                                     pendingTextNote = null
-                                } else if (activeNoteTool == null) {
-                                    activeNoteTool = MapNoteTool.PEN
+                                } else {
+                                    clearSessionTools()
+                                    if (activeNoteTool == null) {
+                                        activeNoteTool = MapNoteTool.PEN
+                                    }
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(
@@ -1399,6 +1633,15 @@ fun MapViewer(
                             Text(strings.map.playerNotesButton)
                         }
                         Button(
+                            onClick = { exportSnapshot(isPlayerView = true) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.secondary,
+                                contentColor = MaterialTheme.colorScheme.onSecondary
+                            )
+                        ) {
+                            Text(strings.map.exportPng)
+                        }
+                        Button(
                             onClick = { exitPlayerPreview() },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
@@ -1407,6 +1650,13 @@ fun MapViewer(
                         ) {
                             Text(strings.map.exitPreview)
                         }
+                    }
+                    if (isPingMode) {
+                        Text(
+                            text = strings.map.pingHint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = GrimoireColors.ParchmentMuted
+                        )
                     }
                     if (isPlayerNotesOpen) {
                         MapNotesToolBar(
@@ -1451,6 +1701,7 @@ fun MapViewer(
                                 hoveredMarkerData = null
                                 fogTool = null
                                 activeNoteTool = null
+                                clearSessionTools()
                             }
                         },
                         colors = ButtonDefaults.buttonColors(
@@ -1459,6 +1710,15 @@ fun MapViewer(
                         )
                     ) {
                         Text(if (addPinMode) strings.map.clickMapToPlace else strings.map.addPin)
+                    }
+                    Button(
+                        onClick = { toggleRulerMode() },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isRulerMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                            contentColor = if (isRulerMode) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondary
+                        )
+                    ) {
+                        Text(strings.map.rulerTool)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1486,6 +1746,34 @@ fun MapViewer(
                             contentColor = if (isFogEnabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondary
                         )
                     ) { Text(if (isFogEnabled) strings.map.fogOn else strings.map.fogOff) }
+                    Box {
+                        Button(
+                            onClick = { showExportMenu = true },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.secondary,
+                                contentColor = MaterialTheme.colorScheme.onSecondary
+                            )
+                        ) { Text(strings.map.exportPng) }
+                        DropdownMenu(
+                            expanded = showExportMenu,
+                            onDismissRequest = { showExportMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(strings.map.exportPlayerView, color = GrimoireColors.ParchmentLight) },
+                                onClick = {
+                                    showExportMenu = false
+                                    exportSnapshot(isPlayerView = true)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(strings.map.exportDmView, color = GrimoireColors.ParchmentLight) },
+                                onClick = {
+                                    showExportMenu = false
+                                    exportSnapshot(isPlayerView = false)
+                                }
+                            )
+                        }
+                    }
                     Button(
                         onClick = { startPlayerPreview() },
                         colors = ButtonDefaults.buttonColors(
@@ -1493,6 +1781,51 @@ fun MapViewer(
                             contentColor = MaterialTheme.colorScheme.onSecondary
                         )
                     ) { Text(strings.map.previewAsPlayer) }
+                }
+                if (isRulerMode) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (isCalibratingScale) {
+                            Text(
+                                text = strings.map.calibratingPrompt,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = GrimoireColors.GoldBright
+                            )
+                            TextButton(
+                                onClick = {
+                                    isCalibratingScale = false
+                                    pendingCalibrationNormDist = null
+                                },
+                                colors = ButtonDefaults.textButtonColors(contentColor = GrimoireColors.ParchmentLight)
+                            ) {
+                                Text(strings.common.cancel)
+                            }
+                        } else {
+                            Button(
+                                onClick = { isCalibratingScale = true },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = GrimoireColors.GoldContainer,
+                                    contentColor = GrimoireColors.OnGoldContainer
+                                ),
+                                border = BorderStroke(1.dp, GrimoireColors.GoldPrimary)
+                            ) {
+                                Text(strings.map.calibrateScale)
+                            }
+                            if (mapData.scale != null) {
+                                TextButton(
+                                    onClick = {
+                                        mapData = mapData.copy(scale = null)
+                                        saveMap()
+                                    },
+                                    colors = ButtonDefaults.textButtonColors(contentColor = GrimoireColors.ParchmentLight)
+                                ) {
+                                    Text(strings.map.clearScale)
+                                }
+                            }
+                        }
+                    }
                 }
                 if (isDmNotesOpen) {
                     MapNotesToolBar(
@@ -1538,6 +1871,31 @@ fun MapViewer(
                     )
                 }
             }
+        }
+
+        // Map scale calibration dialog (DM view only)
+        val calibNormDist = pendingCalibrationNormDist
+        if (calibNormDist != null && !isPlayerPreview) {
+            MapScaleCalibrationDialog(
+                initialUnit = mapData.scale?.unit ?: "ft",
+                onDismiss = {
+                    pendingCalibrationNormDist = null
+                    isCalibratingScale = false
+                },
+                onConfirm = { realDistance, unit ->
+                    mapData = mapData.copy(
+                        scale = MapScale(
+                            normalizedLength = calibNormDist,
+                            realDistance = realDistance,
+                            unit = unit
+                        )
+                    )
+                    saveMap()
+                    pendingCalibrationNormDist = null
+                    isCalibratingScale = false
+                    NotificationCenter.success(strings.map.scaleSaved)
+                }
+            )
         }
 
         // Clear all DM notes confirmation dialog
@@ -1637,7 +1995,7 @@ fun MapViewer(
 
         // 4. Viewport-level Rich Hover Card for Map Markers (Always 1.0x UI scale)
         val activeHoverMarker = hoveredMarkerData
-        if (activeHoverMarker != null && showMarkerDialog == null && pendingTextNote == null && !addPinMode && fogTool == null && activeNoteTool == null && !isPlayerPreview && viewportSize.width > 0 && viewportSize.height > 0) {
+        if (activeHoverMarker != null && showMarkerDialog == null && pendingTextNote == null && !addPinMode && fogTool == null && activeNoteTool == null && !isRulerMode && !isPingMode && !isPlayerPreview && viewportSize.width > 0 && viewportSize.height > 0) {
             val cardWidthDp = 220.dp
             val cardWidthPx = with(density) { cardWidthDp.toPx() }
             var cardMeasuredHeightPx by remember { mutableStateOf(0) }

@@ -110,6 +110,7 @@ fun ProjectEditorScreen(
     val activeDocument by viewModel.activeDocument.collectAsState()
     val pendingConflict by viewModel.pendingConflict.collectAsState()
     val targetMapMarkerId by viewModel.targetMapMarkerId.collectAsState()
+    val targetMapNote by viewModel.targetMapNote.collectAsState()
     val pdfTarget by viewModel.pdfTarget.collectAsState()
 
     val activeTab = openTabs.find { it.filePath == activeTabPath }
@@ -453,6 +454,8 @@ fun ProjectEditorScreen(
                             projectPath = viewModel.project.path,
                             targetMapMarkerId = targetMapMarkerId,
                             onMarkerFocused = { viewModel.clearTargetMapMarkerId() },
+                            targetMapNote = targetMapNote,
+                            onMapNoteFocused = { viewModel.clearTargetMapNote() },
                             pdfTarget = pdfTarget,
                             onPdfTargetShown = { viewModel.clearPdfTarget() },
                             onSave = { viewModel.saveActiveFileImmediately() },
@@ -543,6 +546,9 @@ fun ProjectEditorScreen(
                 },
                 onOpenMapMarker = { mapPath, markerId ->
                     viewModel.openMapAtMarker(mapPath, markerId)
+                },
+                onOpenMapNote = { mapPath, noteId, x, y ->
+                    viewModel.openMapAtNote(mapPath, noteId, x, y)
                 },
                 onOpenPdf = { viewModel.openPdfAt(it) },
                 onPopOutFile = { node -> viewModel.openAsWindow(node) },

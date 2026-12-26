@@ -65,6 +65,7 @@ fun FileSearchOverlay(
     onExecuteCommand: (commandId: String) -> Unit,
     onInsertLinkToActiveEditor: ((title: String, relativePath: String, isImage: Boolean) -> Unit)? = null,
     onOpenMapMarker: (mapFilePath: String, markerId: String) -> Unit = { _, _ -> },
+    onOpenMapNote: (mapFilePath: String, noteId: String, x: Float, y: Float) -> Unit = { _, _, _, _ -> },
     onOpenPdf: (PdfTarget) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -161,6 +162,12 @@ fun FileSearchOverlay(
             SearchItemType.MAP_MARKER -> {
                 if (item.filePath != null && item.markerId != null) {
                     onOpenMapMarker(item.filePath, item.markerId)
+                    onClose()
+                }
+            }
+            SearchItemType.MAP_NOTE -> {
+                if (item.filePath != null && item.noteId != null && item.mapX != null && item.mapY != null) {
+                    onOpenMapNote(item.filePath, item.noteId, item.mapX, item.mapY)
                     onClose()
                 }
             }
@@ -534,6 +541,7 @@ fun FileSearchOverlay(
                             SearchItemType.ENTITY -> strings.finder.openEntity
                             SearchItemType.COMMAND -> strings.finder.execute
                             SearchItemType.MAP_MARKER -> strings.finder.zoomToMarker
+                            SearchItemType.MAP_NOTE -> strings.finder.zoomToNote
                             SearchItemType.HEADING -> strings.finder.jumpToHeading
                             SearchItemType.PDF_TEXT -> strings.finder.openAtPlace
                             else -> strings.finder.openInTab
@@ -580,7 +588,7 @@ fun FileSearchOverlay(
                                 onClick = { handleOpenInOsExplorer(selectedItem) }
                             )
 
-                            if (selectedItem.type != SearchItemType.MAP_MARKER && !FileExtensions.isMap(selectedItem.extension)) {
+                            if (selectedItem.type != SearchItemType.MAP_MARKER && selectedItem.type != SearchItemType.MAP_NOTE && !FileExtensions.isMap(selectedItem.extension)) {
                                 ActionBadgeButton(
                                     key = "Alt+O",
                                     label = strings.finder.defaultApp,
@@ -747,6 +755,20 @@ private fun SearchResultRow(
                     fontWeight = FontWeight.SemiBold
                 )
             }
+        } else if (item.type == SearchItemType.MAP_NOTE) {
+            Box(
+                modifier = Modifier
+                    .background(GrimoireColors.SurfaceLow, RoundedCornerShape(4.dp))
+                    .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 5.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = strings.finder.mapNoteBadge,
+                    fontSize = 10.sp,
+                    color = GrimoireColors.GoldPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         } else if (item.type == SearchItemType.ENTITY) {
             val entityColor = remember(item.entityColor) { parseEntityColor(item.entityColor) }
             Box(
@@ -882,6 +904,7 @@ private fun SearchItemLeadingIcon(
                 SearchItemType.COMMAND -> "⚡"
                 SearchItemType.CREATE_NOTE -> "➕"
                 SearchItemType.MAP_MARKER -> "📍"
+                SearchItemType.MAP_NOTE -> "🗒️"
                 SearchItemType.PDF_TEXT -> "📕"
                 SearchItemType.ENTITY -> "👤"
                 SearchItemType.FILE -> {
@@ -1152,7 +1175,7 @@ private fun SearchPreviewPane(
         }
 
         // Map Information
-        if (FileExtensions.isMap(item.extension) && item.type != SearchItemType.MAP_MARKER) {
+        if (FileExtensions.isMap(item.extension) && item.type != SearchItemType.MAP_MARKER && item.type != SearchItemType.MAP_NOTE) {
             Text(
                 text = strings.finder.mapInfo,
                 style = MaterialTheme.typography.bodySmall,
@@ -1172,6 +1195,23 @@ private fun SearchPreviewPane(
             )
             Text(
                 text = strings.finder.enterOpensMarker,
+                style = MaterialTheme.typography.bodySmall,
+                color = GrimoireColors.ParchmentDim,
+                fontSize = 11.sp
+            )
+        }
+
+        // Map Note Information
+        if (item.type == SearchItemType.MAP_NOTE) {
+            Text(
+                text = strings.finder.mapNote,
+                style = MaterialTheme.typography.bodySmall,
+                color = GrimoireColors.GoldPrimary,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp
+            )
+            Text(
+                text = strings.finder.enterOpensMapNote,
                 style = MaterialTheme.typography.bodySmall,
                 color = GrimoireColors.ParchmentDim,
                 fontSize = 11.sp
