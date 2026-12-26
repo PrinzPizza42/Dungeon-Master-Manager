@@ -115,8 +115,22 @@ class ProjectEditorViewModel(
     val targetMapNote: StateFlow<MapNoteFocusTarget?> = _targetMapNote
 
     init {
+        reloadProjectConfig()
         loadFileTree()
         loadEntityColors()
+    }
+
+    /** Reloads `.project` from disk so folder icons persist when leaving and re-entering a campaign. */
+    private fun reloadProjectConfig() {
+        viewModelScope.launch {
+            configLock.withLock {
+                val diskConfig = runCatching { projectRepository.loadProjectConfig(project.path) }.getOrNull()
+                if (diskConfig != null) {
+                    currentConfig = diskConfig
+                    _folderIcons.value = diskConfig.folderIcons
+                }
+            }
+        }
     }
 
     fun openFileSearch() {

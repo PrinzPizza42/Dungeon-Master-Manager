@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -20,14 +21,13 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.i18n.strings
+import de.luca.dungeon_master_manager.ui.EntityMentionSuggestionMenu
 import de.luca.dungeon_master_manager.ui.findEntityQuery
 import de.luca.dungeon_master_manager.ui.replaceEntityQueryWithLink
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
-import de.luca.dungeon_master_manager.ui.theme.parseEntityColor
 import de.luca.dungeonmastermanager.database.Entity
 import kotlin.math.abs
 
@@ -44,6 +44,7 @@ fun MapNoteTextEditor(
     linkableEntities: List<Entity>,
     onSave: (text: String, fontSizeSp: Float) -> Unit,
     onDismiss: () -> Unit,
+    projectPath: String = "",
     modifier: Modifier = Modifier
 ) {
     var textValue by remember(initialText) {
@@ -55,6 +56,9 @@ fun MapNoteTextEditor(
         mutableStateOf(closest)
     }
     val focusRequester = remember { FocusRequester() }
+    var dropdownDismissed by remember { mutableStateOf(false) }
+    var selectedDropdownIndex by remember { mutableIntStateOf(0) }
+    val dropdownListState = rememberLazyListState()
 
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
@@ -64,6 +68,11 @@ fun MapNoteTextEditor(
         findEntityQuery(textValue.text, textValue.selection.start)
     } else {
         null
+    }
+
+    LaunchedEffect(activeQuery) {
+        selectedDropdownIndex = 0
+        dropdownDismissed = false
     }
 
     val suggestions = remember(activeQuery, linkableEntities, allowEntityLinks) {
@@ -76,8 +85,31 @@ fun MapNoteTextEditor(
             } else {
                 linkableEntities.filter { it.name.contains(trimmed, ignoreCase = true) }
             }
-            filtered.take(6)
+            filtered.take(10)
         }
+    }
+
+    val isDropdownActive = allowEntityLinks && activeQuery != null && !dropdownDismissed && suggestions.isNotEmpty()
+    val clampedSelectedIndex = if (suggestions.isEmpty()) 0 else selectedDropdownIndex.coerceIn(0, suggestions.lastIndex)
+
+    LaunchedEffect(clampedSelectedIndex, isDropdownActive) {
+        if (isDropdownActive && suggestions.isNotEmpty()) {
+            dropdownListState.animateScrollToItem(clampedSelectedIndex)
+        }
+    }
+
+    fun selectSuggestion(entity: Entity) {
+        val current = textValue
+        val query = findEntityQuery(current.text, current.selection.start) ?: return
+        val (replaced, newSelection) = replaceEntityQueryWithLink(
+            text = current.text,
+            cursor = current.selection.start,
+            query = query,
+            entityId = entity.id
+        )
+        textValue = TextFieldValue(replaced, newSelection)
+        dropdownDismissed = false
+        focusRequester.requestFocus()
     }
 
     fun commitIfNotBlank() {
@@ -189,6 +221,27 @@ fun MapNoteTextEditor(
                     .focusRequester(focusRequester)
                     .onPreviewKeyEvent { event ->
                         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        val hasCommandMod = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed
+                        if (isDropdownActive && !hasCommandMod) {
+                            when (event.key) {
+                                Key.DirectionDown -> {
+                                    selectedDropdownIndex = (clampedSelectedIndex + 1) % suggestions.size
+                                    return@onPreviewKeyEvent true
+                                }
+                                Key.DirectionUp -> {
+                                    selectedDropdownIndex = (clampedSelectedIndex - 1 + suggestions.size) % suggestions.size
+                                    return@onPreviewKeyEvent true
+                                }
+                                Key.Enter, Key.NumPadEnter, Key.Tab -> {
+                                    selectSuggestion(suggestions[clampedSelectedIndex])
+                                    return@onPreviewKeyEvent true
+                                }
+                                Key.Escape -> {
+                                    dropdownDismissed = true
+                                    return@onPreviewKeyEvent true
+                                }
+                            }
+                        }
                         when {
                             event.key == Key.Escape -> {
                                 onDismiss()
@@ -204,64 +257,16 @@ fun MapNoteTextEditor(
                     }
             )
 
-            // DM-only @ entity / fight autocomplete suggestions
-            if (allowEntityLinks && suggestions.isNotEmpty() && activeQuery != null) {
-                Surface(
-                    color = GrimoireColors.SurfaceLow,
-                    shape = RoundedCornerShape(6.dp),
-                    border = BorderStroke(1.dp, GrimoireColors.BorderBronze)
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        suggestions.forEach { entity ->
-                            val entityColor = parseEntityColor(entity.color)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        val (replaced, newSelection) = replaceEntityQueryWithLink(
-                                            text = textValue.text,
-                                            cursor = textValue.selection.start,
-                                            query = activeQuery,
-                                            entityId = entity.id
-                                        )
-                                        textValue = TextFieldValue(replaced, newSelection)
-                                        focusRequester.requestFocus()
-                                    }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(entityColor)
-                                )
-                                Text(
-                                    text = entity.name,
-                                    color = GrimoireColors.ParchmentLight,
-                                    fontSize = 13.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .background(entityColor.copy(alpha = 0.18f), RoundedCornerShape(4.dp))
-                                        .border(1.dp, entityColor.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
-                                        .padding(horizontal = 5.dp, vertical = 1.dp)
-                                ) {
-                                    Text(
-                                        text = strings.entities.typeName(entity.type),
-                                        color = entityColor,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+            // DM-only @ entity / fight autocomplete menu (shared with MarkdownEditor)
+            if (isDropdownActive) {
+                EntityMentionSuggestionMenu(
+                    entities = suggestions,
+                    selectedIndex = clampedSelectedIndex,
+                    projectPath = projectPath,
+                    listState = dropdownListState,
+                    onSelect = ::selectSuggestion,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             // Action buttons with explicit active and disabled colors

@@ -248,6 +248,7 @@ interface FileStrings {
     val customIconHint: String
     val resetDefaultIcon: String
     val applyDndDefaults: String
+    val applyDndDefaultsWarning: String
     val foldersNotImported: String
     val hiddenFilesNotImported: String
     val nothingToImport: String

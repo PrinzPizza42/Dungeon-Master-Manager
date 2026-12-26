@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -1212,109 +1213,26 @@ private fun MarkdownEdit(
                 with(density) { 24.dp.toPx() }
             }
 
-            Surface(
+            EntityMentionSuggestionMenu(
+                entities = displayEntities,
+                selectedIndex = clampedSelectedIndex,
+                projectPath = projectPath,
+                listState = dropdownListState,
+                onSelect = { ent ->
+                    val (newContent, newSel) = replaceEntityQueryWithLink(
+                        text = textFieldValue.text,
+                        cursor = textFieldValue.selection.start,
+                        query = dropdownQuery ?: "",
+                        entityId = ent.id
+                    )
+                    dropdownQuery = null
+                    dropdownDismissed = false
+                    onValueChange(TextFieldValue(newContent, newSel))
+                },
                 modifier = Modifier
                     .offset { IntOffset(popupX.roundToInt(), popupY.roundToInt()) }
                     .width(320.dp)
-                    .heightIn(max = 260.dp)
-                    .border(1.dp, GrimoireColors.BorderBronze, RoundedCornerShape(6.dp)),
-                color = GrimoireColors.SurfaceCard,
-                shadowElevation = 8.dp,
-                shape = RoundedCornerShape(6.dp)
-            ) {
-                LazyColumn(state = dropdownListState) {
-                    itemsIndexed(displayEntities, key = { _, ent -> ent.id }) { index, ent ->
-                        val isSelected = index == clampedSelectedIndex
-                        val entColor = parseEntityColor(ent.color)
-                        val imageFile = remember(ent.imageFilePath, projectPath) {
-                            EntityImageLoader.resolveEntityImageFile(ent, projectPath)
-                        }
-                        val imageBitmap = rememberEntityImage(imageFile, maxDimension = 128)
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    if (isSelected) GrimoireColors.GoldPrimary.copy(alpha = 0.22f)
-                                    else Color.Transparent
-                                )
-                                .clickable {
-                                    val (newContent, newSel) = replaceEntityQueryWithLink(
-                                        text = textFieldValue.text,
-                                        cursor = textFieldValue.selection.start,
-                                        query = dropdownQuery ?: "",
-                                        entityId = ent.id
-                                    )
-                                    dropdownQuery = null
-                                    dropdownDismissed = false
-                                    onValueChange(TextFieldValue(newContent, newSel))
-                                }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (imageBitmap != null) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .border(1.5.dp, entColor, RoundedCornerShape(6.dp))
-                                        .background(GrimoireColors.SurfaceLow, RoundedCornerShape(6.dp))
-                                ) {
-                                    Image(
-                                        bitmap = imageBitmap,
-                                        contentDescription = ent.name,
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                }
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(entColor.copy(alpha = 0.22f))
-                                        .border(1.5.dp, entColor.copy(alpha = 0.85f), RoundedCornerShape(6.dp)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = ent.name.trim().take(1).uppercase().ifBlank { "?" },
-                                        color = entColor,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp
-                                    )
-                                }
-                            }
-
-                            Spacer(Modifier.width(10.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = ent.name,
-                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
-                                    color = if (isSelected) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentLight,
-                                    fontSize = 13.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                val details = buildString {
-                                    append(strings.entities.typeName(ent.type))
-                                    if (!ent.notesFilePath.isNullOrBlank()) {
-                                        append(" • ")
-                                        append(File(ent.notesFilePath).name)
-                                    }
-                                }
-                                Text(
-                                    text = details,
-                                    color = if (isSelected) GrimoireColors.ParchmentLight.copy(alpha = 0.8f) else GrimoireColors.ParchmentMuted,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            )
         }
 
         val activeHover = hoveredImageLink
@@ -1820,6 +1738,111 @@ internal fun findImageLinkAtPosition(
     text: String,
     projectPath: String
 ): ImageLinkHit? = findImageLinkAtPosition(pos, layout?.asEntityHoverTextLayout(), offsetMapping, text, projectPath)
+
+/** Shared `@` entity/fight autocomplete menu reused by MarkdownEditor and MapNoteTextEditor. */
+@Composable
+internal fun EntityMentionSuggestionMenu(
+    entities: List<Entity>,
+    selectedIndex: Int,
+    projectPath: String,
+    listState: LazyListState = rememberLazyListState(),
+    onSelect: (Entity) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val clampedSelected = if (entities.isEmpty()) 0 else selectedIndex.coerceIn(0, entities.lastIndex)
+    val currentOnSelect by rememberUpdatedState(onSelect)
+    Surface(
+        modifier = modifier
+            .heightIn(max = 260.dp)
+            .border(1.dp, GrimoireColors.BorderBronze, RoundedCornerShape(6.dp)),
+        color = GrimoireColors.SurfaceCard,
+        shadowElevation = 8.dp,
+        shape = RoundedCornerShape(6.dp)
+    ) {
+        LazyColumn(state = listState) {
+            itemsIndexed(entities, key = { _, ent -> ent.id }) { index, ent ->
+                val isSelected = index == clampedSelected
+                val entColor = parseEntityColor(ent.color)
+                val imageFile = remember(ent.imageFilePath, projectPath) {
+                    if (projectPath.isNotBlank()) EntityImageLoader.resolveEntityImageFile(ent, projectPath) else null
+                }
+                val imageBitmap = rememberEntityImage(imageFile, maxDimension = 128)
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (isSelected) GrimoireColors.GoldPrimary.copy(alpha = 0.22f)
+                            else Color.Transparent
+                        )
+                        .clickable { currentOnSelect(ent) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (imageBitmap != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .border(1.5.dp, entColor, RoundedCornerShape(6.dp))
+                                .background(GrimoireColors.SurfaceLow, RoundedCornerShape(6.dp))
+                        ) {
+                            Image(
+                                bitmap = imageBitmap,
+                                contentDescription = ent.name,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(entColor.copy(alpha = 0.22f))
+                                .border(1.5.dp, entColor.copy(alpha = 0.85f), RoundedCornerShape(6.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = ent.name.trim().take(1).uppercase().ifBlank { "?" },
+                                color = entColor,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.width(10.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = ent.name,
+                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                            color = if (isSelected) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentLight,
+                            fontSize = 13.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val details = buildString {
+                            append(strings.entities.typeName(ent.type))
+                            if (!ent.notesFilePath.isNullOrBlank()) {
+                                append(" • ")
+                                append(File(ent.notesFilePath).name)
+                            }
+                        }
+                        Text(
+                            text = details,
+                            color = if (isSelected) GrimoireColors.ParchmentLight.copy(alpha = 0.8f) else GrimoireColors.ParchmentMuted,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 /** The text typed after an "@" on the cursor's line, or null if no mention is being typed. */
 internal fun findEntityQuery(text: String, cursor: Int): String? {

@@ -270,19 +270,27 @@ internal fun FolderIconPickerDialog(
                 }
 
                 // Optional action to populate D&D default icons for standard campaign folders
-                OutlinedButton(
-                    onClick = {
-                        onApplyDndDefaults()
-                        onDismiss()
-                    },
-                    border = BorderStroke(1.dp, GrimoireColors.BorderBronze.copy(alpha = 0.7f)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = GrimoireColors.ParchmentLight
-                    ),
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(strings.files.applyDndDefaults, color = GrimoireColors.ParchmentLight, fontSize = 12.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            onApplyDndDefaults()
+                            onDismiss()
+                        },
+                        border = BorderStroke(1.dp, GrimoireColors.BorderBronze.copy(alpha = 0.7f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = GrimoireColors.ParchmentLight
+                        ),
+                        shape = RoundedCornerShape(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(strings.files.applyDndDefaults, color = GrimoireColors.ParchmentLight, fontSize = 12.sp)
+                    }
+                    Text(
+                        text = strings.files.applyDndDefaultsWarning,
+                        color = GrimoireColors.GoldPrimary.copy(alpha = 0.85f),
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp
+                    )
                 }
             }
         },

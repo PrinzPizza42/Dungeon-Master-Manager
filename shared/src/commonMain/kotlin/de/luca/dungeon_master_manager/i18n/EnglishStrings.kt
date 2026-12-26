@@ -225,6 +225,7 @@ object EnglishStrings : Strings {
         override val customIconHint = "e.g. 🏰 or ★"
         override val resetDefaultIcon = "Reset to default"
         override val applyDndDefaults = "Apply D&D default icons"
+        override val applyDndDefaultsWarning = "Note: Applies default icons to all other matching folders in this campaign (existing custom icons are kept)."
         override val foldersNotImported = "Folders cannot be imported by drag and drop."
         override val hiddenFilesNotImported = "Hidden system files cannot be imported."
         override val nothingToImport = "No valid files to import were found."
