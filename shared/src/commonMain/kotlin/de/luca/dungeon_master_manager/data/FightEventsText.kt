@@ -74,7 +74,8 @@ private class ShortRoundFighter {
     var healing = 0
     var lastHp: Int? = null
     var lastMaxHp: Int? = null
-    val conditions = mutableListOf<String>()
+    var lastOverkill: Int? = null
+    val details = mutableListOf<String>()
 }
 
 private fun shortRoundLines(roundEvents: List<FightEvent>): List<String> {
@@ -85,14 +86,31 @@ private fun shortRoundLines(roundEvents: List<FightEvent>): List<String> {
             FightEventKind.NOTE, FightEventKind.JOINED, FightEventKind.LEFT -> event.toLine()?.let(general::add)
             else -> {
                 val name = event.fighter?.oneLine()?.takeIf { it.isNotEmpty() } ?: continue
-                val condition = when (event.kind) {
+                val detail = when (event.kind) {
                     FightEventKind.CONDITION_ADDED -> event.text?.oneLine()?.takeIf { it.isNotEmpty() }?.let { strings.fight.conditionAdded(it, event.amount) }
-                    FightEventKind.CONDITION_REMOVED -> event.text?.oneLine()?.takeIf { it.isNotEmpty() }?.let { strings.fight.conditionRemoved(it) }
+                    FightEventKind.CONDITION_REMOVED -> event.text?.oneLine()?.takeIf { it.isNotEmpty() }?.let {
+                        if (event.amount == 1) strings.fight.conditionExpired(it) else strings.fight.conditionRemoved(it)
+                    }
+                    FightEventKind.REVIVED -> strings.fight.revived(event.amount, event.text?.oneLine()?.takeIf { it.isNotEmpty() })
+                    FightEventKind.DEATH_SAVE -> strings.fight.deathSave(event.text == "success", event.amount ?: 0)
+                    FightEventKind.TEMP_HP -> event.amount?.takeIf { it > 0 }?.let(strings.fight::tempHp) ?: strings.fight.tempHpCleared
+                    FightEventKind.STAT_CHANGED -> event.text?.oneLine()?.takeIf { it.isNotEmpty() }?.let {
+                        strings.fight.statChanged(it, event.hp, event.amount)
+                    }
+                    FightEventKind.COUNTER_CHANGED -> event.text?.oneLine()?.takeIf { it.isNotEmpty() }?.let {
+                        val value = event.maxHp?.let { max -> "${event.amount ?: 0}/$max" } ?: "${event.amount ?: 0}"
+                        "$it $value"
+                    }
                     else -> null
                 }
                 val damage = if (event.kind == FightEventKind.DAMAGE) event.amount?.takeIf { it > 0 } else null
-                val healing = if (event.kind == FightEventKind.HEALING) event.amount?.takeIf { it > 0 } else null
-                if (damage == null && healing == null && event.hp == null && condition == null) continue
+                val healing = if (event.kind == FightEventKind.HEALING || event.kind == FightEventKind.REVIVED) {
+                    event.amount?.takeIf { it > 0 }
+                } else null
+                val updatesHp = event.kind == FightEventKind.DAMAGE || event.kind == FightEventKind.HEALING ||
+                    event.kind == FightEventKind.REVIVED || event.kind == FightEventKind.HP_SET
+                val hp = if (updatesHp) event.hp else null
+                if (damage == null && healing == null && hp == null && detail == null) continue
 
                 val state = byFighter.getOrPut(name) { ShortRoundFighter() }
                 if (damage != null) {
@@ -100,11 +118,12 @@ private fun shortRoundLines(roundEvents: List<FightEvent>): List<String> {
                     state.hits += 1
                 }
                 if (healing != null) state.healing += healing
-                if (event.hp != null) {
-                    state.lastHp = event.hp
+                if (hp != null) {
+                    state.lastHp = hp
                     state.lastMaxHp = event.maxHp
+                    state.lastOverkill = if (event.kind == FightEventKind.DAMAGE) event.overkill else null
                 }
-                if (condition != null) state.conditions += condition
+                if (detail != null) state.details += detail
             }
         }
     }
@@ -116,8 +135,8 @@ private fun shortRoundLines(roundEvents: List<FightEvent>): List<String> {
         val parts = buildList {
             damagePart?.let(::add)
             state.healing.takeIf { it > 0 }?.let { add(strings.fight.healed(it)) }
-            hpState(state.lastHp, state.lastMaxHp)?.let(::add)
-            addAll(state.conditions)
+            hpState(state.lastHp, state.lastMaxHp, state.lastOverkill)?.let(::add)
+            addAll(state.details)
         }
         if (parts.isEmpty()) null else "- $name: ${parts.joinToString(", ")}"
     }
@@ -129,23 +148,58 @@ private fun FightEvent.toLine(): String? = when (kind) {
     FightEventKind.JOINED -> fighter?.oneLine()?.takeIf { it.isNotEmpty() }?.let { "- ${strings.fight.joined(it)}" }
     FightEventKind.LEFT -> fighter?.oneLine()?.takeIf { it.isNotEmpty() }?.let { "- ${strings.fight.left(it)}" }
     FightEventKind.DAMAGE -> fighterLine {
-        listOfNotNull(amount?.let(strings.fight::damageTaken), hpState(hp, maxHp))
+        val damagePart = amount?.let { amt ->
+            val base = strings.fight.damageTaken(amt)
+            val extras = listOfNotNull(
+                text?.oneLine()?.takeIf { it.isNotEmpty() },
+                absorbed?.takeIf { it > 0 }?.let(strings.fight::absorbedByTempHp)
+            )
+            if (extras.isEmpty()) base else "$base (${extras.joinToString(", ")})"
+        }
+        listOfNotNull(damagePart, hpState(hp, maxHp, overkill))
             .takeIf { it.isNotEmpty() }
             ?.joinToString(", ")
     }
     FightEventKind.HEALING -> fighterLine {
-        listOfNotNull(amount?.let(strings.fight::healed), hpState(hp, maxHp))
+        val healingPart = amount?.let { amt ->
+            val base = strings.fight.healed(amt)
+            val cause = text?.oneLine()?.takeIf { it.isNotEmpty() }
+            if (cause != null) "$base ($cause)" else base
+        }
+        listOfNotNull(healingPart, hpState(hp, maxHp))
             .takeIf { it.isNotEmpty() }
             ?.joinToString(", ")
     }
+    FightEventKind.REVIVED -> fighterLine {
+        listOfNotNull(
+            strings.fight.revived(amount, text?.oneLine()?.takeIf { it.isNotEmpty() }),
+            hpState(hp, maxHp)
+        ).joinToString(", ")
+    }
+    FightEventKind.DEATH_SAVE -> fighterLine {
+        strings.fight.deathSave(text == "success", amount ?: 0)
+    }
+    FightEventKind.TEMP_HP -> fighterLine {
+        amount?.takeIf { it > 0 }?.let(strings.fight::tempHp) ?: strings.fight.tempHpCleared
+    }
     FightEventKind.HP_SET -> fighterLine { hpState(hp, maxHp) }
+    FightEventKind.STAT_CHANGED -> fighterLine {
+        text?.oneLine()?.takeIf { it.isNotEmpty() }?.let { strings.fight.statChanged(it, hp, amount) }
+    }
+    FightEventKind.COUNTER_CHANGED -> fighterLine {
+        text?.oneLine()?.takeIf { it.isNotEmpty() }?.let {
+            val value = maxHp?.let { max -> "${amount ?: 0}/$max" } ?: "${amount ?: 0}"
+            "$it $value"
+        }
+    }
     FightEventKind.CONDITION_ADDED -> fighterLine {
         text?.oneLine()?.takeIf { it.isNotEmpty() }?.let { strings.fight.conditionAdded(it, amount) }
     }
     FightEventKind.CONDITION_REMOVED -> fighterLine {
-        text?.oneLine()?.takeIf { it.isNotEmpty() }?.let { strings.fight.conditionRemoved(it) }
+        text?.oneLine()?.takeIf { it.isNotEmpty() }?.let {
+            if (amount == 1) strings.fight.conditionExpired(it) else strings.fight.conditionRemoved(it)
+        }
     }
-    else -> null
 }
 
 private fun FightEvent.fighterLine(detail: () -> String?): String? {
@@ -156,8 +210,8 @@ private fun FightEvent.fighterLine(detail: () -> String?): String? {
     return "- $subject: $text"
 }
 
-private fun hpState(hp: Int?, maxHp: Int?): String? = when {
+private fun hpState(hp: Int?, maxHp: Int?, overkill: Int? = null): String? = when {
     hp == null -> null
-    hp <= 0 -> strings.fight.fallen
+    hp <= 0 -> if (overkill != null && overkill > 0) "${strings.fight.fallen} (${strings.fight.overkill(overkill)})" else strings.fight.fallen
     else -> strings.fight.hpNow(hp.toLong(), maxHp?.toLong())
 }
