@@ -53,6 +53,26 @@ object EntityImageLoader {
         return "${file.absolutePath}:${file.lastModified()}:$maxDimension"
     }
 
+    /**
+     * Fast UI-thread cache lookup by absolute path only, avoiding `file.exists()` and `file.lastModified()` I/O.
+     * Prefers an entry matching [maxDimension], falling back to any cached resolution for the same path.
+     */
+    fun getCachedImageByPath(file: File?, maxDimension: Int = 512): ImageBitmap? {
+        if (file == null) return null
+        val prefix = "${file.absolutePath}:"
+        val suffix = ":$maxDimension"
+        synchronized(cacheLock) {
+            var fallback: ImageBitmap? = null
+            for ((key, bmp) in cache) {
+                if (key.startsWith(prefix)) {
+                    if (key.endsWith(suffix)) return bmp
+                    if (fallback == null) fallback = bmp
+                }
+            }
+            return fallback
+        }
+    }
+
     fun getExactImageSync(file: File?, maxDimension: Int = 512): ImageBitmap? {
         if (file == null || !file.exists() || !file.isFile) return null
         val exactKey = cacheKey(file, maxDimension)
@@ -206,12 +226,14 @@ object EntityImageLoader {
 
 @Composable
 fun rememberEntityImage(file: File?, maxDimension: Int = 512): ImageBitmap? {
-    var bitmap by remember(file?.absolutePath, file?.lastModified(), maxDimension) {
-        mutableStateOf(EntityImageLoader.getExactImageSync(file, maxDimension) ?: EntityImageLoader.getImageSync(file, maxDimension))
+    var bitmap by remember(file?.absolutePath, maxDimension) {
+        mutableStateOf(EntityImageLoader.getCachedImageByPath(file, maxDimension))
     }
 
-    LaunchedEffect(file?.absolutePath, file?.lastModified(), maxDimension) {
-        val exact = EntityImageLoader.getExactImageSync(file, maxDimension)
+    LaunchedEffect(file?.absolutePath, maxDimension) {
+        val exact = withContext(Dispatchers.IO) {
+            EntityImageLoader.getExactImageSync(file, maxDimension)
+        }
         if (exact != null) {
             bitmap = exact
         } else {

@@ -3,6 +3,9 @@ package de.luca.dungeon_master_manager.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.FileSystemException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
@@ -145,6 +148,36 @@ class FileService {
             Files.move(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } else {
             Files.move(source.toPath(), target.toPath())
+        }
+    }
+
+    /**
+     * Moves a directory on disk to [target], falling back to recursive copy+delete only on
+     * cross-device or unsupported atomic-move errors.
+     */
+    suspend fun moveDirectoryOnDisk(source: File, target: File) = withContext(Dispatchers.IO) {
+        target.parentFile?.mkdirs()
+        try {
+            Files.move(source.toPath(), target.toPath())
+        } catch (_: AtomicMoveNotSupportedException) {
+            copyAndDeleteDirectory(source, target)
+        } catch (e: FileSystemException) {
+            val reason = e.reason?.lowercase().orEmpty()
+            val message = e.message?.lowercase().orEmpty()
+            if ("cross-device" in reason || "exdev" in reason || "cross-device" in message) {
+                copyAndDeleteDirectory(source, target)
+            } else {
+                throw e
+            }
+        }
+    }
+
+    private fun copyAndDeleteDirectory(source: File, target: File) {
+        if (!source.copyRecursively(target, overwrite = false)) {
+            throw IOException("Failed to copy directory '${source.name}'")
+        }
+        if (!source.deleteRecursively()) {
+            throw IOException("Failed to remove original directory '${source.name}' after copy")
         }
     }
 }

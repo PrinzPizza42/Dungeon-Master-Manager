@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,19 +43,70 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.luca.dungeon_master_manager.data.CUSTOM_IMAGE_ICON_PREFIX
 import de.luca.dungeon_master_manager.data.FileExtensions
 import de.luca.dungeon_master_manager.data.FileNode
+import de.luca.dungeon_master_manager.data.relativeFolderKey
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.ExplorerDropPayload
 import de.luca.dungeon_master_manager.ui.components.InternalFileDragData
 import de.luca.dungeon_master_manager.ui.components.InternalFileTransferable
 import de.luca.dungeon_master_manager.ui.components.extractExplorerPayload
 import de.luca.dungeon_master_manager.ui.components.isExplorerFileDrag
+import de.luca.dungeon_master_manager.ui.map.MarkerIconCache
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+
+/**
+ * Renders either a custom global SVG/PNG icon (prefixed with [CUSTOM_IMAGE_ICON_PREFIX]),
+ * a custom emoji/symbol, or the default folder emoji for [isExpanded].
+ */
+@Composable
+internal fun FolderIconBadge(
+    iconValue: String?,
+    isExpanded: Boolean,
+    size: Dp = 16.dp,
+    modifier: Modifier = Modifier,
+) {
+    if (iconValue != null && iconValue.startsWith(CUSTOM_IMAGE_ICON_PREFIX)) {
+        val fileName = iconValue.removePrefix(CUSTOM_IMAGE_ICON_PREFIX)
+        var bitmap by remember(fileName) { mutableStateOf(MarkerIconCache.getIconSync(fileName)) }
+        LaunchedEffect(fileName) {
+            if (bitmap == null) {
+                bitmap = MarkerIconCache.getIcon(fileName)
+            }
+        }
+        val loaded = bitmap
+        if (loaded != null) {
+            Image(
+                bitmap = loaded,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = modifier.size(size)
+            )
+        } else {
+            Text(
+                text = "📁",
+                style = MaterialTheme.typography.bodyMedium,
+                fontSize = if (size == 16.dp) MaterialTheme.typography.bodyMedium.fontSize else (size.value - 2f).coerceAtLeast(11f).sp,
+                modifier = modifier
+            )
+        }
+    } else {
+        val glyph = iconValue?.takeIf { it.isNotBlank() } ?: if (isExpanded) "📂" else "📁"
+        Text(
+            text = glyph,
+            style = MaterialTheme.typography.bodyMedium,
+            fontSize = if (size == 16.dp) MaterialTheme.typography.bodyMedium.fontSize else (size.value - 2f).coerceAtLeast(11f).sp,
+            modifier = modifier
+        )
+    }
+}
 
 /**
  * Renders a recursive file tree in ancient grimoire style with Drag and Drop support.
@@ -71,6 +123,9 @@ fun FileTreeView(
     onPopOutClick: (FileNode) -> Unit,
     onNewFileClick: ((FileNode) -> Unit)? = null,
     onNewFolderClick: ((FileNode) -> Unit)? = null,
+    folderIcons: Map<String, String> = emptyMap(),
+    projectRootPath: String = "",
+    onChangeFolderIconClick: ((FileNode) -> Unit)? = null,
     hoveredDropFolderPath: String? = null,
     onDropTargetHoverChange: (folderPath: String?, isEntered: Boolean) -> Unit = { _, _ -> },
     onPayloadDropped: (payload: ExplorerDropPayload, targetFolderPath: String) -> Boolean = { _, _ -> false },
@@ -84,6 +139,9 @@ fun FileTreeView(
                 depth = 0,
                 expandedPaths = expandedPaths,
                 activeFilePath = activeFilePath,
+                folderIcons = folderIcons,
+                projectRootPath = projectRootPath,
+                onChangeFolderIconClick = onChangeFolderIconClick,
                 hoveredDropFolderPath = hoveredDropFolderPath,
                 onDropTargetHoverChange = onDropTargetHoverChange,
                 onPayloadDropped = onPayloadDropped,
@@ -107,6 +165,9 @@ private fun FileTreeNodeRow(
     depth: Int,
     expandedPaths: Set<String>,
     activeFilePath: String?,
+    folderIcons: Map<String, String>,
+    projectRootPath: String,
+    onChangeFolderIconClick: ((FileNode) -> Unit)?,
     hoveredDropFolderPath: String?,
     onDropTargetHoverChange: (folderPath: String?, isEntered: Boolean) -> Unit,
     onPayloadDropped: (payload: ExplorerDropPayload, targetFolderPath: String) -> Boolean,
@@ -262,11 +323,23 @@ private fun FileTreeNodeRow(
                     Spacer(Modifier.width(18.dp))
                 }
 
-                Text(
-                    text = icon,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(end = 6.dp),
-                )
+                if (node.isDirectory) {
+                    val customFolderIcon = if (projectRootPath.isNotEmpty()) {
+                        relativeFolderKey(projectRootPath, node.path)?.let { folderIcons[it] }
+                    } else null
+                    FolderIconBadge(
+                        iconValue = customFolderIcon,
+                        isExpanded = isExpanded,
+                        size = 16.dp,
+                        modifier = Modifier.padding(end = 6.dp),
+                    )
+                } else {
+                    Text(
+                        text = icon,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(end = 6.dp),
+                    )
+                }
                 Text(
                     text = node.name,
                     style = MaterialTheme.typography.bodyMedium,
@@ -305,6 +378,15 @@ private fun FileTreeNodeRow(
                                 onNewFolderClick?.invoke(node)
                             }
                         )
+                        if (onChangeFolderIconClick != null) {
+                            DropdownMenuItem(
+                                text = { Text(strings.files.changeFolderIcon, color = GrimoireColors.ParchmentLight) },
+                                onClick = {
+                                    showMenu = false
+                                    onChangeFolderIconClick(node)
+                                }
+                            )
+                        }
                     } else {
                         DropdownMenuItem(
                             text = { Text(strings.common.openAsWindow, color = GrimoireColors.ParchmentLight) },
@@ -358,6 +440,9 @@ private fun FileTreeNodeRow(
                         depth = depth + 1,
                         expandedPaths = expandedPaths,
                         activeFilePath = activeFilePath,
+                        folderIcons = folderIcons,
+                        projectRootPath = projectRootPath,
+                        onChangeFolderIconClick = onChangeFolderIconClick,
                         hoveredDropFolderPath = hoveredDropFolderPath,
                         onDropTargetHoverChange = onDropTargetHoverChange,
                         onPayloadDropped = onPayloadDropped,

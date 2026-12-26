@@ -41,6 +41,10 @@ object AppSettingsRepository {
         updateSettings { it.copy(isBatterySaverMode = enabled) }
     }
 
+    suspend fun setSmoothScrollingEnabled(enabled: Boolean) {
+        updateSettings { it.copy(isSmoothScrollingEnabled = enabled) }
+    }
+
     suspend fun setEditorFontSize(fontSize: Int) {
         val clamped = fontSize.coerceIn(MIN_EDITOR_FONT_SIZE, MAX_EDITOR_FONT_SIZE)
         updateSettings { it.copy(editorFontSize = clamped) }

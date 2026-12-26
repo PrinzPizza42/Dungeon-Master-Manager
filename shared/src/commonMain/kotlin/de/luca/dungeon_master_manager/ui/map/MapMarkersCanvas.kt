@@ -27,8 +27,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isPrimaryPressed
@@ -39,8 +41,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
@@ -56,8 +56,59 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.awt.Cursor
 import kotlin.math.pow
-import kotlin.math.roundToInt
 import kotlin.math.sqrt
+
+internal data class MarkerImageTransform(
+    val translateX: Float,
+    val translateY: Float,
+    val scaleX: Float,
+    val scaleY: Float
+)
+
+internal fun markerImageTransform(
+    cx: Float,
+    cy: Float,
+    targetSize: Float,
+    imageWidth: Int,
+    imageHeight: Int,
+    cropToFill: Boolean
+): MarkerImageTransform {
+    if (imageWidth <= 0 || imageHeight <= 0 || targetSize <= 0f) {
+        return MarkerImageTransform(0f, 0f, 0f, 0f)
+    }
+    val s = if (cropToFill) {
+        maxOf(targetSize / imageWidth, targetSize / imageHeight)
+    } else {
+        minOf(targetSize / imageWidth, targetSize / imageHeight)
+    }
+    val drawW = imageWidth * s
+    val drawH = imageHeight * s
+    return MarkerImageTransform(
+        translateX = cx - drawW / 2f,
+        translateY = cy - drawH / 2f,
+        scaleX = s,
+        scaleY = s
+    )
+}
+
+private fun DrawScope.drawCenteredImage(
+    image: ImageBitmap,
+    cx: Float,
+    cy: Float,
+    targetSize: Float,
+    alpha: Float,
+    cropToFill: Boolean
+) {
+    val t = markerImageTransform(cx, cy, targetSize, image.width, image.height, cropToFill)
+    if (t.scaleX <= 0f || t.scaleY <= 0f) return
+    // Sub-pixel transform avoids zoom-amplified integer truncation drift from IntOffset/IntSize drawImage
+    withTransform({
+        translate(t.translateX, t.translateY)
+        scale(t.scaleX, t.scaleY, Offset.Zero)
+    }) {
+        drawImage(image = image, topLeft = Offset.Zero, alpha = alpha)
+    }
+}
 
 data class MarkerRenderData(
     val marker: MapMarker,
@@ -537,11 +588,13 @@ fun MapMarkersCanvas(
                         addOval(Rect(cx - tokenRadius, cy - tokenRadius, cx + tokenRadius, cy + tokenRadius))
                     }
                     clipPath(clipOval) {
-                        drawImage(
+                        drawCenteredImage(
                             image = r.tokenBitmap,
-                            dstOffset = IntOffset((cx - tokenRadius).roundToInt(), (cy - tokenRadius).roundToInt()),
-                            dstSize = IntSize(tokenSize.roundToInt().coerceAtLeast(1), tokenSize.roundToInt().coerceAtLeast(1)),
-                            alpha = markerAlpha
+                            cx = cx,
+                            cy = cy,
+                            targetSize = tokenSize,
+                            alpha = markerAlpha,
+                            cropToFill = true
                         )
                     }
                     // Border ring in entity color:
@@ -561,12 +614,13 @@ fun MapMarkersCanvas(
                 } else {
                     val icon = r.iconBitmap
                     if (icon != null) {
-                        val half = currentSize / 2f
-                        drawImage(
+                        drawCenteredImage(
                             image = icon,
-                            dstOffset = IntOffset((cx - half).toInt(), (cy - half).toInt()),
-                            dstSize = IntSize(currentSize.toInt().coerceAtLeast(1), currentSize.toInt().coerceAtLeast(1)),
-                            alpha = markerAlpha
+                            cx = cx,
+                            cy = cy,
+                            targetSize = currentSize,
+                            alpha = markerAlpha,
+                            cropToFill = false
                         )
                         drawCircle(
                             color = Color.Black.copy(alpha = 0.45f * markerAlpha),

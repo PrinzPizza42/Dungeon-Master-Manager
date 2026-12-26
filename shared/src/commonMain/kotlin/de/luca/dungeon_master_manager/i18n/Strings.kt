@@ -97,6 +97,8 @@ interface SettingsStrings {
     val followSystem: String
     val batterySaver: String
     val batterySaverHint: String
+    val smoothScrolling: String
+    val smoothScrollingHint: String
     val fontSize: String
     val fontSizeHint: String
     val shortcuts: String
@@ -210,6 +212,7 @@ interface FileStrings {
     val renameFolder: String
     fun newName(name: String): String
     val moveFile: String
+    val moveFolder: String
     fun moveTo(name: String): String
     val deleteFile: String
     fun deleteQuestion(name: String): String
@@ -233,6 +236,18 @@ interface FileStrings {
     fun couldNotRename(name: String): String
     val renameFailed: String
     val moveFailed: String
+    val cannotMoveFolderIntoSelf: String
+    val folderIconNotSaved: String
+    fun defaultIconsApplied(count: Int): String
+    val defaultIconsNoneNeeded: String
+    val changeFolderIcon: String
+    val chooseFolderIconTitle: String
+    val emojiTab: String
+    val iconsTab: String
+    val customIconLabel: String
+    val customIconHint: String
+    val resetDefaultIcon: String
+    val applyDndDefaults: String
     val foldersNotImported: String
     val hiddenFilesNotImported: String
     val nothingToImport: String
@@ -296,6 +311,8 @@ interface EntityStrings {
     val globalEntities: String
     val globalEntity: String
     val none: String
+    val searchHint: String
+    val noMatchingEntities: String
     val createEntity: String
     val deleteEntity: String
     fun deleteQuestion(name: String): String

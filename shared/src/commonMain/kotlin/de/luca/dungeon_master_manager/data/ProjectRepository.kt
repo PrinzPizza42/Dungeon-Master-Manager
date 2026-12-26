@@ -114,6 +114,18 @@ class ProjectRepository {
         ProjectInfo(config, projectDir.absolutePath)
     }
 
+    /** Load a project's `.project` config, or null if the file does not exist. */
+    suspend fun loadProjectConfig(projectPath: String): ProjectConfig? = withContext(Dispatchers.IO) {
+        val configFile = File(projectPath, ".project")
+        if (!configFile.exists()) return@withContext null
+        json.decodeFromString<ProjectConfig>(configFile.readText())
+    }
+
+    /** Persist a project's `.project` config atomically so crashes never truncate it. */
+    suspend fun saveProjectConfig(projectPath: String, config: ProjectConfig) = withContext(Dispatchers.IO) {
+        File(projectPath, ".project").writeTextAtomically(json.encodeToString(config))
+    }
+
     /** Delete a project and all its contents. Returns false if some files could not be deleted. */
     suspend fun deleteProject(projectInfo: ProjectInfo) = withContext(Dispatchers.IO) {
         DatabaseHelper.closeProjectDatabase(projectInfo.path)

@@ -43,9 +43,14 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.unit.dp
 import de.luca.dungeon_master_manager.colorElement
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
@@ -79,8 +84,12 @@ import de.luca.dungeon_master_manager.random
 import de.luca.dungeon_master_manager.data.DefaultMarkerIcons
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.map.*
+import de.luca.dungeon_master_manager.ui.components.CanvasNavEvent
 import de.luca.dungeon_master_manager.ui.components.EntityImageLoader
+import de.luca.dungeon_master_manager.ui.components.PanDirection
 import de.luca.dungeon_master_manager.ui.components.openWithSystem
+import de.luca.dungeon_master_manager.ui.components.panDirectionVector
+import de.luca.dungeon_master_manager.ui.components.parseCanvasNavKey
 import de.luca.dungeon_master_manager.ui.components.rememberEntityImage
 import de.luca.dungeon_master_manager.ui.components.rememberEntityViewModel
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
@@ -301,10 +310,174 @@ fun MapViewer(
         isPlayerPreview = true
     }
 
+    var showMarkerDialog by remember { mutableStateOf<MapMarker?>(null) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val imgW = tileState.manifest?.originalWidth?.toFloat()
+        ?: tileState.lod0Bitmap?.width?.toFloat()
+        ?: 1920f
+    val imgH = tileState.manifest?.originalHeight?.toFloat()
+        ?: tileState.lod0Bitmap?.height?.toFloat()
+        ?: 1080f
+
+    // Viewport-normalized base display size for the map:
+    val vw = if (viewportSize.width > 0) viewportSize.width.toFloat() else 1920f
+    val vh = if (viewportSize.height > 0) viewportSize.height.toFloat() else 1080f
+    val targetMapW = vw * 0.72f
+    val targetMapH = vh * 0.72f
+    val fitScale = minOf(targetMapW / imgW, targetMapH / imgH)
+    val baseMapWidth = imgW * fitScale
+    val baseMapHeight = imgH * fitScale
+
+    val baseMapWidthDp = with(density) { baseMapWidth.toDp() }
+    val baseMapHeightDp = with(density) { baseMapHeight.toDp() }
+
+    // Grand War Table dimensions: Generously frames the map with ample desk margins
+    val marginX = maxOf(baseMapWidth * 0.30f, with(density) { 180.dp.toPx() })
+    val marginY = maxOf(baseMapHeight * 0.30f, with(density) { 140.dp.toPx() })
+    val tableWidth = baseMapWidth + marginX * 2f
+    val tableHeight = baseMapHeight + marginY * 2f
+    val tableWidthDp = with(density) { tableWidth.toDp() }
+    val tableHeightDp = with(density) { tableHeight.toDp() }
+
+    fun panBy(pan: androidx.compose.ui.geometry.Offset) {
+        zoomJob?.cancel() // Cancel ongoing zoom animation immediately on drag
+        val effectiveW = if (!isEcoMode) tableWidth else baseMapWidth
+        val effectiveH = if (!isEcoMode) tableHeight else baseMapHeight
+        val maxPanX = (viewportSize.width / 2f) + (effectiveW * scale / 2f) - 100f
+        val maxPanY = (viewportSize.height / 2f) + (effectiveH * scale / 2f) - 100f
+
+        var nextX = offsetX + pan.x
+        var nextY = offsetY + pan.y
+        if (maxPanX > 0) nextX = nextX.coerceIn(-maxPanX, maxPanX)
+        if (maxPanY > 0) nextY = nextY.coerceIn(-maxPanY, maxPanY)
+
+        offsetX = nextX
+        offsetY = nextY
+        targetScale = scale
+        targetOffsetX = offsetX
+        targetOffsetY = offsetY
+    }
+
+    fun zoomBy(factor: Float) {
+        val oldTarget = targetScale
+        val newTarget = (targetScale * factor).coerceIn(MIN_MAP_ZOOM, MAX_MAP_ZOOM)
+        if (newTarget == oldTarget) return
+        val actualZoom = newTarget / oldTarget
+        val effectiveW = if (!isEcoMode) tableWidth else baseMapWidth
+        val effectiveH = if (!isEcoMode) tableHeight else baseMapHeight
+        val maxPanX = (viewportSize.width / 2f) + (effectiveW * newTarget / 2f) - 100f
+        val maxPanY = (viewportSize.height / 2f) + (effectiveH * newTarget / 2f) - 100f
+
+        var newTargetX = targetOffsetX * actualZoom
+        var newTargetY = targetOffsetY * actualZoom
+        if (maxPanX > 0) newTargetX = newTargetX.coerceIn(-maxPanX, maxPanX)
+        if (maxPanY > 0) newTargetY = newTargetY.coerceIn(-maxPanY, maxPanY)
+
+        targetScale = newTarget
+        targetOffsetX = newTargetX
+        targetOffsetY = newTargetY
+
+        zoomJob?.cancel()
+        if (isEcoMode) {
+            scale = newTarget
+            offsetX = newTargetX
+            offsetY = newTargetY
+        } else {
+            zoomJob = coroutineScope.launch {
+                val startScale = scale
+                val startX = offsetX
+                val startY = offsetY
+                val anim = Animatable(0f)
+                anim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
+                ) {
+                    scale = startScale + (targetScale - startScale) * value
+                    offsetX = startX + (targetOffsetX - startX) * value
+                    offsetY = startY + (targetOffsetY - startY) * value
+                }
+            }
+        }
+    }
+
+    fun resetView() {
+        targetScale = 1f
+        targetOffsetX = 0f
+        targetOffsetY = 0f
+        zoomJob?.cancel()
+        if (isEcoMode) {
+            scale = 1f
+            offsetX = 0f
+            offsetY = 0f
+        } else {
+            zoomJob = coroutineScope.launch {
+                val startScale = scale
+                val startX = offsetX
+                val startY = offsetY
+                val anim = Animatable(0f)
+                anim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
+                ) {
+                    scale = startScale + (1f - startScale) * value
+                    offsetX = startX + (0f - startX) * value
+                    offsetY = startY + (0f - startY) * value
+                }
+            }
+        }
+    }
+
+    var isMapDirectlyFocused by remember { mutableStateOf(false) }
+    val heldPanDirs = remember { mutableStateListOf<PanDirection>() }
+    var isShiftHeld by remember { mutableStateOf(false) }
+
+    LaunchedEffect(showMarkerDialog != null, liveFogEdit != null) {
+        if (showMarkerDialog != null || liveFogEdit != null) {
+            heldPanDirs.clear()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { heldPanDirs.clear() }
+    }
+
+    val activePanDirs = heldPanDirs.toSet()
+    LaunchedEffect(activePanDirs) {
+        if (activePanDirs.isEmpty()) return@LaunchedEffect
+        var lastFrameNanos = withFrameNanos { it }
+        while (heldPanDirs.isNotEmpty()) {
+            val now = withFrameNanos { it }
+            val dt = ((now - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+            lastFrameNanos = now
+            val vec = panDirectionVector(heldPanDirs.toSet())
+            if (vec != androidx.compose.ui.geometry.Offset.Zero && dt > 0f) {
+                val speedPxPerSec = with(density) { (if (isShiftHeld) 1350.dp else 620.dp).toPx() }
+                panBy(vec * (speedPxPerSec * dt))
+            }
+        }
+    }
+
     fun handleMapKey(event: KeyEvent): Boolean {
         fun isShortcut(actionId: String) =
             KeybindingRegistry.matchesShortcut(event, AppSettingsRepository.getShortcut(actionId))
 
+        if (event.key == Key.ShiftLeft || event.key == Key.ShiftRight) {
+            isShiftHeld = event.type == KeyEventType.KeyDown
+            return false
+        }
+        if (event.type == KeyEventType.KeyUp) {
+            val navEvent = parseCanvasNavKey(
+                key = event.key,
+                codePoint = event.utf16CodePoint,
+                isCtrl = false,
+                isAlt = false,
+                isMeta = false
+            )
+            if (navEvent is CanvasNavEvent.PanDir) {
+                heldPanDirs.remove(navEvent.direction)
+                return true
+            }
+            return false
+        }
         if (event.type != KeyEventType.KeyDown) return false
         if (event.key == Key.Escape) {
             when {
@@ -320,6 +493,31 @@ fun MapViewer(
         if (isShortcut(KeybindingAction.PLAYER_PREVIEW)) {
             if (isPlayerPreview) isPlayerPreview = false else startPlayerPreview()
             return true
+        }
+        // Direct-focus guard ensures typing in child fields (e.g. MapMarkerSidebar search) never pans or zooms
+        if (isMapDirectlyFocused && showMarkerDialog == null) {
+            val navEvent = parseCanvasNavKey(
+                key = event.key,
+                codePoint = event.utf16CodePoint,
+                isCtrl = event.isCtrlPressed,
+                isAlt = event.isAltPressed,
+                isMeta = event.isMetaPressed
+            )
+            if (navEvent != null) {
+                isShiftHeld = event.isShiftPressed
+                when (navEvent) {
+                    is CanvasNavEvent.PanDir -> {
+                        if (navEvent.direction !in heldPanDirs) {
+                            heldPanDirs.add(navEvent.direction)
+                            val nudgePx = with(density) { (if (event.isShiftPressed) 100.dp else 40.dp).toPx() }
+                            panBy(panDirectionVector(setOf(navEvent.direction)) * nudgePx)
+                        }
+                    }
+                    is CanvasNavEvent.Zoom -> zoomBy(navEvent.factor)
+                    CanvasNavEvent.ResetView -> resetView()
+                }
+                return true
+            }
         }
         // Players may be looking at the screen, so nothing may change the fog during the preview
         if (isPlayerPreview) return false
@@ -354,6 +552,10 @@ fun MapViewer(
             .onSizeChanged { viewportSize = it }
             .onKeyEvent { handleMapKey(it) }
             .focusRequester(mapFocusRequester)
+            .onFocusChanged {
+                isMapDirectlyFocused = it.isFocused
+                if (!it.isFocused) heldPanDirs.clear()
+            }
             .focusable()
     ) {
         // Ambient background: Full stone chamber in normal mode, clean solid slate in Battery Saver mode
@@ -367,8 +569,6 @@ fun MapViewer(
             Box(modifier = Modifier.fillMaxSize().background(GrimoireColors.Background))
         }
 
-        var showMarkerDialog by remember { mutableStateOf<MapMarker?>(null) }
-
         fun openFight(marker: MapMarker) {
             val id = marker.fightId ?: return
             val loaded = encounters.all
@@ -378,34 +578,6 @@ fun MapViewer(
                 onOpenFight(FightRequest(id))
             }
         }
-
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        val imgW = tileState.manifest?.originalWidth?.toFloat()
-            ?: tileState.lod0Bitmap?.width?.toFloat()
-            ?: 1920f
-        val imgH = tileState.manifest?.originalHeight?.toFloat()
-            ?: tileState.lod0Bitmap?.height?.toFloat()
-            ?: 1080f
-
-        // Viewport-normalized base display size for the map:
-        val vw = if (viewportSize.width > 0) viewportSize.width.toFloat() else 1920f
-        val vh = if (viewportSize.height > 0) viewportSize.height.toFloat() else 1080f
-        val targetMapW = vw * 0.72f
-        val targetMapH = vh * 0.72f
-        val fitScale = minOf(targetMapW / imgW, targetMapH / imgH)
-        val baseMapWidth = imgW * fitScale
-        val baseMapHeight = imgH * fitScale
-
-        val baseMapWidthDp = with(density) { baseMapWidth.toDp() }
-        val baseMapHeightDp = with(density) { baseMapHeight.toDp() }
-
-        // Grand War Table dimensions: Generously frames the map with ample desk margins
-        val marginX = maxOf(baseMapWidth * 0.30f, with(density) { 180.dp.toPx() })
-        val marginY = maxOf(baseMapHeight * 0.30f, with(density) { 140.dp.toPx() })
-        val tableWidth = baseMapWidth + marginX * 2f
-        val tableHeight = baseMapHeight + marginY * 2f
-        val tableWidthDp = with(density) { tableWidth.toDp() }
-        val tableHeightDp = with(density) { tableHeight.toDp() }
 
         var isSidebarOpen by remember { mutableStateOf(false) }
         // The clicked list button or the search field disappears together with the focus
@@ -456,25 +628,6 @@ fun MapViewer(
                     offsetY = startY + (targetOffsetY - startY) * value
                 }
             }
-        }
-
-        fun panBy(pan: androidx.compose.ui.geometry.Offset) {
-            zoomJob?.cancel() // Cancel ongoing zoom animation immediately on drag
-            val effectiveW = if (!isEcoMode) tableWidth else baseMapWidth
-            val effectiveH = if (!isEcoMode) tableHeight else baseMapHeight
-            val maxPanX = (viewportSize.width / 2f) + (effectiveW * scale / 2f) - 100f
-            val maxPanY = (viewportSize.height / 2f) + (effectiveH * scale / 2f) - 100f
-
-            var nextX = offsetX + pan.x
-            var nextY = offsetY + pan.y
-            if (maxPanX > 0) nextX = nextX.coerceIn(-maxPanX, maxPanX)
-            if (maxPanY > 0) nextY = nextY.coerceIn(-maxPanY, maxPanY)
-
-            offsetX = nextX
-            offsetY = nextY
-            targetScale = scale
-            targetOffsetX = offsetX
-            targetOffsetY = offsetY
         }
 
         LaunchedEffect(initialFocusMarkerId, viewportSize, isLoaded, mapData.markers) {
@@ -933,66 +1086,8 @@ fun MapViewer(
                 horizontalAlignment = Alignment.End
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = {
-                        val factor = 1.25f
-                        val oldTarget = targetScale
-                        val newTarget = (targetScale * factor).coerceIn(MIN_MAP_ZOOM, MAX_MAP_ZOOM)
-                        if (newTarget != oldTarget) {
-                            val actualZoom = newTarget / oldTarget
-                            val newTargetX = targetOffsetX * actualZoom
-                            val newTargetY = targetOffsetY * actualZoom
-
-                            targetScale = newTarget
-                            targetOffsetX = newTargetX
-                            targetOffsetY = newTargetY
-
-                            zoomJob?.cancel()
-                            zoomJob = coroutineScope.launch {
-                                val startScale = scale
-                                val startX = offsetX
-                                val startY = offsetY
-                                val anim = Animatable(0f)
-                                anim.animateTo(
-                                    targetValue = 1f,
-                                    animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
-                                ) {
-                                    scale = startScale + (targetScale - startScale) * value
-                                    offsetX = startX + (targetOffsetX - startX) * value
-                                    offsetY = startY + (targetOffsetY - startY) * value
-                                }
-                            }
-                        }
-                    }) { Text("+") }
-                    Button(onClick = {
-                        val factor = 0.80f
-                        val oldTarget = targetScale
-                        val newTarget = (targetScale * factor).coerceIn(MIN_MAP_ZOOM, MAX_MAP_ZOOM)
-                        if (newTarget != oldTarget) {
-                            val actualZoom = newTarget / oldTarget
-                            val newTargetX = targetOffsetX * actualZoom
-                            val newTargetY = targetOffsetY * actualZoom
-
-                            targetScale = newTarget
-                            targetOffsetX = newTargetX
-                            targetOffsetY = newTargetY
-
-                            zoomJob?.cancel()
-                            zoomJob = coroutineScope.launch {
-                                val startScale = scale
-                                val startX = offsetX
-                                val startY = offsetY
-                                val anim = Animatable(0f)
-                                anim.animateTo(
-                                    targetValue = 1f,
-                                    animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
-                                ) {
-                                    scale = startScale + (targetScale - startScale) * value
-                                    offsetX = startX + (targetOffsetX - startX) * value
-                                    offsetY = startY + (targetOffsetY - startY) * value
-                                }
-                            }
-                        }
-                    }) { Text("-") }
+                    Button(onClick = { zoomBy(1.25f) }) { Text("+") }
+                    Button(onClick = { zoomBy(0.80f) }) { Text("-") }
                     Button(
                         onClick = {
                             fightToPlace = null
@@ -1490,7 +1585,7 @@ fun ThumbnailImage(file: File, modifier: Modifier = Modifier) {
     }
 }
 
-private fun pickAndImportMarkerIcon(onSuccess: (String) -> Unit) {
+internal fun pickAndImportMarkerIcon(onSuccess: (String) -> Unit) {
     try {
         val dialog = java.awt.FileDialog(null as java.awt.Frame?, strings.map.selectMarkerIcon, java.awt.FileDialog.LOAD)
         dialog.setFilenameFilter { _, name ->

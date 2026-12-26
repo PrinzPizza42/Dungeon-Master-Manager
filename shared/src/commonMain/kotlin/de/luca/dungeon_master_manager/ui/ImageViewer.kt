@@ -3,6 +3,7 @@ package de.luca.dungeon_master_manager.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -10,8 +11,22 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -22,8 +37,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
+import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.i18n.formatFileSize
 import de.luca.dungeon_master_manager.i18n.strings
+import de.luca.dungeon_master_manager.ui.components.CanvasNavEvent
+import de.luca.dungeon_master_manager.ui.components.PanDirection
+import de.luca.dungeon_master_manager.ui.components.panDirectionVector
+import de.luca.dungeon_master_manager.ui.components.parseCanvasNavKey
 import kotlin.math.pow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -76,8 +96,52 @@ fun ImageViewer(
         MapTileCacheManager.getOrLoadState(projectPath, file, coroutineScope)
     }.collectAsState()
 
+    val appSettings by AppSettingsRepository.settings.collectAsState()
+    val isEcoMode = appSettings.isBatterySaverMode
+    val density = LocalDensity.current
+
     val origW = tileState.manifest?.originalWidth ?: tileState.lod0Bitmap?.width ?: 1
     val origH = tileState.manifest?.originalHeight ?: tileState.lod0Bitmap?.height ?: 1
+
+    fun panBy(pan: Offset) {
+        if (viewportSize.width <= 0) return
+        zoomJob?.cancel()
+        offsetX += pan.x
+        offsetY += pan.y
+        targetScale = scale
+        targetOffsetX = offsetX
+        targetOffsetY = offsetY
+    }
+
+    fun zoomBy(factor: Float) {
+        val oldTarget = targetScale
+        val newTarget = (targetScale * factor).coerceIn(MIN_IMAGE_ZOOM, MAX_IMAGE_ZOOM)
+        if (newTarget == oldTarget) return
+        val actualZoom = newTarget / oldTarget
+        val newTargetX = targetOffsetX * actualZoom
+        val newTargetY = targetOffsetY * actualZoom
+        targetScale = newTarget
+        targetOffsetX = newTargetX
+        targetOffsetY = newTargetY
+        zoomJob?.cancel()
+        if (isEcoMode) {
+            scale = newTarget
+            offsetX = newTargetX
+            offsetY = newTargetY
+        } else {
+            zoomJob = coroutineScope.launch {
+                val startScale = scale
+                val startX = offsetX
+                val startY = offsetY
+                val anim = Animatable(0f)
+                anim.animateTo(1f, tween(140, easing = FastOutSlowInEasing)) {
+                    scale = startScale + (targetScale - startScale) * value
+                    offsetX = startX + (targetOffsetX - startX) * value
+                    offsetY = startY + (targetOffsetY - startY) * value
+                }
+            }
+        }
+    }
 
     fun fitToScreen(w: Int, h: Int, viewSize: IntSize, animate: Boolean = false) {
         if (viewSize.width <= 0 || viewSize.height <= 0 || w <= 0 || h <= 0) return
@@ -116,6 +180,34 @@ fun ImageViewer(
         if (tileState.lod0Bitmap != null && viewportSize.width > 0 && !hasAutoFitted) {
             fitToScreen(origW, origH, viewportSize)
             hasAutoFitted = true
+        }
+    }
+
+    val imageFocusRequester = remember { FocusRequester() }
+    var isImageDirectlyFocused by remember { mutableStateOf(false) }
+    val heldPanDirs = remember { mutableStateListOf<PanDirection>() }
+    var isShiftHeld by remember { mutableStateOf(false) }
+
+    LaunchedEffect(filePath) {
+        imageFocusRequester.requestFocus()
+    }
+    DisposableEffect(Unit) {
+        onDispose { heldPanDirs.clear() }
+    }
+
+    val activePanDirs = heldPanDirs.toSet()
+    LaunchedEffect(activePanDirs) {
+        if (activePanDirs.isEmpty()) return@LaunchedEffect
+        var lastFrameNanos = withFrameNanos { it }
+        while (heldPanDirs.isNotEmpty()) {
+            val now = withFrameNanos { it }
+            val dt = ((now - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+            lastFrameNanos = now
+            val vec = panDirectionVector(heldPanDirs.toSet())
+            if (vec != Offset.Zero && dt > 0f) {
+                val speedPxPerSec = with(density) { (if (isShiftHeld) 1350.dp else 620.dp).toPx() }
+                panBy(vec * (speedPxPerSec * dt))
+            }
         }
     }
 
@@ -173,31 +265,7 @@ fun ImageViewer(
                     ) {
                         // Zoom Out
                         OutlinedButton(
-                            onClick = {
-                                val factor = 0.80f
-                                val oldTarget = targetScale
-                                val newTarget = (targetScale * factor).coerceIn(MIN_IMAGE_ZOOM, MAX_IMAGE_ZOOM)
-                                if (newTarget != oldTarget) {
-                                    val actualZoom = newTarget / oldTarget
-                                    val newTargetX = targetOffsetX * actualZoom
-                                    val newTargetY = targetOffsetY * actualZoom
-                                    targetScale = newTarget
-                                    targetOffsetX = newTargetX
-                                    targetOffsetY = newTargetY
-                                    zoomJob?.cancel()
-                                    zoomJob = coroutineScope.launch {
-                                        val startScale = scale
-                                        val startX = offsetX
-                                        val startY = offsetY
-                                        val anim = Animatable(0f)
-                                        anim.animateTo(1f, tween(140, easing = FastOutSlowInEasing)) {
-                                            scale = startScale + (targetScale - startScale) * value
-                                            offsetX = startX + (targetOffsetX - startX) * value
-                                            offsetY = startY + (targetOffsetY - startY) * value
-                                        }
-                                    }
-                                }
-                            },
+                            onClick = { zoomBy(0.80f) },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                             modifier = Modifier.height(30.dp)
                         ) {
@@ -231,31 +299,7 @@ fun ImageViewer(
 
                         // Zoom In
                         OutlinedButton(
-                            onClick = {
-                                val factor = 1.25f
-                                val oldTarget = targetScale
-                                val newTarget = (targetScale * factor).coerceIn(MIN_IMAGE_ZOOM, MAX_IMAGE_ZOOM)
-                                if (newTarget != oldTarget) {
-                                    val actualZoom = newTarget / oldTarget
-                                    val newTargetX = targetOffsetX * actualZoom
-                                    val newTargetY = targetOffsetY * actualZoom
-                                    targetScale = newTarget
-                                    targetOffsetX = newTargetX
-                                    targetOffsetY = newTargetY
-                                    zoomJob?.cancel()
-                                    zoomJob = coroutineScope.launch {
-                                        val startScale = scale
-                                        val startX = offsetX
-                                        val startY = offsetY
-                                        val anim = Animatable(0f)
-                                        anim.animateTo(1f, tween(140, easing = FastOutSlowInEasing)) {
-                                            scale = startScale + (targetScale - startScale) * value
-                                            offsetX = startX + (targetOffsetX - startX) * value
-                                            offsetY = startY + (targetOffsetY - startY) * value
-                                        }
-                                    }
-                                }
-                            },
+                            onClick = { zoomBy(1.25f) },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                             modifier = Modifier.height(30.dp)
                         ) {
@@ -337,6 +381,56 @@ fun ImageViewer(
                 .clipToBounds()
                 .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                 .onSizeChanged { viewportSize = it }
+                .onKeyEvent { event ->
+                    if (event.key == Key.ShiftLeft || event.key == Key.ShiftRight) {
+                        isShiftHeld = event.type == KeyEventType.KeyDown
+                        return@onKeyEvent false
+                    }
+                    if (event.type == KeyEventType.KeyUp) {
+                        val navEvent = parseCanvasNavKey(
+                            key = event.key,
+                            codePoint = event.utf16CodePoint,
+                            isCtrl = false,
+                            isAlt = false,
+                            isMeta = false
+                        )
+                        if (navEvent is CanvasNavEvent.PanDir) {
+                            heldPanDirs.remove(navEvent.direction)
+                            return@onKeyEvent true
+                        }
+                        return@onKeyEvent false
+                    }
+                    if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                    if (!isImageDirectlyFocused || tileState.lod0Bitmap == null || viewportSize.width <= 0) {
+                        return@onKeyEvent false
+                    }
+                    val navEvent = parseCanvasNavKey(
+                        key = event.key,
+                        codePoint = event.utf16CodePoint,
+                        isCtrl = event.isCtrlPressed,
+                        isAlt = event.isAltPressed,
+                        isMeta = event.isMetaPressed
+                    ) ?: return@onKeyEvent false
+                    isShiftHeld = event.isShiftPressed
+                    when (navEvent) {
+                        is CanvasNavEvent.PanDir -> {
+                            if (navEvent.direction !in heldPanDirs) {
+                                heldPanDirs.add(navEvent.direction)
+                                val nudgePx = with(density) { (if (event.isShiftPressed) 100.dp else 40.dp).toPx() }
+                                panBy(panDirectionVector(setOf(navEvent.direction)) * nudgePx)
+                            }
+                        }
+                        is CanvasNavEvent.Zoom -> zoomBy(navEvent.factor)
+                        CanvasNavEvent.ResetView -> fitToScreen(origW, origH, viewportSize, animate = !isEcoMode)
+                    }
+                    true
+                }
+                .focusRequester(imageFocusRequester)
+                .onFocusChanged {
+                    isImageDirectlyFocused = it.isFocused
+                    if (!it.isFocused) heldPanDirs.clear()
+                }
+                .focusable()
         ) {
             when {
                 !file.exists() -> {
@@ -367,7 +461,6 @@ fun ImageViewer(
                 }
 
                 else -> {
-                    val density = LocalDensity.current
                     val imageWidthDp = with(density) { origW.toFloat().toDp() }
                     val imageHeightDp = with(density) { origH.toFloat().toDp() }
 
@@ -376,20 +469,16 @@ fun ImageViewer(
                             .fillMaxSize()
                             .pointerInput(Unit) {
                                 detectTransformGestures { _, pan, _, _ ->
-                                    if (viewportSize.width > 0) {
-                                        zoomJob?.cancel()
-                                        offsetX += pan.x
-                                        offsetY += pan.y
-                                        targetScale = scale
-                                        targetOffsetX = offsetX
-                                        targetOffsetY = offsetY
-                                    }
+                                    panBy(pan)
                                 }
                             }
                             .pointerInput(Unit) {
                                 awaitPointerEventScope {
                                     while (true) {
                                         val event = awaitPointerEvent()
+                                        if (event.type == PointerEventType.Press) {
+                                            imageFocusRequester.requestFocus()
+                                        }
                                         if (event.type == PointerEventType.Scroll && viewportSize.width > 0) {
                                             val cursorPosition = event.changes.first().position
                                             val rawDelta = event.changes.first().scrollDelta.y

@@ -14,5 +14,6 @@ data class AppSettings(
     val explorerSidebarWidth: Int = 260,
     /** Program for opening PDFs outside the app, or null for the default of the system. */
     val pdfProgramPath: String? = null,
-    val shortcuts: Map<String, String> = KeybindingRegistry.defaultShortcuts()
+    val shortcuts: Map<String, String> = KeybindingRegistry.defaultShortcuts(),
+    val isSmoothScrollingEnabled: Boolean = true,
 )
