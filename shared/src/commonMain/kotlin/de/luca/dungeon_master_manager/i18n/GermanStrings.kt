@@ -480,6 +480,8 @@ object GermanStrings : Strings {
         override val scaleSquaresShort = "Felder"
         override fun scaleUncalibratedPercent(pct: Int) = "$pct % der Kartenbreite"
         override val scaleSaved = "Kartenmaßstab gespeichert."
+        override val rulerHint = "Klick: Wegpunkt · Doppelklick/Enter: Anheften · Rechtsklick: Zurück/Löschen"
+        override fun clearRulers(count: Int) = "Lineale löschen ($count)"
         override val exportPng = "PNG exportieren"
         override val exportPlayerView = "Spieleransicht als PNG..."
         override val exportDmView = "DM-Ansicht als PNG..."

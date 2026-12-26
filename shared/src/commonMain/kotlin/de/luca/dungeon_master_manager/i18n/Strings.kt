@@ -485,6 +485,8 @@ interface MapStrings {
     val scaleSquaresShort: String
     fun scaleUncalibratedPercent(pct: Int): String
     val scaleSaved: String
+    val rulerHint: String
+    fun clearRulers(count: Int): String
     val exportPng: String
     val exportPlayerView: String
     val exportDmView: String

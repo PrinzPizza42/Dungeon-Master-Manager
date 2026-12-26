@@ -401,6 +401,8 @@ fun MapViewer(
     var isRulerMode by remember { mutableStateOf(false) }
     var isCalibratingScale by remember { mutableStateOf(false) }
     var pendingCalibrationNormDist by remember { mutableStateOf<Float?>(null) }
+    var pinnedRulers by remember { mutableStateOf<List<RulerMeasurement>>(emptyList()) }
+    var activeRulerWaypoints by remember { mutableStateOf<List<androidx.compose.ui.geometry.Offset>>(emptyList()) }
     var showExportMenu by remember { mutableStateOf(false) }
 
     fun emitPing(normX: Float, normY: Float) {
@@ -417,6 +419,7 @@ fun MapViewer(
         isRulerMode = false
         isCalibratingScale = false
         pendingCalibrationNormDist = null
+        activeRulerWaypoints = emptyList()
     }
 
     fun saveDmNotes(
@@ -490,6 +493,7 @@ fun MapViewer(
         } else {
             isCalibratingScale = false
             pendingCalibrationNormDist = null
+            activeRulerWaypoints = emptyList()
         }
     }
 
@@ -793,6 +797,7 @@ fun MapViewer(
                 pendingTextNote != null -> pendingTextNote = null
                 activeNotesController.selectedElementId != null -> activeNotesController.selectedElementId = null
                 activeNoteTool != null -> activeNoteTool = null
+                isRulerMode && activeRulerWaypoints.isNotEmpty() -> activeRulerWaypoints = emptyList()
                 isRulerMode -> isRulerMode = false
                 isPingMode -> isPingMode = false
                 isPlayerPreview && playerCardMarkerId != null -> playerCardMarkerId = null
@@ -812,6 +817,21 @@ fun MapViewer(
         }
         val notesPanelOpen = if (isPlayerPreview) isPlayerNotesOpen else isDmNotesOpen
         if (isMapDirectlyFocused && showMarkerDialog == null) {
+            if (isRulerMode && !isCalibratingScale && activeRulerWaypoints.isNotEmpty()) {
+                when (event.key) {
+                    Key.Backspace -> {
+                        activeRulerWaypoints = activeRulerWaypoints.dropLast(1)
+                        return true
+                    }
+                    Key.Enter, Key.NumPadEnter -> {
+                        if (activeRulerWaypoints.size >= 2) {
+                            pinnedRulers = pinnedRulers + RulerMeasurement(points = activeRulerWaypoints)
+                        }
+                        activeRulerWaypoints = emptyList()
+                        return true
+                    }
+                }
+            }
             if ((event.key == Key.Delete || event.key == Key.Backspace) && activeNotesController.selectedElementId != null) {
                 activeNotesController.selectedElementId?.let { activeNotesController.deleteElement(it) }
                 return true
@@ -1451,11 +1471,19 @@ fun MapViewer(
                     modifier = Modifier.fillMaxSize()
                 )
 
-                // 6. Distance Ruler Overlay (temporary drag-to-measure & DM scale calibration)
-                if (isRulerMode) {
+                // 6. Distance Ruler Overlay (multi-segment paths, pinned rulers & DM scale calibration)
+                if (isRulerMode || pinnedRulers.isNotEmpty()) {
                     MapRulerOverlay(
                         mapScale = mapData.scale,
+                        isInteractive = isRulerMode,
                         isCalibrating = isCalibratingScale && !isPlayerPreview,
+                        pinnedMeasurements = pinnedRulers,
+                        activeWaypoints = activeRulerWaypoints,
+                        onActiveWaypointsChange = { activeRulerWaypoints = it },
+                        onAddPinnedMeasurement = { pinnedRulers = pinnedRulers + it },
+                        onDeletePinnedMeasurement = { id ->
+                            pinnedRulers = pinnedRulers.filterNot { it.id == id }
+                        },
                         mapWidthPx = baseMapWidth,
                         mapHeightPx = baseMapHeight,
                         canvasOffsetX = canvasOffsetX,
@@ -1634,6 +1662,18 @@ fun MapViewer(
                         ) {
                             Text(strings.map.rulerTool)
                         }
+                        if (pinnedRulers.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = {
+                                    pinnedRulers = emptyList()
+                                    activeRulerWaypoints = emptyList()
+                                },
+                                border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = GrimoireColors.ParchmentLight)
+                            ) {
+                                Text(strings.map.clearRulers(pinnedRulers.size))
+                            }
+                        }
                         Button(
                             onClick = {
                                 isPlayerNotesOpen = !isPlayerNotesOpen
@@ -1743,6 +1783,18 @@ fun MapViewer(
                     ) {
                         Text(strings.map.rulerTool)
                     }
+                    if (!isRulerMode && pinnedRulers.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = {
+                                pinnedRulers = emptyList()
+                                activeRulerWaypoints = emptyList()
+                            },
+                            border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = GrimoireColors.ParchmentLight)
+                        ) {
+                            Text(strings.map.clearRulers(pinnedRulers.size))
+                        }
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
@@ -1847,6 +1899,23 @@ fun MapViewer(
                                     Text(strings.map.clearScale)
                                 }
                             }
+                            if (pinnedRulers.isNotEmpty()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        pinnedRulers = emptyList()
+                                        activeRulerWaypoints = emptyList()
+                                    },
+                                    border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = GrimoireColors.ParchmentLight)
+                                ) {
+                                    Text(strings.map.clearRulers(pinnedRulers.size))
+                                }
+                            }
+                            Text(
+                                text = strings.map.rulerHint,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = GrimoireColors.ParchmentMuted
+                            )
                         }
                     }
                 }

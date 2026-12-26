@@ -468,6 +468,8 @@ object EnglishStrings : Strings {
         override val scaleSquaresShort = "sq"
         override fun scaleUncalibratedPercent(pct: Int) = "$pct% of map width"
         override val scaleSaved = "Map scale saved."
+        override val rulerHint = "Click: waypoint · Double-click/Enter: pin · Right-click: undo/delete"
+        override fun clearRulers(count: Int) = "Clear rulers ($count)"
         override val exportPng = "Export PNG"
         override val exportPlayerView = "Export Player View (PNG)..."
         override val exportDmView = "Export DM View (PNG)..."
