@@ -72,14 +72,23 @@ import de.luca.dungeon_master_manager.ui.theme.MapBoundaryFogOverlay
 import de.luca.dungeon_master_manager.ui.theme.FogOfWarSurface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
+import de.luca.dungeon_master_manager.data.ArrowNote
 import de.luca.dungeon_master_manager.data.FightRequest
 import de.luca.dungeon_master_manager.data.FinishedFights
 import de.luca.dungeon_master_manager.data.MapData
 import de.luca.dungeon_master_manager.data.MapFog
 import de.luca.dungeon_master_manager.data.MapMarker
+import de.luca.dungeon_master_manager.data.MapNoteElement
+import de.luca.dungeon_master_manager.data.MapNoteShapeKind
+import de.luca.dungeon_master_manager.data.MapNotes
+import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.PreparedEncounter
 import de.luca.dungeon_master_manager.data.PreparedEncounters
+import de.luca.dungeon_master_manager.data.ShapeNote
+import de.luca.dungeon_master_manager.data.StrokeNote
+import de.luca.dungeon_master_manager.data.TextNote
 import de.luca.dungeon_master_manager.data.memberText
+import de.luca.dungeon_master_manager.data.toLinkEntity
 import de.luca.dungeon_master_manager.random
 import de.luca.dungeon_master_manager.data.DefaultMarkerIcons
 import de.luca.dungeon_master_manager.i18n.strings
@@ -123,6 +132,33 @@ internal fun parseMapData(json: Json, content: String): MapData? {
     }
 }
 
+/** Maps single-key tool hotkeys while map notes mode is active. Intentionally avoids W/A/S/D panning keys. */
+internal fun mapNoteToolHotkey(
+    key: Key,
+    isCtrl: Boolean,
+    isAlt: Boolean,
+    isMeta: Boolean
+): MapNoteTool? {
+    if (isCtrl || isAlt || isMeta) return null
+    return when (key) {
+        Key.V -> MapNoteTool.SELECT
+        Key.P, Key.B -> MapNoteTool.PEN
+        Key.H -> MapNoteTool.HIGHLIGHTER
+        Key.L -> MapNoteTool.ARROW
+        Key.O -> MapNoteTool.SHAPE
+        Key.T -> MapNoteTool.TEXT
+        Key.E -> MapNoteTool.ERASER
+        else -> null
+    }
+}
+
+private data class PendingMapTextNote(
+    val existingNote: TextNote?,
+    val mapX: Float,
+    val mapY: Float,
+    val isPlayerTemp: Boolean
+)
+
 @Composable
 fun MapViewer(
     projectPath: String,
@@ -131,7 +167,8 @@ fun MapViewer(
     onOpenEntityPopout: (String) -> Unit,
     initialFocusMarkerId: String? = null,
     onMarkerFocused: (() -> Unit)? = null,
-    onOpenFight: (FightRequest) -> Unit = {}
+    onOpenFight: (FightRequest) -> Unit = {},
+    mapFilePath: String = ""
 ) {
     val json = remember { Json { ignoreUnknownKeys = true } }
 
@@ -174,6 +211,26 @@ fun MapViewer(
     LaunchedEffect(finished) { finished.load() }
     val finishedById = finished.all.orEmpty()
     val finishedIds = remember(finishedById) { finishedById.keys }
+
+    val encounterList = encounters.all.orEmpty()
+    val fightLinks = remember(encounterList, finishedById) {
+        val encounterIds = encounterList.mapTo(HashSet()) { it.id }
+        val activeLinks = encounterList.map { it.toLinkEntity() to it.id }
+        val deletedFinishedLinks = finishedById.values
+            .filter { it.encounterId !in encounterIds }
+            .sortedBy { it.name.lowercase() }
+            .map { it.toLinkEntity() to it.encounterId }
+        activeLinks + deletedFinishedLinks
+    }
+    val linkableEntities = remember(projectEnts, globalEnts, fightLinks) {
+        projectEnts + globalEnts + fightLinks.map { it.first }
+    }
+    val entitiesById = remember(linkableEntities) {
+        linkableEntities.associateBy { it.id }
+    }
+    val fightIdByEntityId = remember(fightLinks) {
+        fightLinks.associate { (entity, fightId) -> entity.id to fightId }
+    }
 
     // Auto-save function
     fun saveMap() {
@@ -297,8 +354,90 @@ fun MapViewer(
         saveMap()
     }
 
+    // Map Notes Overlay (DM persistent notes + Player Preview session-only temp notes)
+    val mapNotesKey = remember(mapFilePath, projectPath, mapData.imagePath) {
+        mapFilePath.ifBlank { "$projectPath/${mapData.imagePath}" }
+    }
+    var isDmNotesOpen by remember { mutableStateOf(false) }
+    var areDmNotesVisible by remember { mutableStateOf(true) }
+    var isPlayerNotesOpen by remember { mutableStateOf(false) }
+    var activeNoteTool by remember { mutableStateOf<MapNoteTool?>(null) }
+    var noteColor by remember { mutableStateOf(MAP_NOTE_PALETTE.first()) }
+    var noteThickness by remember { mutableStateOf(MapNoteThickness.MEDIUM) }
+    var noteShapeKind by remember { mutableStateOf(MapNoteShapeKind.CIRCLE) }
+    var noteDashed by remember { mutableStateOf(false) }
+    var showClearNotesConfirm by remember { mutableStateOf(false) }
+    var pendingTextNote by remember { mutableStateOf<PendingMapTextNote?>(null) }
+    val isExtendedCanvas = mapData.notes?.extendedCanvas == true
+
+    fun saveDmNotes(
+        elements: List<MapNoteElement>,
+        extendedCanvas: Boolean = latestMapData.value.notes?.extendedCanvas == true
+    ) {
+        val nextNotes = if (elements.isEmpty() && !extendedCanvas) {
+            null
+        } else {
+            MapNotes(elements = elements, extendedCanvas = extendedCanvas)
+        }
+        val updated = latestMapData.value.copy(notes = nextNotes)
+        mapData = updated
+        latestMapData.value = updated
+        latestOnContentChange(json.encodeToString(updated))
+    }
+
+    val dmNotesController = remember(mapNotesKey) {
+        MapNotesController(
+            initial = mapData.notes?.elements.orEmpty(),
+            onElementsChanged = { updatedElements -> saveDmNotes(updatedElements) }
+        )
+    }
+    LaunchedEffect(mapData.notes?.elements) {
+        dmNotesController.syncExternal(mapData.notes?.elements.orEmpty())
+    }
+
+    val playerNotesController = remember(mapNotesKey) {
+        MapNotesController(
+            initial = PlayerTempMapNotesStore.get(mapNotesKey),
+            onElementsChanged = { updatedElements -> PlayerTempMapNotesStore.set(mapNotesKey, updatedElements) }
+        )
+    }
+
+    fun selectNoteTool(tool: MapNoteTool?) {
+        activeNoteTool = tool
+        if (tool != null) {
+            fogTool = null
+            addPinMode = false
+            fightToPlace = null
+            hoveredMarkerData = null
+        }
+    }
+
+    fun promotePlayerNotesToDm() {
+        val unpromoted = PlayerTempMapNotesStore.unpromotedElements(mapNotesKey)
+        if (unpromoted.isEmpty()) {
+            NotificationCenter.info(strings.map.notesAlreadyPromoted)
+            return
+        }
+        val cloned = unpromoted.map { element ->
+            val newId = UUID.randomUUID().toString()
+            when (element) {
+                is StrokeNote -> element.copy(id = newId)
+                is ArrowNote -> element.copy(id = newId)
+                is ShapeNote -> element.copy(id = newId)
+                is TextNote -> element.copy(id = newId)
+            }
+        }
+        val merged = dmNotesController.elements + cloned
+        val needsExtended = (latestMapData.value.notes?.extendedCanvas == true) || hasExtendedCoordinates(cloned)
+        dmNotesController.syncExternal(merged)
+        saveDmNotes(merged, extendedCanvas = needsExtended)
+        PlayerTempMapNotesStore.markPromoted(mapNotesKey, unpromoted.map { it.id })
+        NotificationCenter.success(strings.map.notesPromotedSuccess(cloned.size))
+    }
+
     fun selectFogTool(tool: FogTool?) {
         fogTool = tool
+        if (tool != null) activeNoteTool = null
         addPinMode = false
         fightToPlace = null
         hoveredMarkerData = null
@@ -306,8 +445,21 @@ fun MapViewer(
 
     fun startPlayerPreview() {
         selectFogTool(null)
+        activeNoteTool = null
+        isDmNotesOpen = false
+        pendingTextNote = null
+        dmNotesController.selectedElementId = null
         playerCardMarkerId = null
         isPlayerPreview = true
+    }
+
+    fun exitPlayerPreview() {
+        activeNoteTool = null
+        isPlayerNotesOpen = false
+        pendingTextNote = null
+        playerNotesController.selectedElementId = null
+        playerCardMarkerId = null
+        isPlayerPreview = false
     }
 
     var showMarkerDialog by remember { mutableStateOf<MapMarker?>(null) }
@@ -336,15 +488,32 @@ fun MapViewer(
     val marginY = maxOf(baseMapHeight * 0.30f, with(density) { 140.dp.toPx() })
     val tableWidth = baseMapWidth + marginX * 2f
     val tableHeight = baseMapHeight + marginY * 2f
-    val tableWidthDp = with(density) { tableWidth.toDp() }
-    val tableHeightDp = with(density) { tableHeight.toDp() }
+
+    // Extended canvas expands the outer drawable frame to at least 2x map size (even in Battery Saver mode)
+    val useExtendedBox = !isPlayerPreview && isExtendedCanvas
+    val extendedWidth = baseMapWidth * (1f + EXTENDED_CANVAS_MARGIN_FRAC * 2f)
+    val extendedHeight = baseMapHeight * (1f + EXTENDED_CANVAS_MARGIN_FRAC * 2f)
+    val outerWidth = when {
+        useExtendedBox && !isEcoMode -> maxOf(tableWidth, extendedWidth)
+        useExtendedBox -> extendedWidth
+        !isEcoMode -> tableWidth
+        else -> baseMapWidth
+    }
+    val outerHeight = when {
+        useExtendedBox && !isEcoMode -> maxOf(tableHeight, extendedHeight)
+        useExtendedBox -> extendedHeight
+        !isEcoMode -> tableHeight
+        else -> baseMapHeight
+    }
+    val outerWidthDp = with(density) { outerWidth.toDp() }
+    val outerHeightDp = with(density) { outerHeight.toDp() }
+    val canvasOffsetX = (outerWidth - baseMapWidth) * 0.5f
+    val canvasOffsetY = (outerHeight - baseMapHeight) * 0.5f
 
     fun panBy(pan: androidx.compose.ui.geometry.Offset) {
         zoomJob?.cancel() // Cancel ongoing zoom animation immediately on drag
-        val effectiveW = if (!isEcoMode) tableWidth else baseMapWidth
-        val effectiveH = if (!isEcoMode) tableHeight else baseMapHeight
-        val maxPanX = (viewportSize.width / 2f) + (effectiveW * scale / 2f) - 100f
-        val maxPanY = (viewportSize.height / 2f) + (effectiveH * scale / 2f) - 100f
+        val maxPanX = (viewportSize.width / 2f) + (outerWidth * scale / 2f) - 100f
+        val maxPanY = (viewportSize.height / 2f) + (outerHeight * scale / 2f) - 100f
 
         var nextX = offsetX + pan.x
         var nextY = offsetY + pan.y
@@ -363,10 +532,8 @@ fun MapViewer(
         val newTarget = (targetScale * factor).coerceIn(MIN_MAP_ZOOM, MAX_MAP_ZOOM)
         if (newTarget == oldTarget) return
         val actualZoom = newTarget / oldTarget
-        val effectiveW = if (!isEcoMode) tableWidth else baseMapWidth
-        val effectiveH = if (!isEcoMode) tableHeight else baseMapHeight
-        val maxPanX = (viewportSize.width / 2f) + (effectiveW * newTarget / 2f) - 100f
-        val maxPanY = (viewportSize.height / 2f) + (effectiveH * newTarget / 2f) - 100f
+        val maxPanX = (viewportSize.width / 2f) + (outerWidth * newTarget / 2f) - 100f
+        val maxPanY = (viewportSize.height / 2f) + (outerHeight * newTarget / 2f) - 100f
 
         var newTargetX = targetOffsetX * actualZoom
         var newTargetY = targetOffsetY * actualZoom
@@ -431,8 +598,8 @@ fun MapViewer(
     val heldPanDirs = remember { mutableStateListOf<PanDirection>() }
     var isShiftHeld by remember { mutableStateOf(false) }
 
-    LaunchedEffect(showMarkerDialog != null, liveFogEdit != null) {
-        if (showMarkerDialog != null || liveFogEdit != null) {
+    LaunchedEffect(showMarkerDialog != null, liveFogEdit != null, pendingTextNote != null) {
+        if (showMarkerDialog != null || liveFogEdit != null || pendingTextNote != null) {
             heldPanDirs.clear()
         }
     }
@@ -479,23 +646,45 @@ fun MapViewer(
             return false
         }
         if (event.type != KeyEventType.KeyDown) return false
+        val activeNotesController = if (isPlayerPreview) playerNotesController else dmNotesController
         if (event.key == Key.Escape) {
             when {
+                pendingTextNote != null -> pendingTextNote = null
+                activeNotesController.selectedElementId != null -> activeNotesController.selectedElementId = null
+                activeNoteTool != null -> activeNoteTool = null
                 isPlayerPreview && playerCardMarkerId != null -> playerCardMarkerId = null
-                isPlayerPreview -> isPlayerPreview = false
+                isPlayerPreview -> exitPlayerPreview()
                 fogTool != null -> fogTool = null
                 else -> return false
             }
             return true
         }
+        // Let the text note editor handle all typing and shortcuts while open
+        if (pendingTextNote != null) return false
         // The mouse button is still down, so the unfinished change has to end first
         if (liveFogEdit != null) return false
         if (isShortcut(KeybindingAction.PLAYER_PREVIEW)) {
-            if (isPlayerPreview) isPlayerPreview = false else startPlayerPreview()
+            if (isPlayerPreview) exitPlayerPreview() else startPlayerPreview()
             return true
         }
-        // Direct-focus guard ensures typing in child fields (e.g. MapMarkerSidebar search) never pans or zooms
+        val notesPanelOpen = if (isPlayerPreview) isPlayerNotesOpen else isDmNotesOpen
         if (isMapDirectlyFocused && showMarkerDialog == null) {
+            if ((event.key == Key.Delete || event.key == Key.Backspace) && activeNotesController.selectedElementId != null) {
+                activeNotesController.selectedElementId?.let { activeNotesController.deleteElement(it) }
+                return true
+            }
+            if (notesPanelOpen) {
+                val noteTool = mapNoteToolHotkey(
+                    key = event.key,
+                    isCtrl = event.isCtrlPressed,
+                    isAlt = event.isAltPressed,
+                    isMeta = event.isMetaPressed
+                )
+                if (noteTool != null) {
+                    selectNoteTool(noteTool)
+                    return true
+                }
+            }
             val navEvent = parseCanvasNavKey(
                 key = event.key,
                 codePoint = event.utf16CodePoint,
@@ -519,8 +708,34 @@ fun MapViewer(
                 return true
             }
         }
-        // Players may be looking at the screen, so nothing may change the fog during the preview
-        if (isPlayerPreview) return false
+        val isUndoKey = isShortcut(KeybindingAction.FOG_UNDO) ||
+            (event.isCtrlPressed && !event.isShiftPressed && !event.isAltPressed && !event.isMetaPressed && event.key == Key.Z)
+        val isRedoKey = isShortcut(KeybindingAction.FOG_REDO) ||
+            (event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed && event.key == Key.Y)
+        if (isPlayerPreview) {
+            if (isPlayerNotesOpen) {
+                if (isUndoKey) {
+                    playerNotesController.undo()
+                    return true
+                }
+                if (isRedoKey) {
+                    playerNotesController.redo()
+                    return true
+                }
+            }
+            // Players may be looking at the screen, so nothing may change the fog during the preview
+            return false
+        }
+        if (isDmNotesOpen && fogTool == null) {
+            if (isUndoKey) {
+                dmNotesController.undo()
+                return true
+            }
+            if (isRedoKey) {
+                dmNotesController.redo()
+                return true
+            }
+        }
         if (isShortcut(KeybindingAction.TOGGLE_FOG)) {
             toggleFog()
             return true
@@ -539,10 +754,22 @@ fun MapViewer(
     }
 
     val mapFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(fogTool, isPlayerPreview, playerCardMarkerId, isFogEnabled, encodedFog) {
-        // Shortcuts only reach the map while it has focus, and a clicked button that
-        // disappears or gets disabled would take the focus with it
-        mapFocusRequester.requestFocus()
+    LaunchedEffect(
+        fogTool,
+        isPlayerPreview,
+        playerCardMarkerId,
+        isFogEnabled,
+        encodedFog,
+        isDmNotesOpen,
+        isPlayerNotesOpen,
+        activeNoteTool,
+        pendingTextNote == null
+    ) {
+        if (pendingTextNote == null && showMarkerDialog == null) {
+            // Shortcuts only reach the map while it has focus, and a clicked button that
+            // disappears or gets disabled would take the focus with it
+            mapFocusRequester.requestFocus()
+        }
     }
 
     Box(
@@ -597,10 +824,8 @@ fun MapViewer(
             }
 
             val targetZoom = maxOf(scale, 1.8f).coerceIn(MIN_MAP_ZOOM, MAX_MAP_ZOOM)
-            val effectiveW = if (!isEcoMode) tableWidth else baseMapWidth
-            val effectiveH = if (!isEcoMode) tableHeight else baseMapHeight
-            val maxPanX = (viewportSize.width / 2f) + (effectiveW * targetZoom / 2f) - 100f
-            val maxPanY = (viewportSize.height / 2f) + (effectiveH * targetZoom / 2f) - 100f
+            val maxPanX = (viewportSize.width / 2f) + (outerWidth * targetZoom / 2f) - 100f
+            val maxPanY = (viewportSize.height / 2f) + (outerHeight * targetZoom / 2f) - 100f
 
             val sidebarWidthPx = if (isSidebarOpen) with(density) { MAP_MARKER_SIDEBAR_WIDTH.toPx() } else 0f
             var newTargetX = (sidebarWidthPx / 2f) - (marker.x - 0.5f) * baseMapWidth * targetZoom
@@ -698,10 +923,8 @@ fun MapViewer(
                                         var newTargetX = targetOffsetX + (cursorPosition.x - cx - targetOffsetX) * (1 - actualZoom)
                                         var newTargetY = targetOffsetY + (cursorPosition.y - cy - targetOffsetY) * (1 - actualZoom)
 
-                                        val effectiveW = if (!isEcoMode) tableWidth else baseMapWidth
-                                        val effectiveH = if (!isEcoMode) tableHeight else baseMapHeight
-                                        val maxPanX = (viewportSize.width / 2f) + (effectiveW * newTarget / 2f) - 100f
-                                        val maxPanY = (viewportSize.height / 2f) + (effectiveH * newTarget / 2f) - 100f
+                                        val maxPanX = (viewportSize.width / 2f) + (outerWidth * newTarget / 2f) - 100f
+                                        val maxPanY = (viewportSize.height / 2f) + (outerHeight * newTarget / 2f) - 100f
                                         if (maxPanX > 0) newTargetX = newTargetX.coerceIn(-maxPanX, maxPanX)
                                         if (maxPanY > 0) newTargetY = newTargetY.coerceIn(-maxPanY, maxPanY)
 
@@ -753,16 +976,13 @@ fun MapViewer(
                         translationX = offsetX
                         translationY = offsetY
                     }
-                    .size(
-                        if (!isEcoMode) tableWidthDp else baseMapWidthDp,
-                        if (!isEcoMode) tableHeightDp else baseMapHeightDp
-                    )
+                    .size(outerWidthDp, outerHeightDp)
             ) {
                 if (!isEcoMode) {
                     // 0. Fur Pelt Rug on stone floor peeking out from under the table
                     TabletopFurPelt(
-                        tableWidth = tableWidthDp,
-                        tableHeight = tableHeightDp
+                        tableWidth = outerWidthDp,
+                        tableHeight = outerHeightDp
                     )
 
                     // 1. Realistic Deep Table Drop Shadow on Chamber Stone Floor (Hardware Accelerated)
@@ -939,6 +1159,80 @@ fun MapViewer(
                         )
                     }
                 }
+
+                // 4. Map Notes Vector Overlay (spans full outer frame for extended canvas support)
+                // DM notes are strictly hidden during Player Preview; Player Preview renders only session-only temp notes.
+                if (isPlayerPreview) {
+                    MapNotesCanvas(
+                        elements = playerNotesController.elements,
+                        activeTool = if (isPlayerNotesOpen) activeNoteTool else null,
+                        activeColor = noteColor,
+                        activeThickness = noteThickness,
+                        activeShapeKind = noteShapeKind,
+                        isDashed = noteDashed,
+                        selectedElementId = playerNotesController.selectedElementId,
+                        extendedCanvas = false,
+                        isPlayerPreview = true,
+                        mapWidthPx = baseMapWidth,
+                        mapHeightPx = baseMapHeight,
+                        canvasOffsetX = canvasOffsetX,
+                        canvasOffsetY = canvasOffsetY,
+                        scaleProvider = { scale },
+                        entitiesById = emptyMap(),
+                        fightIdByEntityId = emptyMap(),
+                        onSelectElement = { playerNotesController.selectedElementId = it },
+                        onAddElement = { playerNotesController.addElement(it) },
+                        onMoveElement = { id, dx, dy -> playerNotesController.moveElement(id, dx, dy) },
+                        onEditTextNote = { note ->
+                            pendingTextNote = PendingMapTextNote(note, note.x, note.y, isPlayerTemp = true)
+                        },
+                        onDeleteElements = { playerNotesController.deleteElements(it) },
+                        onRecolorElement = { id, color -> playerNotesController.recolorElement(id, color) },
+                        onToggleDashed = { playerNotesController.toggleDashed(it) },
+                        onRequestNewTextAt = { x, y ->
+                            pendingTextNote = PendingMapTextNote(null, x, y, isPlayerTemp = true)
+                        },
+                        onOpenEntityPopout = {},
+                        onOpenFight = {},
+                        onPanBy = ::panBy,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else if (areDmNotesVisible) {
+                    MapNotesCanvas(
+                        elements = dmNotesController.elements,
+                        activeTool = if (isDmNotesOpen) activeNoteTool else null,
+                        activeColor = noteColor,
+                        activeThickness = noteThickness,
+                        activeShapeKind = noteShapeKind,
+                        isDashed = noteDashed,
+                        selectedElementId = dmNotesController.selectedElementId,
+                        extendedCanvas = isExtendedCanvas,
+                        isPlayerPreview = false,
+                        mapWidthPx = baseMapWidth,
+                        mapHeightPx = baseMapHeight,
+                        canvasOffsetX = canvasOffsetX,
+                        canvasOffsetY = canvasOffsetY,
+                        scaleProvider = { scale },
+                        entitiesById = entitiesById,
+                        fightIdByEntityId = fightIdByEntityId,
+                        onSelectElement = { dmNotesController.selectedElementId = it },
+                        onAddElement = { dmNotesController.addElement(it) },
+                        onMoveElement = { id, dx, dy -> dmNotesController.moveElement(id, dx, dy) },
+                        onEditTextNote = { note ->
+                            pendingTextNote = PendingMapTextNote(note, note.x, note.y, isPlayerTemp = false)
+                        },
+                        onDeleteElements = { dmNotesController.deleteElements(it) },
+                        onRecolorElement = { id, color -> dmNotesController.recolorElement(id, color) },
+                        onToggleDashed = { dmNotesController.toggleDashed(it) },
+                        onRequestNewTextAt = { x, y ->
+                            pendingTextNote = PendingMapTextNote(null, x, y, isPlayerTemp = false)
+                        },
+                        onOpenEntityPopout = onOpenEntityPopout,
+                        onOpenFight = onOpenFight,
+                        onPanBy = ::panBy,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
 
@@ -1066,6 +1360,7 @@ fun MapViewer(
                     addPinMode = true
                     hoveredMarkerData = null
                     fogTool = null
+                    activeNoteTool = null
                 },
                 onOpenFight = onOpenFight
             )
@@ -1073,17 +1368,77 @@ fun MapViewer(
 
         // Toolbar
         Surface(
-            modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f),
-            shape = MaterialTheme.shapes.medium
+            modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).zIndex(10f),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f),
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(1.dp, GrimoireColors.BorderBronze)
         ) {
             if (isPlayerPreview) {
-                Button(onClick = { isPlayerPreview = false }, modifier = Modifier.padding(8.dp)) {
-                    Text(strings.map.exitPreview)
+                Column(
+                    modifier = Modifier.padding(8.dp),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                isPlayerNotesOpen = !isPlayerNotesOpen
+                                if (!isPlayerNotesOpen) {
+                                    activeNoteTool = null
+                                    playerNotesController.selectedElementId = null
+                                    pendingTextNote = null
+                                } else if (activeNoteTool == null) {
+                                    activeNoteTool = MapNoteTool.PEN
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isPlayerNotesOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                                contentColor = if (isPlayerNotesOpen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondary
+                            )
+                        ) {
+                            Text(strings.map.playerNotesButton)
+                        }
+                        Button(
+                            onClick = { exitPlayerPreview() },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            )
+                        ) {
+                            Text(strings.map.exitPreview)
+                        }
+                    }
+                    if (isPlayerNotesOpen) {
+                        MapNotesToolBar(
+                            activeTool = activeNoteTool,
+                            onSelectTool = { tool -> selectNoteTool(if (activeNoteTool == tool) null else tool) },
+                            activeColor = noteColor,
+                            onSelectColor = { noteColor = it },
+                            activeThickness = noteThickness,
+                            onSelectThickness = { noteThickness = it },
+                            activeShapeKind = noteShapeKind,
+                            onSelectShapeKind = { noteShapeKind = it },
+                            isDashed = noteDashed,
+                            onToggleDashed = { noteDashed = !noteDashed },
+                            canUndo = playerNotesController.canUndo,
+                            onUndo = { playerNotesController.undo() },
+                            canRedo = playerNotesController.canRedo,
+                            onRedo = { playerNotesController.redo() },
+                            hasElements = playerNotesController.elements.isNotEmpty(),
+                            onClearAll = { playerNotesController.clearAll() },
+                            isPlayerMode = true,
+                            areDmNotesVisible = true,
+                            onToggleVisibility = {},
+                            isExtendedCanvas = false,
+                            onToggleExtendedCanvas = {},
+                            onPromoteToDm = ::promotePlayerNotesToDm
+                        )
+                    }
                 }
             } else Column(
                 modifier = Modifier.padding(8.dp),
-                horizontalAlignment = Alignment.End
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { zoomBy(1.25f) }) { Text("+") }
@@ -1095,10 +1450,12 @@ fun MapViewer(
                             if (addPinMode) {
                                 hoveredMarkerData = null
                                 fogTool = null
+                                activeNoteTool = null
                             }
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (addPinMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                            containerColor = if (addPinMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                            contentColor = if (addPinMode) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondary
                         )
                     ) {
                         Text(if (addPinMode) strings.map.clickMapToPlace else strings.map.addPin)
@@ -1106,15 +1463,64 @@ fun MapViewer(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
+                        onClick = {
+                            isDmNotesOpen = !isDmNotesOpen
+                            if (isDmNotesOpen) {
+                                areDmNotesVisible = true
+                                if (activeNoteTool == null) selectNoteTool(MapNoteTool.PEN)
+                            } else {
+                                activeNoteTool = null
+                                dmNotesController.selectedElementId = null
+                                pendingTextNote = null
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isDmNotesOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                            contentColor = if (isDmNotesOpen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondary
+                        )
+                    ) { Text(strings.map.notesButton) }
+                    Button(
                         onClick = { toggleFog() },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isFogEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                            containerColor = if (isFogEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                            contentColor = if (isFogEnabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondary
                         )
                     ) { Text(if (isFogEnabled) strings.map.fogOn else strings.map.fogOff) }
                     Button(
                         onClick = { startPlayerPreview() },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondary,
+                            contentColor = MaterialTheme.colorScheme.onSecondary
+                        )
                     ) { Text(strings.map.previewAsPlayer) }
+                }
+                if (isDmNotesOpen) {
+                    MapNotesToolBar(
+                        activeTool = activeNoteTool,
+                        onSelectTool = { tool -> selectNoteTool(if (activeNoteTool == tool) null else tool) },
+                        activeColor = noteColor,
+                        onSelectColor = { noteColor = it },
+                        activeThickness = noteThickness,
+                        onSelectThickness = { noteThickness = it },
+                        activeShapeKind = noteShapeKind,
+                        onSelectShapeKind = { noteShapeKind = it },
+                        isDashed = noteDashed,
+                        onToggleDashed = { noteDashed = !noteDashed },
+                        canUndo = dmNotesController.canUndo,
+                        onUndo = { dmNotesController.undo() },
+                        canRedo = dmNotesController.canRedo,
+                        onRedo = { dmNotesController.redo() },
+                        hasElements = dmNotesController.elements.isNotEmpty(),
+                        onClearAll = { showClearNotesConfirm = true },
+                        isPlayerMode = false,
+                        areDmNotesVisible = areDmNotesVisible,
+                        onToggleVisibility = { areDmNotesVisible = !areDmNotesVisible },
+                        isExtendedCanvas = isExtendedCanvas,
+                        onToggleExtendedCanvas = {
+                            saveDmNotes(dmNotesController.elements, extendedCanvas = !isExtendedCanvas)
+                        },
+                        onPromoteToDm = {}
+                    )
                 }
                 if (isFogEnabled) {
                     MapFogToolRow(
@@ -1131,6 +1537,75 @@ fun MapViewer(
                         onFillAll = { isCovered -> paintFog(FogMask.filled(imgW, imgH, isCovered)) }
                     )
                 }
+            }
+        }
+
+        // Clear all DM notes confirmation dialog
+        if (showClearNotesConfirm) {
+            AlertDialog(
+                onDismissRequest = { showClearNotesConfirm = false },
+                title = { Text(strings.map.notesClearQuestion) },
+                text = { Text(strings.map.notesClearWarning) },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showClearNotesConfirm = false
+                            dmNotesController.clearAll()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = GrimoireColors.CrimsonError,
+                            contentColor = Color.White
+                        )
+                    ) { Text(strings.map.notesClearAll) }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showClearNotesConfirm = false },
+                        colors = ButtonDefaults.textButtonColors(contentColor = GrimoireColors.ParchmentLight)
+                    ) { Text(strings.common.cancel) }
+                }
+            )
+        }
+
+        // Floating text note editor popover
+        val activePendingText = pendingTextNote
+        if (activePendingText != null) {
+            val allowLinks = !activePendingText.isPlayerTemp && !isPlayerPreview
+            val initialColor = activePendingText.existingNote?.let { parseNoteColor(it.colorULong) } ?: noteColor
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(25f)
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                MapNoteTextEditor(
+                    initialText = activePendingText.existingNote?.text.orEmpty(),
+                    initialFontSizeSp = activePendingText.existingNote?.fontSizeSp ?: MapNoteTextSize.MEDIUM.sizeSp,
+                    color = initialColor,
+                    allowEntityLinks = allowLinks,
+                    linkableEntities = if (allowLinks) linkableEntities else emptyList(),
+                    onSave = { text, fontSizeSp ->
+                        val controller = if (activePendingText.isPlayerTemp) playerNotesController else dmNotesController
+                        val existing = activePendingText.existingNote
+                        if (existing != null) {
+                            controller.updateElement(existing.copy(text = text, fontSizeSp = fontSizeSp))
+                        } else {
+                            controller.addElement(
+                                TextNote(
+                                    id = UUID.randomUUID().toString(),
+                                    colorULong = noteColor.value.toString(),
+                                    x = activePendingText.mapX,
+                                    y = activePendingText.mapY,
+                                    text = text,
+                                    fontSizeSp = fontSizeSp
+                                )
+                            )
+                        }
+                        pendingTextNote = null
+                    },
+                    onDismiss = { pendingTextNote = null }
+                )
             }
         }
 
@@ -1162,7 +1637,7 @@ fun MapViewer(
 
         // 4. Viewport-level Rich Hover Card for Map Markers (Always 1.0x UI scale)
         val activeHoverMarker = hoveredMarkerData
-        if (activeHoverMarker != null && showMarkerDialog == null && !addPinMode && fogTool == null && !isPlayerPreview && viewportSize.width > 0 && viewportSize.height > 0) {
+        if (activeHoverMarker != null && showMarkerDialog == null && pendingTextNote == null && !addPinMode && fogTool == null && activeNoteTool == null && !isPlayerPreview && viewportSize.width > 0 && viewportSize.height > 0) {
             val cardWidthDp = 220.dp
             val cardWidthPx = with(density) { cardWidthDp.toPx() }
             var cardMeasuredHeightPx by remember { mutableStateOf(0) }
