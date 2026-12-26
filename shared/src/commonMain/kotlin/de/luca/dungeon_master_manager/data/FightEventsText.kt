@@ -33,39 +33,164 @@ internal fun FightResult.eventsToMarkdown(): String {
 }
 
 private class FighterSummary {
-    var damage = 0
-    var healing = 0
+    var damageDealt = 0
+    var hitsDealt = 0
+    var maxHitDealt = 0
+    var defeated = 0
+    var damageTaken = 0
+    var healingGiven = 0
+    var healingReceived = 0
+    var tempHpReceived = 0
+    var deathSaveSuccesses = 0
+    var deathSaveFailures = 0
+    var stabilized = false
+    var diedBySaves = false
     var wasAtZero = false
     val fellInRounds = mutableListOf<Int>()
+    val revivedInRounds = mutableListOf<Int>()
+    val conditionsReceived = LinkedHashSet<String>()
+
+    fun format(name: String): String? {
+        val parts = listOfNotNull(
+            damageDealt.takeIf { it > 0 }?.let { strings.fight.damageDealt(it, hitsDealt, maxHitDealt) },
+            defeated.takeIf { it > 0 }?.let(strings.fight::defeatedCount),
+            damageTaken.takeIf { it > 0 }?.let(strings.fight::damageTaken),
+            healingGiven.takeIf { it > 0 }?.let(strings.fight::healingGiven),
+            healingReceived.takeIf { it > 0 }?.let(strings.fight::healed),
+            tempHpReceived.takeIf { it > 0 }?.let(strings.fight::tempHp),
+            if (deathSaveSuccesses > 0 || deathSaveFailures > 0) {
+                strings.fight.deathSavesSummary(deathSaveSuccesses, deathSaveFailures, stabilized, diedBySaves)
+            } else null,
+            fellInRounds.takeIf { it.isNotEmpty() }?.let { strings.fight.fellInRound(it.joinToString(", ")) },
+            revivedInRounds.takeIf { it.isNotEmpty() }?.let { strings.fight.revivedInRound(it.joinToString(", ")) },
+            conditionsReceived.takeIf { it.isNotEmpty() }?.let { strings.fight.conditionsSummary(it.joinToString(", ")) }
+        )
+        return if (parts.isEmpty()) null else "- $name: ${parts.joinToString(", ")}"
+    }
 }
 
-private fun summaryLines(eventsByRound: Map<Int, List<FightEvent>>): List<String> {
+private fun FightResult.summaryLines(eventsByRound: Map<Int, List<FightEvent>>): List<String> {
     val byFighter = LinkedHashMap<String, FighterSummary>()
+    for (fighter in fighters) {
+        val name = fighter.name.oneLine()
+        if (name.isNotEmpty()) byFighter.getOrPut(name) { FighterSummary() }
+    }
+    var totalDamage = 0
+    var totalHealing = 0
+    var biggestHit: Pair<String, Int>? = null
+
     for ((round, roundEvents) in eventsByRound) {
         for (event in roundEvents) {
-            val name = event.fighter?.oneLine()?.takeIf { it.isNotEmpty() } ?: continue
-            val summary = byFighter.getOrPut(name) { FighterSummary() }
+            val targetName = event.fighter?.oneLine()?.takeIf { it.isNotEmpty() }
+            val sourceName = event.source?.oneLine()?.takeIf { it.isNotEmpty() && it != targetName }
             when (event.kind) {
-                FightEventKind.DAMAGE -> event.amount?.takeIf { it > 0 }?.let { summary.damage += it }
-                FightEventKind.HEALING -> event.amount?.takeIf { it > 0 }?.let { summary.healing += it }
+                FightEventKind.DAMAGE -> {
+                    val target = targetName?.let { byFighter.getOrPut(it) { FighterSummary() } }
+                    val amt = event.amount?.takeIf { it > 0 }
+                    if (amt != null) {
+                        totalDamage += amt
+                        val hitActor = sourceName ?: targetName
+                        if (hitActor != null && (biggestHit == null || amt > biggestHit.second)) {
+                            biggestHit = hitActor to amt
+                        }
+                        if (target != null) target.damageTaken += amt
+                        if (sourceName != null) {
+                            val src = byFighter.getOrPut(sourceName) { FighterSummary() }
+                            src.damageDealt += amt
+                            src.hitsDealt += 1
+                            if (amt > src.maxHitDealt) src.maxHitDealt = amt
+                        }
+                    }
+                    val hp = event.hp
+                    if (target != null && hp != null) {
+                        if (hp <= 0 && !target.wasAtZero) {
+                            target.fellInRounds += round
+                            if (sourceName != null) {
+                                byFighter.getOrPut(sourceName) { FighterSummary() }.defeated += 1
+                            }
+                        }
+                        target.wasAtZero = hp <= 0
+                    }
+                }
+                FightEventKind.HEALING -> {
+                    val target = targetName?.let { byFighter.getOrPut(it) { FighterSummary() } }
+                    val amt = event.amount?.takeIf { it > 0 }
+                    if (amt != null) {
+                        totalHealing += amt
+                        if (target != null) target.healingReceived += amt
+                        if (sourceName != null) {
+                            byFighter.getOrPut(sourceName) { FighterSummary() }.healingGiven += amt
+                        }
+                    }
+                    val hp = event.hp
+                    if (target != null && hp != null) {
+                        if (hp <= 0 && !target.wasAtZero) target.fellInRounds += round
+                        target.wasAtZero = hp <= 0
+                    }
+                }
+                FightEventKind.REVIVED -> {
+                    val target = targetName?.let { byFighter.getOrPut(it) { FighterSummary() } }
+                    val amt = event.amount?.takeIf { it > 0 }
+                    if (amt != null) {
+                        totalHealing += amt
+                        if (target != null) target.healingReceived += amt
+                        if (sourceName != null) {
+                            byFighter.getOrPut(sourceName) { FighterSummary() }.healingGiven += amt
+                        }
+                    }
+                    if (target != null) {
+                        target.revivedInRounds += round
+                        target.wasAtZero = false
+                    }
+                }
+                FightEventKind.TEMP_HP -> {
+                    val amt = event.amount?.takeIf { it > 0 }
+                    if (targetName != null && amt != null) {
+                        byFighter.getOrPut(targetName) { FighterSummary() }.tempHpReceived += amt
+                    }
+                }
+                FightEventKind.DEATH_SAVE -> {
+                    if (targetName != null) {
+                        val target = byFighter.getOrPut(targetName) { FighterSummary() }
+                        if (event.text == "success") {
+                            target.deathSaveSuccesses += 1
+                            if ((event.amount ?: 0) >= 3) target.stabilized = true
+                        } else {
+                            target.deathSaveFailures += 1
+                            if ((event.amount ?: 0) >= 3) target.diedBySaves = true
+                        }
+                    }
+                }
+                FightEventKind.HP_SET -> {
+                    val hp = event.hp
+                    if (targetName != null && hp != null) {
+                        val target = byFighter.getOrPut(targetName) { FighterSummary() }
+                        if (hp <= 0 && !target.wasAtZero) target.fellInRounds += round
+                        target.wasAtZero = hp <= 0
+                    }
+                }
+                FightEventKind.CONDITION_ADDED -> {
+                    val cond = event.text?.oneLine()?.takeIf { it.isNotEmpty() }
+                    if (targetName != null && cond != null) {
+                        byFighter.getOrPut(targetName) { FighterSummary() }.conditionsReceived += cond
+                    }
+                }
                 else -> {}
-            }
-            val hp = event.hp
-            if (hp != null) {
-                if (hp <= 0 && !summary.wasAtZero) summary.fellInRounds += round
-                summary.wasAtZero = hp <= 0
             }
         }
     }
-    return byFighter.entries.mapNotNull { (name, summary) ->
-        if (summary.damage == 0 && summary.healing == 0) return@mapNotNull null
-        val parts = listOfNotNull(
-            summary.damage.takeIf { it > 0 }?.let(strings.fight::damageTaken),
-            summary.healing.takeIf { it > 0 }?.let(strings.fight::healed),
-            summary.fellInRounds.takeIf { it.isNotEmpty() }?.let { strings.fight.fellInRound(it.joinToString(", ")) }
-        )
-        "- $name: ${parts.joinToString(", ")}"
-    }
+
+    val participantLines = byFighter.entries.mapNotNull { (name, summary) -> summary.format(name) }
+    if (participantLines.isEmpty()) return emptyList()
+
+    val highlightParts = listOfNotNull(
+        rounds.takeIf { it > 0 }?.let(strings.fight::inGameDuration),
+        totalDamage.takeIf { it > 0 }?.let(strings.fight::totalDamage),
+        totalHealing.takeIf { it > 0 }?.let(strings.fight::totalHealing),
+        biggestHit?.let { (actor, amount) -> strings.fight.biggestHit(amount, actor) }
+    )
+    val highlightLine = highlightParts.takeIf { it.isNotEmpty() }?.let { "*${it.joinToString(" · ")}*" }
+    return listOfNotNull(highlightLine) + participantLines
 }
 
 private class ShortRoundFighter {

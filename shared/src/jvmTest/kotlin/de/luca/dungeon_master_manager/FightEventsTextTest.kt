@@ -3,18 +3,24 @@ package de.luca.dungeon_master_manager
 import de.luca.dnd_exchange.FightEvent
 import de.luca.dnd_exchange.FightEventKind
 import de.luca.dnd_exchange.FightResult
+import de.luca.dnd_exchange.FighterResult
 import de.luca.dungeon_master_manager.data.eventsToMarkdown
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class FightEventsTextTest {
-    private fun resultWith(vararg events: FightEvent, isShortLog: Boolean = false) = FightResult(
+    private fun resultWith(
+        vararg events: FightEvent,
+        isShortLog: Boolean = false,
+        rounds: Int = 2,
+        fighters: List<FighterResult> = emptyList()
+    ) = FightResult(
         name = "Ambush at the river",
         endedAt = "2026-12-23T20:15",
-        rounds = 2,
+        rounds = rounds,
         projectPath = null,
         notes = "",
-        fighters = emptyList(),
+        fighters = fighters,
         outcomes = emptyList(),
         events = events.toList(),
         isShortLog = isShortLog
@@ -38,9 +44,12 @@ class FightEventsTextTest {
         assertEquals(
             """
             ## Summary
+            *2 rounds (12 sec) · 31 total damage · 5 healing · biggest hit: 12 (Liufre)*
             - Goblin 1: 7 damage, fell in round 1
-            - Mira: 4 damage, 5 healed
-            - Boss: 20 damage
+            - Mira: 15 damage dealt (2 hits, max 8), 1 defeated, 4 damage, 5 healed
+            - Goblin 2: 4 damage dealt
+            - Boss: 20 damage, conditions: Vergiftet
+            - Liufre: 12 damage dealt
 
             ## What happened
             ### Round 1
@@ -65,9 +74,12 @@ class FightEventsTextTest {
         assertEquals(
             """
             ## Summary
+            *2 rounds (12 sec) · 31 total damage · 5 healing · biggest hit: 12 (Liufre)*
             - Goblin 1: 7 damage, fell in round 1
-            - Mira: 4 damage, 5 healed
-            - Boss: 20 damage
+            - Mira: 15 damage dealt (2 hits, max 8), 1 defeated, 4 damage, 5 healed
+            - Goblin 2: 4 damage dealt
+            - Boss: 20 damage, conditions: Vergiftet
+            - Liufre: 12 damage dealt
 
             ## What happened
             ### Round 1
@@ -88,13 +100,17 @@ class FightEventsTextTest {
             FightEvent(1, FightEventKind.DAMAGE, "Goblin 1", source = "Mira", amount = 7, hp = 0, maxHp = 7),
             FightEvent(1, FightEventKind.DAMAGE, "Goblin 1", source = "Liufre", amount = 3, hp = 0, maxHp = 7),
             FightEvent(2, FightEventKind.HEALING, "Goblin 1", amount = 4, hp = 4, maxHp = 7),
-            FightEvent(3, FightEventKind.DAMAGE, "Goblin 1", source = "Mira", amount = 5, hp = 0, maxHp = 7)
+            FightEvent(3, FightEventKind.DAMAGE, "Goblin 1", source = "Mira", amount = 5, hp = 0, maxHp = 7),
+            rounds = 3
         )
 
         assertEquals(
             """
             ## Summary
+            *3 rounds (18 sec) · 15 total damage · 4 healing · biggest hit: 7 (Mira)*
             - Goblin 1: 15 damage, 4 healed, fell in round 1, 3
+            - Mira: 12 damage dealt (2 hits, max 7), 2 defeated
+            - Liufre: 3 damage dealt
 
             ## What happened
             ### Round 1
@@ -138,7 +154,10 @@ class FightEventsTextTest {
         assertEquals(
             """
             ## Summary
+            *2 rounds (12 sec) · 3 total damage · biggest hit: 3 (Mira die Heldin)*
             - Goblin 1: 3 damage
+            - Mira die Heldin: 3 damage dealt
+            - Boss: conditions: Betäubt kurz
 
             ## What happened
             ### Round 1
@@ -151,6 +170,41 @@ class FightEventsTextTest {
         )
 
         assertEquals("", resultWith(FightEvent(1, FightEventKind.HP_SET, "Boss", hp = null)).eventsToMarkdown())
+    }
+
+    @Test
+    fun summaryCollectsHighlightsDamageDealtKillsHealingTempHpDeathSavesRevivesAndConditions() {
+        val result = resultWith(
+            FightEvent(1, FightEventKind.TEMP_HP, "Alrik", source = "Mira", amount = 10),
+            FightEvent(1, FightEventKind.DAMAGE, "Alrik", source = "Goblin", amount = 22, hp = 0, maxHp = 20, absorbed = 10, overkill = 0),
+            FightEvent(1, FightEventKind.CONDITION_ADDED, "Alrik", text = "Vergiftet"),
+            FightEvent(1, FightEventKind.CONDITION_ADDED, "Alrik", text = "Liegend"),
+            FightEvent(1, FightEventKind.CONDITION_ADDED, "Alrik", text = "Vergiftet"),
+            FightEvent(2, FightEventKind.DEATH_SAVE, "Alrik", amount = 1, text = "success"),
+            FightEvent(2, FightEventKind.DEATH_SAVE, "Alrik", amount = 1, text = "failure"),
+            FightEvent(2, FightEventKind.REVIVED, "Alrik", source = "Mira", amount = 6, hp = 6, maxHp = 20),
+            FightEvent(3, FightEventKind.HEALING, "Alrik", source = "Mira", amount = 8, hp = 14, maxHp = 20),
+            FightEvent(3, FightEventKind.DAMAGE, "Goblin", source = "Alrik", amount = 14, hp = 0, maxHp = 12, overkill = 2),
+            rounds = 12,
+            fighters = listOf(
+                FighterResult("Mira", null, true, 20, 20),
+                FighterResult("Alrik", null, true, 14, 20),
+                FighterResult("Idle", null, false, 10, 10),
+                FighterResult("Goblin", null, false, 0, 12)
+            )
+        )
+
+        val summary = result.eventsToMarkdown().substringBefore("\n\n## What happened")
+        assertEquals(
+            """
+            ## Summary
+            *12 rounds (1 min 12 sec) · 36 total damage · 14 healing · biggest hit: 22 (Goblin)*
+            - Mira: 14 healing given
+            - Alrik: 14 damage dealt, 1 defeated, 22 damage, 14 healed, 10 temp HP, death saves: 1✓ 1✗, fell in round 1, revived in round 2, conditions: Vergiftet, Liegend
+            - Goblin: 22 damage dealt, 1 defeated, 14 damage, fell in round 3
+            """.trimIndent(),
+            summary
+        )
     }
 
     @Test

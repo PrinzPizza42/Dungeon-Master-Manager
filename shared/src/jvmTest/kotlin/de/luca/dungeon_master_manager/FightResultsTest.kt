@@ -250,6 +250,8 @@ class FightResultsTest {
             - Von Hand
 
             ## Summary
+            *5 rounds (30 sec) · 7 total damage · biggest hit: 7 (Mira)*
+            - Mira: 7 damage dealt, 1 defeated
             - Goblin 1: 7 damage, fell in round 1
 
             ## What happened
