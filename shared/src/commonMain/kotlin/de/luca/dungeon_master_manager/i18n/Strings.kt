@@ -550,6 +550,25 @@ interface FightStrings {
     val summary: String
     fun fellInRound(rounds: String): String
     fun hits(count: Int): String
+    fun damageDealt(amount: Int, hits: Int, maxHit: Int): String
+    fun defeatedCount(count: Int): String
+    fun healingGiven(amount: Int): String
+    fun tempHp(amount: Int): String
+    val tempHpCleared: String
+    fun absorbedByTempHp(amount: Int): String
+    fun overkill(amount: Int): String
+    fun revived(amount: Int?, cause: String?): String
+    fun revivedInRound(rounds: String): String
+    fun deathSave(isSuccess: Boolean, count: Int): String
+    fun deathSavesSummary(successes: Int, failures: Int, isStable: Boolean, isDead: Boolean): String
+    fun statChanged(stat: String, old: Int?, new: Int?): String
+    fun conditionExpired(name: String): String
+    fun conditionsSummary(names: String): String
+    fun inGameDuration(rounds: Int): String
+    fun totalDamage(amount: Int): String
+    fun totalHealing(amount: Int): String
+    fun biggestHit(amount: Int, actor: String): String
+    fun teamTotals(dealt: Int, taken: Int): String
     val reinforcementsTitle: String
     val campaign: String
     val group: String

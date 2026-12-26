@@ -145,6 +145,7 @@ private fun FightEvent.toLine(): String? = when (kind) {
     FightEventKind.CONDITION_REMOVED -> fighterLine {
         text?.oneLine()?.takeIf { it.isNotEmpty() }?.let { strings.fight.conditionRemoved(it) }
     }
+    else -> null
 }
 
 private fun FightEvent.fighterLine(detail: () -> String?): String? {

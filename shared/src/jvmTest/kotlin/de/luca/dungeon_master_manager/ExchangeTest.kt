@@ -215,11 +215,17 @@ class ExchangeTest {
         assertNull(result.toProperties().getProperty("isShortLog"))
         val withEvents = result.copy(
             events = listOf(
-                FightEvent(1, FightEventKind.DAMAGE, "Boss", "Liufre", 12, 28, 40),
-                FightEvent(1, FightEventKind.HEALING, "Mira", null, 5, 17, 20),
+                FightEvent(1, FightEventKind.DAMAGE, "Boss", "Liufre", 12, 28, 40, text = "Brennend", absorbed = 4, overkill = 0),
+                FightEvent(1, FightEventKind.DAMAGE, "Goblin", "Mira", 15, 0, 7, overkill = 8),
+                FightEvent(1, FightEventKind.HEALING, "Mira", null, 5, 17, 20, text = "Heiltrank"),
+                FightEvent(1, FightEventKind.REVIVED, "Alrik", "Mira", 5, 5, 20, text = "Heilendes Wort"),
+                FightEvent(1, FightEventKind.DEATH_SAVE, "Alrik", amount = 2, text = "success"),
+                FightEvent(1, FightEventKind.TEMP_HP, "Alrik", "Mira", amount = 8),
                 FightEvent(2, FightEventKind.HP_SET, "Boss", hp = 10, maxHp = 40),
+                FightEvent(2, FightEventKind.STAT_CHANGED, "Alrik", amount = 15, hp = 18, text = "ac"),
+                FightEvent(2, FightEventKind.COUNTER_CHANGED, "Alrik", amount = 2, maxHp = 3, text = "Zauberplatz"),
                 FightEvent(2, FightEventKind.CONDITION_ADDED, "Boss", "Liufre", amount = 3, text = "Vergiftet"),
-                FightEvent(2, FightEventKind.CONDITION_REMOVED, "Boss", text = "Vergiftet"),
+                FightEvent(2, FightEventKind.CONDITION_REMOVED, "Boss", amount = 1, text = "Vergiftet"),
                 FightEvent(3, FightEventKind.JOINED, "Ork"),
                 FightEvent(3, FightEventKind.LEFT, "Ork"),
                 FightEvent(3, FightEventKind.NOTE, null, text = "Die Brücke = stürzt ein")

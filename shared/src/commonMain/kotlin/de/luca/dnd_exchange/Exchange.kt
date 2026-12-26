@@ -59,7 +59,10 @@ data class FighterResult(
 /** What the user wants to keep for an entity. [hp] is null if it is unhurt or dead. */
 data class EntityOutcome(val entity: EntityRef, val name: String, val hp: Int?, val isDead: Boolean)
 
-enum class FightEventKind { DAMAGE, HEALING, HP_SET, CONDITION_ADDED, CONDITION_REMOVED, JOINED, LEFT, NOTE }
+enum class FightEventKind {
+    DAMAGE, HEALING, REVIVED, DEATH_SAVE, TEMP_HP, HP_SET, STAT_CHANGED, COUNTER_CHANGED,
+    CONDITION_ADDED, CONDITION_REMOVED, JOINED, LEFT, NOTE
+}
 
 /**
  * Something that happened to [fighter], which is only null for a NOTE. [source] did it, null if nobody or [fighter] itself.
@@ -68,7 +71,8 @@ enum class FightEventKind { DAMAGE, HEALING, HP_SET, CONDITION_ADDED, CONDITION_
  */
 data class FightEvent(
     val round: Int, val kind: FightEventKind, val fighter: String?, val source: String? = null,
-    val amount: Int? = null, val hp: Int? = null, val maxHp: Int? = null, val text: String? = null
+    val amount: Int? = null, val hp: Int? = null, val maxHp: Int? = null, val text: String? = null,
+    val absorbed: Int? = null, val overkill: Int? = null
 )
 
 /** [projectPath] is the campaign that gets a log, null for none. [endedAt] looks like "2026-12-23T20:15". */
@@ -226,6 +230,8 @@ fun FightResult.toProperties(): Properties {
             put("event.$index.hp", event.hp)
             put("event.$index.maxHp", event.maxHp)
             put("event.$index.text", event.text)
+            put("event.$index.absorbed", event.absorbed)
+            put("event.$index.overkill", event.overkill)
         }
     }
     if (isShortLog) put("isShortLog", true)
@@ -272,7 +278,9 @@ fun Properties.toFightResult(): FightResult {
                     amount = getProperty("event.$index.amount")?.toIntOrNull(),
                     hp = getProperty("event.$index.hp")?.toIntOrNull(),
                     maxHp = getProperty("event.$index.maxHp")?.toIntOrNull(),
-                    text = getProperty("event.$index.text")
+                    text = getProperty("event.$index.text"),
+                    absorbed = getProperty("event.$index.absorbed")?.toIntOrNull(),
+                    overkill = getProperty("event.$index.overkill")?.toIntOrNull()
                 )
             }
         } else emptyList(),

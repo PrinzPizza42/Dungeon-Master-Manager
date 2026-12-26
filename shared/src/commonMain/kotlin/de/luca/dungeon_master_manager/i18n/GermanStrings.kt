@@ -549,6 +549,58 @@ object GermanStrings : Strings {
         override val summary = "Zusammenfassung"
         override fun fellInRound(rounds: String) = "gefallen in Runde $rounds"
         override fun hits(count: Int) = "$count Treffer"
+        override fun damageDealt(amount: Int, hits: Int, maxHit: Int) =
+            if (hits >= 2) "$amount Schaden ausgeteilt ($hits Treffer, max. $maxHit)" else "$amount Schaden ausgeteilt"
+        override fun defeatedCount(count: Int) = "$count besiegt"
+        override fun healingGiven(amount: Int) = "$amount Heilung gewirkt"
+        override fun tempHp(amount: Int) = "$amount temporäre TP"
+        override val tempHpCleared = "keine temporären TP mehr"
+        override fun absorbedByTempHp(amount: Int) = "$amount durch Temp. TP"
+        override fun overkill(amount: Int) = "$amount Überschuss"
+        override fun revived(amount: Int?, cause: String?): String {
+            val detail = listOfNotNull(
+                amount?.takeIf { it > 0 }?.let { "+$it TP" },
+                cause?.takeIf { it.isNotBlank() }
+            ).joinToString(", ")
+            return if (detail.isEmpty()) "wiederbelebt" else "wiederbelebt ($detail)"
+        }
+        override fun revivedInRound(rounds: String) = "wiederbelebt in Runde $rounds"
+        override fun deathSave(isSuccess: Boolean, count: Int) =
+            "Rettungswurf ${if (isSuccess) "geschafft" else "fehlgeschlagen"} ($count/3${if (count >= 3) if (isSuccess) ", stabil" else ", tot" else ""})"
+        override fun deathSavesSummary(successes: Int, failures: Int, isStable: Boolean, isDead: Boolean) =
+            "Rettungswürfe: ${successes}✓ ${failures}✗${if (isDead) " (tot)" else if (isStable) " (stabil)" else ""}"
+        override fun statChanged(stat: String, old: Int?, new: Int?): String {
+            val label = when (stat) {
+                "ac" -> "RK"
+                "max_hp" -> "Max. TP"
+                else -> stat
+            }
+            return when {
+                old != null && new != null -> "$label $old → $new"
+                new != null -> "$label $new"
+                else -> "$label entfernt"
+            }
+        }
+        override fun conditionExpired(name: String) = "$name vorbei"
+        override fun conditionsSummary(names: String) = "Zustände: $names"
+        override fun inGameDuration(rounds: Int): String {
+            val sec = rounds * 6
+            val min = sec / 60
+            val rem = sec % 60
+            val duration = when {
+                min == 0 -> "$sec Sek."
+                rem == 0 -> "$min Min."
+                else -> "$min Min. $rem Sek."
+            }
+            return "${rounds(rounds)} ($duration)"
+        }
+        override fun totalDamage(amount: Int) = "$amount Schaden gesamt"
+        override fun totalHealing(amount: Int) = "$amount Heilung"
+        override fun biggestHit(amount: Int, actor: String) = "höchster Treffer: $amount ($actor)"
+        override fun teamTotals(dealt: Int, taken: Int) = listOfNotNull(
+            dealt.takeIf { it > 0 }?.let { "$it Schaden ausgeteilt" },
+            taken.takeIf { it > 0 }?.let { "$it erlitten" }
+        ).joinToString(", ")
         override val reinforcementsTitle = "Kämpfer zum Kampf hinzufügen"
         override val campaign = "Kampagne"
         override val group = "Gruppe"
