@@ -195,3 +195,95 @@ private fun formatSingleMarkdown(card: ExportableCard): String = buildString {
 }
 
 fun exportSpellsToJson(spells: List<SpellRecord>): String = exportJson.encodeToString(spells)
+
+/**
+ * Converts an [ItemRecord] into an [ExportableCard].
+ * DM-only secret notes ([ItemRecord.dmNotes]) are excluded by default so curses and secrets
+ * are never accidentally leaked to players.
+ */
+fun ItemRecord.toExportableCard(
+    useGerman: Boolean = true,
+    includeDmNotes: Boolean = false,
+    dieLetter: String = if (useGerman) "W" else "d",
+    damageTypeLabel: (DamageType, String?) -> String = { type, custom -> custom ?: type.name.lowercase().replaceFirstChar { it.uppercase() } },
+    scalingLabel: (AbilityScaling) -> String = { it.name },
+    categoryLabel: (ItemCategory) -> String = { it.name.lowercase().replaceFirstChar { it.uppercase() } },
+    rarityLabel: (ItemRarity) -> String = { it.name.lowercase().replaceFirstChar { it.uppercase() } },
+    currencyLabel: (ItemCurrency) -> String = { it.name },
+): ExportableCard {
+    val subtitle = buildList {
+        add(subCategory?.takeIf { it.isNotBlank() } ?: categoryLabel(category))
+        add(rarityLabel(rarity))
+    }.joinToString(" · ")
+
+    val badges = buildList {
+        if (isMagical) add(if (useGerman) "Magisch" else "Magical")
+        if (requiresAttunement) {
+            val base = if (useGerman) "Einstimmung" else "Attunement"
+            add(if (!attunementRequirement.isNullOrBlank()) "$base ($attunementRequirement)" else base)
+        }
+    }
+
+    val stats = buildList {
+        cost?.let { add((if (useGerman) "Kosten" else "Cost") to it.format(currencyLabel)) }
+        weightLb?.let {
+            val formatted = if (it % 1.0 == 0.0) it.toInt().toString() else it.toString()
+            add((if (useGerman) "Gewicht" else "Weight") to "$formatted lb")
+        }
+        armorStats?.let { armor ->
+            val acStr = armor.formatAc(dexLabel = if (useGerman) "GES" else "DEX", maxLabel = "max.")
+            add((if (useGerman) "Rüstungsklasse" else "Armor Class") to acStr)
+            armor.minStrength?.let {
+                add((if (useGerman) "Min. Stärke" else "Min. Strength") to it.toString())
+            }
+            if (armor.stealthDisadvantage) {
+                add((if (useGerman) "Heimlichkeit" else "Stealth") to (if (useGerman) "Nachteil" else "Disadvantage"))
+            }
+        }
+        weaponStats?.let { weapon ->
+            if (!weapon.damage.isEmpty()) {
+                val dmgStr = DamageParser.format(weapon.damage, dieLetter, damageTypeLabel, scalingLabel)
+                val atkSuffix = if (weapon.attackBonus != 0) {
+                    val sign = if (weapon.attackBonus > 0) "+" else ""
+                    " ($sign${weapon.attackBonus})"
+                } else ""
+                add((if (useGerman) "Schaden / Effekt" else "Damage / Effect") to "$dmgStr$atkSuffix")
+            }
+            weapon.versatileDamage?.takeIf { !it.isEmpty() }?.let { vd ->
+                add((if (useGerman) "Vielseitig" else "Versatile") to DamageParser.format(vd, dieLetter, damageTypeLabel, scalingLabel))
+            }
+            weapon.formatRange()?.let { rng ->
+                add((if (useGerman) "Reichweite" else "Range") to rng)
+            }
+            if (weapon.properties.isNotEmpty()) {
+                add((if (useGerman) "Eigenschaften" else "Properties") to weapon.properties.joinToString(", "))
+            }
+        }
+    }
+
+    val sections = buildList {
+        if (description.isNotBlank()) add(null to description)
+        if (includeDmNotes && !dmNotes.isNullOrBlank()) {
+            add((if (useGerman) "SL-Notizen (geheim)" else "DM Notes (secret)") to dmNotes)
+        }
+    }
+
+    val footer = buildList {
+        if (tags.isNotEmpty()) add(tags.joinToString(", "))
+        if (!source.isNullOrBlank()) add(source)
+    }.joinToString(" · ").ifBlank { null }
+
+    return ExportableCard(
+        title = name,
+        subtitle = subtitle,
+        badges = badges,
+        stats = stats,
+        bodySections = sections,
+        footer = footer,
+    )
+}
+
+fun exportItemsToJson(items: List<ItemRecord>, includeDmNotes: Boolean = true): String {
+    val sanitized = if (includeDmNotes) items else items.map { it.copy(dmNotes = null) }
+    return exportJson.encodeToString(sanitized)
+}

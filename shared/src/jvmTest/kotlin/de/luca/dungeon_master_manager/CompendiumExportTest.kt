@@ -77,4 +77,34 @@ class CompendiumExportTest {
         assertEquals("Feuerball", decoded[0].name)
         assertEquals(listOf(DiceTerm(8, 6)), decoded[0].damageProfile.components[0].dice)
     }
+
+    @Test
+    fun itemExportHidesDmNotesByDefaultAndIncludesWhenOptedIn() = runBlocking {
+        val flammenzunge = DefaultItems.examples.first { it.name.contains("Flammenzunge") }
+        val kettenpanzer = DefaultItems.examples.first { it.name == "Kettenpanzer" }
+        val heiltrank = DefaultItems.examples.first { it.name == "Heiltrank" }
+        val secretWord = "Ignis"
+
+        val hiddenCards = listOf(flammenzunge, kettenpanzer, heiltrank).map {
+            it.toExportableCard(useGerman = true, includeDmNotes = false)
+        }
+        assertFalse(formatCardsAsText(hiddenCards, TextExportFormat.DISCORD).contains(secretWord))
+        assertFalse(formatCardsAsText(hiddenCards, TextExportFormat.PLAIN_TEXT).contains(secretWord))
+        assertFalse(formatCardsAsText(hiddenCards, TextExportFormat.MARKDOWN).contains(secretWord))
+
+        val hiddenPdf = File(tempFolder.root, "items_hidden.pdf")
+        CompendiumPdfExporter.writeCardsPdf(hiddenCards, hiddenPdf, PdfExportOptions(PdfExportLayout.CARDS_2X2, true))
+        Loader.loadPDF(hiddenPdf).use { doc ->
+            val text = PDFTextStripper().getText(doc)
+            assertTrue(text.contains("Flammenzunge"))
+            assertTrue(text.contains("Kettenpanzer"))
+            assertTrue(text.contains("Heiltrank"))
+            assertFalse("Secret DM note leaked into PDF!", text.contains(secretWord))
+        }
+
+        val revealedCard = flammenzunge.toExportableCard(useGerman = true, includeDmNotes = true)
+        assertTrue(formatCardsAsText(listOf(revealedCard), TextExportFormat.DISCORD).contains(secretWord))
+        assertFalse(exportItemsToJson(listOf(flammenzunge), includeDmNotes = false).contains(secretWord))
+        assertTrue(exportItemsToJson(listOf(flammenzunge), includeDmNotes = true).contains(secretWord))
+    }
 }
