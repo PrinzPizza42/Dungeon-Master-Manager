@@ -15,7 +15,13 @@ import java.util.concurrent.ConcurrentHashMap
 data class PdfPassage(val pageIndex: Int, val fieldName: String?, val text: String)
 
 /** A place in a PDF to open it at. */
-data class PdfTarget(val path: String, val pageIndex: Int, val fieldName: String?)
+data class PdfTarget(
+    val path: String,
+    val pageIndex: Int,
+    val fieldName: String?,
+    val pinId: String? = null,
+    val y: Float? = null
+)
 
 data class PdfTextMatch(val pageIndex: Int, val fieldName: String?, val snippet: String, val matchedIndices: List<Int>)
 

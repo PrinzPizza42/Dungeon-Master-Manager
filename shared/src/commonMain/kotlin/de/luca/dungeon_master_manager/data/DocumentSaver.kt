@@ -150,7 +150,10 @@ object DocumentSaver {
         diskLock.withLock {
             change().also {
                 dropPending(path)
-                if (!File(path).exists()) PdfHistory.onDeleted(File(path))
+                if (!File(path).exists()) {
+                    PdfHistory.onDeleted(File(path))
+                    PdfPins.onDeleted(File(path))
+                }
             }
         }
     }
@@ -178,6 +181,7 @@ object DocumentSaver {
             if (failures.isNotEmpty()) throw IOException(strings.errors.unsavedChangesNotWritten)
             move().also {
                 PdfHistory.onMoved(File(from), File(to))
+                PdfPins.onMoved(File(from), File(to))
                 dropPending(to)
                 retarget(from, to)
             }
