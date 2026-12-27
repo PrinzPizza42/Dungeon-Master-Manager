@@ -41,12 +41,21 @@ object DocumentSaver {
     }
 
     /** Only the edited fields, so that changes made by another program meanwhile are kept. */
-    private class PdfFieldsChange(val values: Map<String, String>) : Change {
-        override fun after(earlier: Change?) = PdfFieldsChange((earlier as? PdfFieldsChange)?.values.orEmpty() + values)
+    private class PdfFieldsChange(
+        val values: Map<String, String>,
+        val links: Map<String, List<PdfFieldEntityLink>> = emptyMap()
+    ) : Change {
+        override fun after(earlier: Change?): Change {
+            val prev = earlier as? PdfFieldsChange
+            return PdfFieldsChange(
+                values = prev?.values.orEmpty() + values,
+                links = prev?.links.orEmpty() + links
+            )
+        }
         override fun writeTo(file: File) {
             // A missing old version is no reason to lose the new values
             runCatching { PdfHistory.keepBeforeFirstEditOfDay(file) }
-            PdfForm.update(file, values)
+            PdfForm.update(file, values, links)
         }
     }
 
@@ -82,6 +91,13 @@ object DocumentSaver {
     /** Like [schedule], for form fields of a PDF given as field name to value. */
     fun schedulePdfFields(path: String, values: Map<String, String>) = schedule(path, PdfFieldsChange(values))
 
+    /** Like [schedulePdfFields], also saving entity link metadata in the same atomic PDF write. */
+    fun schedulePdfFieldUpdate(
+        path: String,
+        values: Map<String, String>,
+        links: Map<String, List<PdfFieldEntityLink>>
+    ) = schedule(path, PdfFieldsChange(values, links))
+
     private fun schedule(path: String, change: Change) {
         val key = keyOf(path)
         synchronized(pending) {
@@ -108,7 +124,10 @@ object DocumentSaver {
             val unsaved = synchronized(pending) { pending[keyOf(path)]?.change as? PdfFieldsChange }
             PdfForm.open(File(path)).also { form ->
                 // An edit that no longer fits the file is reported when saving, it must not prevent viewing
-                unsaved?.let { runCatching { form.setValues(it.values) } }
+                unsaved?.let {
+                    if (it.values.isNotEmpty()) runCatching { form.setValues(it.values) }
+                    if (it.links.isNotEmpty()) runCatching { form.setEntityLinks(it.links) }
+                }
             }
         }
     }

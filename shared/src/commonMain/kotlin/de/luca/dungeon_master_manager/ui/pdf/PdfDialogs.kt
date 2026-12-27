@@ -184,7 +184,7 @@ internal fun PdfCopyDialog(pdf: File, onClose: () -> Unit) {
             }
             if (other != null) ToolbarButton(strings.pdf.takeOver, enabled = comparison != null) {
                 scope.launch {
-                    val isDone = replacePdf(pdf, other, strings.pdf.labelBeforeCopy) { problem = it }
+                    val isDone = replacePdf(pdf, other, strings.pdf.labelBeforeCopy, preserveLinks = true) { problem = it }
                     if (isDone) {
                         NotificationCenter.success(strings.pdf.copyTakenOver)
                         onClose()
@@ -309,11 +309,34 @@ private fun Differences(comparison: PdfComparison, before: String, after: String
 private const val MAX_SHOWN_DIFFERENCES = 12
 
 /** Replaces the content of [pdf] with [source] and keeps the old one as a version. */
-private suspend fun replacePdf(pdf: File, source: File, label: String, onProblem: (String) -> Unit): Boolean = try {
+private suspend fun replacePdf(
+    pdf: File,
+    source: File,
+    label: String,
+    preserveLinks: Boolean = false,
+    onProblem: (String) -> Unit
+): Boolean = try {
     DocumentSaver.withSavedFile(pdf.path) { file ->
+        val oldLinks = if (preserveLinks) {
+            runCatching { PdfForm.open(file).use { it.readRawEntityLinks() } }.getOrNull()
+        } else null
         val content = source.readBytes()
         PdfHistory.keep(file, label)
         file.writeBytesAtomically(content)
+        if (oldLinks != null && oldLinks.fields.isNotEmpty()) {
+            val reconciled = runCatching {
+                PdfForm.open(file).use { form ->
+                    if (form.readRawEntityLinks().fields.isNotEmpty() || form.layout().viewOnlyReason != null) return@use emptyMap()
+                    val values = form.currentValues()
+                    oldLinks.fields.mapValues { (fieldName, links) ->
+                        reconcilePdfFieldLinks(values[fieldName].orEmpty(), links)
+                    }.filterValues { it.isNotEmpty() }
+                }
+            }.getOrDefault(emptyMap())
+            if (reconciled.isNotEmpty()) {
+                runCatching { PdfForm.update(file, emptyMap(), reconciled) }
+            }
+        }
     }
     true
 } catch (e: CancellationException) {

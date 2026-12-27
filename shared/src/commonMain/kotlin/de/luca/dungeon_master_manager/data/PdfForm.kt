@@ -85,7 +85,8 @@ data class PdfLayout(
     val pages: List<PdfPage>,
     val fields: Map<String, PdfField>,
     /** Why no field can be edited, or null if the form can be filled in. */
-    val viewOnlyReason: ViewOnlyReason?
+    val viewOnlyReason: ViewOnlyReason?,
+    val entityLinks: Map<String, List<PdfFieldEntityLink>> = emptyMap()
 )
 
 /** An open PDF and its form fields. Not thread safe. */
@@ -121,7 +122,39 @@ class PdfForm private constructor(
             fields[field.fullyQualifiedName] = describe(field, field.fullyQualifiedName in failed) ?: continue
             field.widgets.forEachIndexed { index, widget -> owners[widget.cosObject] = field to index }
         }
-        return PdfLayout(document.pages.map { describe(it, owners) }, fields, viewOnlyReason)
+        val storedLinks = readRawEntityLinks()
+        val reconciledLinks = LinkedHashMap<String, List<PdfFieldEntityLink>>()
+        for ((fieldName, links) in storedLinks.fields) {
+            val value = fields[fieldName]?.value ?: continue
+            val reconciled = reconcilePdfFieldLinks(value, links)
+            if (reconciled.isNotEmpty()) reconciledLinks[fieldName] = reconciled
+        }
+        return PdfLayout(document.pages.map { describe(it, owners) }, fields, viewOnlyReason, reconciledLinks)
+    }
+
+    /** Reads raw `/DMMEntityLinks` metadata from the PDF catalog without reconciliation. */
+    fun readRawEntityLinks(): PdfEntityLinkMetadata {
+        val raw = document.documentCatalog.cosObject.getString(COSName.getPDFName(PDF_ENTITY_LINKS_KEY))
+        return decodePdfEntityLinkMetadata(raw)
+    }
+
+    /** Merges [linksByField] into the catalog `/DMMEntityLinks` metadata, pruning empty entries. */
+    fun setEntityLinks(linksByField: Map<String, List<PdfFieldEntityLink>>) {
+        if (linksByField.isEmpty()) return
+        val current = readRawEntityLinks().fields.toMutableMap()
+        for ((fieldName, links) in linksByField) {
+            if (links.isEmpty()) {
+                current.remove(fieldName)
+            } else {
+                current[fieldName] = links
+            }
+        }
+        val key = COSName.getPDFName(PDF_ENTITY_LINKS_KEY)
+        if (current.isEmpty()) {
+            document.documentCatalog.cosObject.removeItem(key)
+        } else {
+            document.documentCatalog.cosObject.setString(key, encodePdfEntityLinkMetadata(PdfEntityLinkMetadata(fields = current)))
+        }
     }
 
     fun render(pageIndex: Int, scale: Float): BufferedImage = renderer.renderImage(pageIndex, scale, ImageType.RGB)
@@ -338,11 +371,16 @@ class PdfForm private constructor(
             throw IOException(strings.pdf.passwordProtected)
         }
 
-        /** Sets [values] in the current version of [file]. Apart from calculated fields, everything else stays as it is. */
-        fun update(file: File, values: Map<String, String>) {
+        /** Sets [values] and optional [links] in the current version of [file]. Apart from calculated fields, everything else stays as it is. */
+        fun update(
+            file: File,
+            values: Map<String, String>,
+            links: Map<String, List<PdfFieldEntityLink>> = emptyMap()
+        ) {
             val updated = open(file).use { form ->
                 form.viewOnlyReason?.let { throw IOException(it.text) }
-                form.setValues(values)
+                if (values.isNotEmpty()) form.setValues(values)
+                if (links.isNotEmpty()) form.setEntityLinks(links)
                 form.toByteArray()
             }
             file.writeBytesAtomically(updated)
