@@ -157,7 +157,8 @@ fun ContentArea(
                                 onOpenEntityPopout = onOpenEntityPopout,
                                 initialFocusMarkerId = targetMapMarkerId,
                                 onMarkerFocused = onMarkerFocused,
-                                onOpenFight = onOpenFight
+                                onOpenFight = onOpenFight,
+                                mapFilePath = activeTab.filePath
                             )
                         }
                         FileExtensions.isImage(activeTab.extension) -> key(activeTab.filePath) {

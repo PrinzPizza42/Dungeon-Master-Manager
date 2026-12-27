@@ -33,5 +33,6 @@ data class MapFog(
 data class MapData(
     val imagePath: String, // Relative to project root
     val markers: List<MapMarker> = emptyList(),
-    val fog: MapFog? = null // null until fog is first enabled
+    val fog: MapFog? = null, // null until fog is first enabled
+    val notes: MapNotes? = null
 )

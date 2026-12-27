@@ -439,6 +439,39 @@ interface MapStrings {
     val coverQuestion: String
     val revealQuestion: String
     val fillWarning: String
+    val notesButton: String
+    val playerNotesButton: String
+    val notesToolSelect: String
+    val notesToolPen: String
+    val notesToolHighlighter: String
+    val notesToolArrow: String
+    val notesToolShape: String
+    val notesToolText: String
+    val notesToolEraser: String
+    val notesShapeCircle: String
+    val notesShapeRectangle: String
+    val notesDashed: String
+    val notesShow: String
+    val notesHide: String
+    val notesUndo: String
+    val notesRedo: String
+    val notesClearAll: String
+    val notesClearQuestion: String
+    val notesClearWarning: String
+    val notesExtendedCanvas: String
+    val notesChangeColor: String
+    val notesTextPlaceholder: String
+    val notesPlayerTextPlaceholder: String
+    val notesPromoteToDm: String
+    fun notesPromotedSuccess(count: Int): String
+    val notesAlreadyPromoted: String
+    val notesThicknessThin: String
+    val notesThicknessMedium: String
+    val notesThicknessThick: String
+    val notesThicknessBold: String
+    val notesSizeSmall: String
+    val notesSizeMedium: String
+    val notesSizeLarge: String
 }
 
 interface SearchStrings {
