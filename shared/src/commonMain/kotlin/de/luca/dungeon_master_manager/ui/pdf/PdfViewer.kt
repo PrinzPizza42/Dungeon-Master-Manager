@@ -222,7 +222,7 @@ fun PdfViewer(
     editing?.takeIf { it.isEnlarged }?.let {
         PdfTextDialog(
             editing = it,
-            onChange = { text -> session.setValue(it.field.name, text, scope) },
+            onChange = { text, _ -> session.setValue(it.field.name, text, scope) },
             onClose = { editing = null }
         )
     }

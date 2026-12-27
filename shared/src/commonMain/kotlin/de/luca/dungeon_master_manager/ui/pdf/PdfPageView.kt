@@ -181,7 +181,7 @@ internal fun PdfPageView(
                     size = DpSize(width, height),
                     dpPerPoint = dpPerPoint,
                     modifier = Modifier.offset(left, top),
-                    onChange = { session.setValue(field.name, it, scope) },
+                    onChange = { text, _ -> session.setValue(field.name, text, scope) },
                     onClose = { onStopEditing(editing) },
                     onMove = { step ->
                         val next = generateSequence(editing.widgetIndex + step) { it + step }

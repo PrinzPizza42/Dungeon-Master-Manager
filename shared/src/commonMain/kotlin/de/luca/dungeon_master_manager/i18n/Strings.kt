@@ -740,4 +740,21 @@ interface PdfStrings {
     fun slotLevel(level: Int): String
     fun useSlot(level: Int): String
     fun regainSlot(level: Int): String
+    val linksSidebarTitle: String
+    fun linksButton(count: Int): String
+    val noLinks: String
+    val noLinksHint: String
+    val autoHighlightEntities: String
+    val autoHighlightHint: String
+    val autoDetectedSection: String
+    val formLinksSection: String
+    val deletedEntity: String
+    val removeLinkKeepText: String
+    val createAndLinkEntity: String
+    fun createEntityNamed(name: String): String
+    val updateRenamedLinks: String
+    fun linkHoverHint(name: String, type: String): String
+    fun deletedLinkHoverHint(label: String): String
+    val recreateEntity: String
+    val linkEntityToolbar: String
 }
