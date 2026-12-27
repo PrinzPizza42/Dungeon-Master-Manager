@@ -79,7 +79,12 @@ data class PdfWidget(
     fun contains(x: Float, y: Float) = x in left..right && y in top..bottom
 }
 
-data class PdfPage(val widthPt: Float, val heightPt: Float, val widgets: List<PdfWidget>)
+data class PdfPage(
+    val widthPt: Float,
+    val heightPt: Float,
+    val widgets: List<PdfWidget>,
+    val linkHits: List<PdfPageEntityHit> = emptyList()
+)
 
 data class PdfLayout(
     val pages: List<PdfPage>,
@@ -129,7 +134,18 @@ class PdfForm private constructor(
             val reconciled = reconcilePdfFieldLinks(value, links)
             if (reconciled.isNotEmpty()) reconciledLinks[fieldName] = reconciled
         }
-        return PdfLayout(document.pages.map { describe(it, owners) }, fields, viewOnlyReason, reconciledLinks)
+        val pages = document.pages.mapIndexed { pageIndex, page ->
+            describe(pageIndex, page, owners, fields, reconciledLinks)
+        }
+        return PdfLayout(pages, fields, viewOnlyReason, reconciledLinks)
+    }
+
+    /** Finds whole-word matches of [entityNamesToId] in static text on [pageIndex], excluding explicit link rects. */
+    fun findStaticEntityHits(pageIndex: Int, entityNamesToId: Map<String, String>): List<PdfPageEntityHit> {
+        if (entityNamesToId.isEmpty() || pageIndex !in 0 until document.numberOfPages) return emptyList()
+        val pageLayout = layout().pages.getOrNull(pageIndex)
+        val excluded = pageLayout?.linkHits?.flatMap { it.rects }.orEmpty()
+        return extractStaticPageEntityHits(document, pageIndex, entityNamesToId, excluded)
     }
 
     /** Reads raw `/DMMEntityLinks` metadata from the PDF catalog without reconciliation. */
@@ -307,7 +323,13 @@ class PdfForm private constructor(
         }
     }
 
-    private fun describe(page: PDPage, owners: Map<COSDictionary, Pair<PDTerminalField, Int>>): PdfPage {
+    private fun describe(
+        pageIndex: Int,
+        page: PDPage,
+        owners: Map<COSDictionary, Pair<PDTerminalField, Int>>,
+        fields: Map<String, PdfField>,
+        reconciledLinks: Map<String, List<PdfFieldEntityLink>>
+    ): PdfPage {
         val box = page.cropBox
         val isSideways = page.rotation % 180 != 0
         val widgets = page.annotations.filterIsInstance<PDAnnotationWidget>().mapNotNull { widget ->
@@ -328,7 +350,12 @@ class PdfForm private constructor(
                 else -> PdfWidget(name, x1, y1, x2, y2, clickValue)
             }
         }
-        return if (isSideways) PdfPage(box.height, box.width, widgets) else PdfPage(box.width, box.height, widgets)
+        val linkHits = if (reconciledLinks.isNotEmpty()) {
+            extractWidgetLinkHits(page, pageIndex, widgets, fields, reconciledLinks)
+        } else {
+            emptyList()
+        }
+        return if (isSideways) PdfPage(box.height, box.width, widgets, linkHits) else PdfPage(box.width, box.height, widgets, linkHits)
     }
 
     private fun clickValueOf(field: PDButton, widget: PDAnnotationWidget, index: Int): String? {
