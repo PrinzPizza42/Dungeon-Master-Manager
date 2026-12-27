@@ -67,6 +67,14 @@ object AppSettingsRepository {
         updateSettings { it.copy(spellViewMode = valid) }
     }
 
+    suspend fun setItemViewMode(mode: String) {
+        val valid = when (mode) {
+            COMPENDIUM_VIEW_LIST, COMPENDIUM_VIEW_GRID, COMPENDIUM_VIEW_SPLIT -> mode
+            else -> COMPENDIUM_VIEW_SPLIT
+        }
+        updateSettings { it.copy(itemViewMode = valid) }
+    }
+
     suspend fun setEditorTimelineVisible(visible: Boolean) {
         updateSettings { it.copy(isEditorTimelineVisible = visible) }
     }

@@ -2,6 +2,9 @@ package de.luca.dungeon_master_manager.i18n
 
 import de.luca.dungeon_master_manager.data.compendium.AbilityScaling
 import de.luca.dungeon_master_manager.data.compendium.DamageType
+import de.luca.dungeon_master_manager.data.compendium.ItemCategory
+import de.luca.dungeon_master_manager.data.compendium.ItemCurrency
+import de.luca.dungeon_master_manager.data.compendium.ItemRarity
 import de.luca.dungeon_master_manager.data.compendium.SpellSchool
 import java.util.Locale
 
@@ -109,6 +112,7 @@ object EnglishStrings : Strings {
         override val openSettings = LabeledText("Open settings", "Opens the application settings dialog")
         override val openEntities = LabeledText("Manage entities", "Opens the entity management dialog")
         override val openSpells = LabeledText("Open spell compendium", "Opens the Spell Menu")
+        override val openItems = LabeledText("Open item compendium", "Opens the Item Menu")
         override val newFile = LabeledText("New file", "Opens the dialog to create a new file")
         override val saveFile = LabeledText("Save document", "Explicitly saves the active document immediately")
         override val formatBold = LabeledText("Format bold", "Applies or removes bold formatting on selection")
@@ -957,5 +961,86 @@ object EnglishStrings : Strings {
         override fun deleteQuestion(name: String) = "Delete '$name'? This cannot be undone."
         override val noSpells = "No spells found."
         override fun windowTitle(name: String, campaign: String) = "$name - Spell ($campaign)"
+    }
+
+    override val items = object : ItemStrings {
+        override val items = "Items"
+        override val globalItems = "Global Items"
+        override val dialogTitle = "Item Compendium"
+        override val newItem = "+ New Item"
+        override val editItem = "Edit Item"
+        override val searchHint = "Search items... (e.g. cat:weapon prop:finesse rar:rare)"
+        override fun categoryName(category: ItemCategory) = when (category) {
+            ItemCategory.WEAPON -> "Weapons"
+            ItemCategory.ARMOR -> "Armor"
+            ItemCategory.SHIELD -> "Shields"
+            ItemCategory.CONSUMABLE -> "Consumables"
+            ItemCategory.GEAR -> "Gear"
+            ItemCategory.MAGIC_ITEM -> "Magic Items"
+            ItemCategory.TREASURE -> "Treasure"
+            ItemCategory.OTHER -> "Other"
+        }
+        override fun rarityName(rarity: ItemRarity) = when (rarity) {
+            ItemRarity.COMMON -> "Common"
+            ItemRarity.UNCOMMON -> "Uncommon"
+            ItemRarity.RARE -> "Rare"
+            ItemRarity.VERY_RARE -> "Very Rare"
+            ItemRarity.LEGENDARY -> "Legendary"
+            ItemRarity.ARTIFACT -> "Artifact"
+        }
+        override fun currencyName(currency: ItemCurrency) = when (currency) {
+            ItemCurrency.CP -> "CP"
+            ItemCurrency.SP -> "SP"
+            ItemCurrency.EP -> "EP"
+            ItemCurrency.GP -> "GP"
+            ItemCurrency.PP -> "PP"
+        }
+        override val category = "Category"
+        override val subCategory = "Subcategory"
+        override val rarity = "Rarity"
+        override val magical = "Magical"
+        override val attunement = "Attunement"
+        override val attunementRequirement = "Attunement requirement"
+        override val cost = "Cost"
+        override val currency = "Currency"
+        override val weightLb = "Weight (lb)"
+        override val tags = "Tags"
+        override val tagsHint = "Comma-separated"
+        override val description = "Description (player-facing)"
+        override val dmNotes = "DM Notes (secret)"
+        override val dmNotesHint = "Curses, command words, hidden properties..."
+        override val includeDmNotes = "Include DM secret notes"
+        override val source = "Source"
+        override val weaponStats = "Weapon Stats"
+        override val enableWeaponStats = "Has weapon / damage stats"
+        override val damage = "Damage / Effect"
+        override val versatileDamage = "Versatile damage (optional)"
+        override val attackBonus = "Attack bonus"
+        override val normalRange = "Range (m)"
+        override val longRange = "Long range (m)"
+        override val properties = "Properties"
+        override val armorStats = "Armor / AC Stats"
+        override val enableArmorStats = "Has armor / AC stats"
+        override val baseAc = "Base AC"
+        override val isAcBonus = "AC bonus (shield / ring)"
+        override val addsDex = "Add DEX"
+        override val maxDexBonus = "Max DEX bonus"
+        override val magicAcBonus = "Magic AC bonus"
+        override val minStrength = "Min. Strength"
+        override val stealthDisadvantage = "Stealth disadvantage"
+        override val stealthOk = "Stealth OK"
+        override val armorClass = "AC"
+        override val dexShort = "DEX"
+        override val sortName = "Name"
+        override val sortCategory = "Category"
+        override val sortCostAsc = "Cost (low → high)"
+        override val sortCostDesc = "Cost (high → low)"
+        override val sortWeight = "Weight"
+        override val sortRarity = "Rarity"
+        override val sortRecent = "Recently viewed"
+        override val deleteTitle = "Delete Item"
+        override fun deleteQuestion(name: String) = "Delete '$name'? This cannot be undone."
+        override val noItems = "No items found."
+        override fun windowTitle(name: String, campaign: String) = "$name - Item ($campaign)"
     }
 }

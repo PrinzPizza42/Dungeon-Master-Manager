@@ -1,0 +1,580 @@
+package de.luca.dungeon_master_manager.ui.compendium
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import de.luca.dungeon_master_manager.data.compendium.*
+import de.luca.dungeon_master_manager.i18n.strings
+import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
+import java.util.UUID
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ItemEditorDialog(
+    initialItem: ItemRecord?,
+    initialIsGlobal: Boolean,
+    allowScopeChange: Boolean,
+    onSave: (ItemRecord, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val its = strings.items
+    val cs = strings.compendium
+    val isNew = initialItem == null
+
+    var name by remember { mutableStateOf(initialItem?.name.orEmpty()) }
+    var category by remember { mutableStateOf(initialItem?.category ?: ItemCategory.GEAR) }
+    var subCategory by remember { mutableStateOf(initialItem?.subCategory.orEmpty()) }
+    var rarity by remember { mutableStateOf(initialItem?.rarity ?: ItemRarity.COMMON) }
+    var isMagical by remember { mutableStateOf(initialItem?.isMagical ?: false) }
+    var requiresAttunement by remember { mutableStateOf(initialItem?.requiresAttunement ?: false) }
+    var attunementRequirement by remember { mutableStateOf(initialItem?.attunementRequirement.orEmpty()) }
+    var costAmountText by remember { mutableStateOf(initialItem?.cost?.amount?.toString().orEmpty()) }
+    var costCurrency by remember { mutableStateOf(initialItem?.cost?.currency ?: ItemCurrency.GP) }
+    var weightText by remember { mutableStateOf(initialItem?.weightLb?.toString().orEmpty()) }
+    var tagsText by remember { mutableStateOf(initialItem?.tags?.joinToString(", ").orEmpty()) }
+    var description by remember { mutableStateOf(initialItem?.description.orEmpty()) }
+    var dmNotes by remember { mutableStateOf(initialItem?.dmNotes.orEmpty()) }
+    var source by remember { mutableStateOf(initialItem?.source.orEmpty()) }
+    var saveToGlobal by remember { mutableStateOf(initialIsGlobal) }
+
+    // Modular Weapon block
+    var hasWeaponStats by remember { mutableStateOf(initialItem?.weaponStats != null || (isNew && category == ItemCategory.WEAPON)) }
+    var weaponDamage by remember { mutableStateOf(initialItem?.weaponStats?.damage ?: DamageProfile.Empty) }
+    var versatileDamage by remember { mutableStateOf(initialItem?.weaponStats?.versatileDamage ?: DamageProfile.Empty) }
+    var showVersatile by remember { mutableStateOf(initialItem?.weaponStats?.versatileDamage?.isEmpty() == false) }
+    var attackBonusText by remember { mutableStateOf(initialItem?.weaponStats?.attackBonus?.takeIf { it != 0 }?.toString().orEmpty()) }
+    var normalRangeText by remember { mutableStateOf(initialItem?.weaponStats?.normalRangeMeters?.toString().orEmpty()) }
+    var longRangeText by remember { mutableStateOf(initialItem?.weaponStats?.longRangeMeters?.toString().orEmpty()) }
+    var weaponPropsText by remember { mutableStateOf(initialItem?.weaponStats?.properties?.joinToString(", ").orEmpty()) }
+
+    // Modular Armor block
+    var hasArmorStats by remember { mutableStateOf(initialItem?.armorStats != null) }
+    var baseAcText by remember { mutableStateOf((initialItem?.armorStats?.baseAc ?: 11).toString()) }
+    var isAcBonus by remember { mutableStateOf(initialItem?.armorStats?.isAcBonus ?: false) }
+    var addsDex by remember { mutableStateOf(initialItem?.armorStats?.addsDex ?: false) }
+    var maxDexText by remember { mutableStateOf(initialItem?.armorStats?.maxDexBonus?.toString().orEmpty()) }
+    var magicAcText by remember { mutableStateOf(initialItem?.armorStats?.magicAcBonus?.takeIf { it != 0 }?.toString().orEmpty()) }
+    var minStrText by remember { mutableStateOf(initialItem?.armorStats?.minStrength?.toString().orEmpty()) }
+    var stealthDisadv by remember { mutableStateOf(initialItem?.armorStats?.stealthDisadvantage ?: false) }
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = GrimoireColors.ParchmentLight,
+        unfocusedTextColor = GrimoireColors.ParchmentLight,
+        focusedBorderColor = GrimoireColors.GoldPrimary,
+        unfocusedBorderColor = GrimoireColors.BorderBronze,
+        focusedLabelColor = GrimoireColors.GoldPrimary,
+        unfocusedLabelColor = GrimoireColors.ParchmentMuted,
+        cursorColor = GrimoireColors.GoldBright,
+        focusedContainerColor = GrimoireColors.SurfaceLow,
+        unfocusedContainerColor = GrimoireColors.SurfaceLow,
+    )
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier
+                .widthIn(min = 620.dp, max = 860.dp)
+                .fillMaxWidth(0.84f)
+                .fillMaxHeight(0.9f),
+            shape = RoundedCornerShape(10.dp),
+            color = GrimoireColors.Surface,
+            border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
+        ) {
+            Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
+                Text(
+                    text = if (isNew) its.newItem.removePrefix("+ ") else its.editItem,
+                    color = GrimoireColors.GoldBright,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(10.dp))
+                GrimoireDivider()
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (isNew && allowScopeChange) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("${strings.spells.saveTarget}:", color = GrimoireColors.ParchmentMuted, fontSize = 13.sp)
+                            ExportTabChip(cs.campaign, !saveToGlobal) { saveToGlobal = false }
+                            ExportTabChip(cs.global, saveToGlobal) { saveToGlobal = true }
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it },
+                            label = { Text(strings.common.name) },
+                            singleLine = true,
+                            colors = fieldColors,
+                            modifier = Modifier.weight(1f),
+                        )
+
+                        var catMenu by remember { mutableStateOf(false) }
+                        Box {
+                            OutlinedButton(
+                                onClick = { catMenu = true },
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = GrimoireColors.ParchmentLight,
+                                    disabledContentColor = GrimoireColors.ParchmentDim,
+                                ),
+                                border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
+                                modifier = Modifier.padding(top = 8.dp),
+                            ) {
+                                Text(its.categoryName(category), color = GrimoireColors.ParchmentLight)
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = its.category, tint = GrimoireColors.ParchmentMuted)
+                            }
+                            DropdownMenu(
+                                expanded = catMenu,
+                                onDismissRequest = { catMenu = false },
+                                modifier = Modifier.background(GrimoireColors.SurfaceCard),
+                            ) {
+                                ItemCategory.entries.forEach { cat ->
+                                    DropdownMenuItem(
+                                        text = { Text(its.categoryName(cat), color = GrimoireColors.ParchmentLight) },
+                                        onClick = {
+                                            category = cat
+                                            if (cat == ItemCategory.WEAPON && !hasWeaponStats) hasWeaponStats = true
+                                            if ((cat == ItemCategory.ARMOR || cat == ItemCategory.SHIELD) && !hasArmorStats) {
+                                                hasArmorStats = true
+                                                if (cat == ItemCategory.SHIELD) isAcBonus = true
+                                            }
+                                            catMenu = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        var rarMenu by remember { mutableStateOf(false) }
+                        Box {
+                            val rColor = itemRarityColor(rarity)
+                            OutlinedButton(
+                                onClick = { rarMenu = true },
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = rColor,
+                                    disabledContentColor = GrimoireColors.ParchmentDim,
+                                ),
+                                border = BorderStroke(1.dp, rColor.copy(alpha = 0.6f)),
+                                modifier = Modifier.padding(top = 8.dp),
+                            ) {
+                                Text(its.rarityName(rarity), color = rColor)
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = its.rarity, tint = rColor)
+                            }
+                            DropdownMenu(
+                                expanded = rarMenu,
+                                onDismissRequest = { rarMenu = false },
+                                modifier = Modifier.background(GrimoireColors.SurfaceCard),
+                            ) {
+                                ItemRarity.entries.forEach { r ->
+                                    DropdownMenuItem(
+                                        text = { Text(its.rarityName(r), color = itemRarityColor(r)) },
+                                        onClick = {
+                                            rarity = r
+                                            rarMenu = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = subCategory,
+                            onValueChange = { subCategory = it },
+                            label = { Text(its.subCategory) },
+                            singleLine = true,
+                            colors = fieldColors,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = costAmountText,
+                            onValueChange = { costAmountText = it.filter { ch -> ch.isDigit() } },
+                            label = { Text(its.cost) },
+                            singleLine = true,
+                            colors = fieldColors,
+                            modifier = Modifier.width(110.dp),
+                        )
+                        var curMenu by remember { mutableStateOf(false) }
+                        Box {
+                            OutlinedButton(
+                                onClick = { curMenu = true },
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = GrimoireColors.ParchmentLight,
+                                    disabledContentColor = GrimoireColors.ParchmentDim,
+                                ),
+                                border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
+                                modifier = Modifier.padding(top = 8.dp),
+                            ) {
+                                Text(its.currencyName(costCurrency), color = GrimoireColors.ParchmentLight)
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = its.currency, tint = GrimoireColors.ParchmentMuted)
+                            }
+                            DropdownMenu(
+                                expanded = curMenu,
+                                onDismissRequest = { curMenu = false },
+                                modifier = Modifier.background(GrimoireColors.SurfaceCard),
+                            ) {
+                                ItemCurrency.entries.forEach { cur ->
+                                    DropdownMenuItem(
+                                        text = { Text(its.currencyName(cur), color = GrimoireColors.ParchmentLight) },
+                                        onClick = {
+                                            costCurrency = cur
+                                            curMenu = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = weightText,
+                            onValueChange = { weightText = it },
+                            label = { Text(its.weightLb) },
+                            singleLine = true,
+                            colors = fieldColors,
+                            modifier = Modifier.width(110.dp),
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        ItemCheckbox(its.magical, isMagical) { isMagical = it }
+                        ItemCheckbox(its.attunement, requiresAttunement) { requiresAttunement = it }
+                        if (requiresAttunement) {
+                            OutlinedTextField(
+                                value = attunementRequirement,
+                                onValueChange = { attunementRequirement = it },
+                                label = { Text(its.attunementRequirement) },
+                                singleLine = true,
+                                colors = fieldColors,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = tagsText,
+                            onValueChange = { tagsText = it },
+                            label = { Text(its.tags) },
+                            placeholder = { Text(its.tagsHint, color = GrimoireColors.ParchmentDim, fontSize = 12.sp) },
+                            singleLine = true,
+                            colors = fieldColors,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = source,
+                            onValueChange = { source = it },
+                            label = { Text(its.source) },
+                            singleLine = true,
+                            colors = fieldColors,
+                            modifier = Modifier.weight(0.6f),
+                        )
+                    }
+
+                    GrimoireDivider()
+
+                    // Modular Weapon block
+                    ItemCheckbox(its.enableWeaponStats, hasWeaponStats) { hasWeaponStats = it }
+                    if (hasWeaponStats) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(GrimoireColors.SurfaceCard, RoundedCornerShape(6.dp))
+                                .border(1.dp, GrimoireColors.BorderBronze, RoundedCornerShape(6.dp))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(its.weaponStats, color = GrimoireColors.GoldPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(its.damage, color = GrimoireColors.ParchmentMuted, fontSize = 12.sp)
+                            DamageProfileEditor(
+                                profile = weaponDamage,
+                                onProfileChange = { weaponDamage = it },
+                                showScaling = true,
+                            )
+
+                            ItemCheckbox(its.versatileDamage, showVersatile) { showVersatile = it }
+                            if (showVersatile) {
+                                DamageProfileEditor(
+                                    profile = versatileDamage,
+                                    onProfileChange = { versatileDamage = it },
+                                    showScaling = false,
+                                )
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = attackBonusText,
+                                    onValueChange = { attackBonusText = it },
+                                    label = { Text(its.attackBonus) },
+                                    singleLine = true,
+                                    colors = fieldColors,
+                                    modifier = Modifier.width(120.dp),
+                                )
+                                OutlinedTextField(
+                                    value = normalRangeText,
+                                    onValueChange = { normalRangeText = it.filter { ch -> ch.isDigit() } },
+                                    label = { Text(its.normalRange) },
+                                    singleLine = true,
+                                    colors = fieldColors,
+                                    modifier = Modifier.width(120.dp),
+                                )
+                                OutlinedTextField(
+                                    value = longRangeText,
+                                    onValueChange = { longRangeText = it.filter { ch -> ch.isDigit() } },
+                                    label = { Text(its.longRange) },
+                                    singleLine = true,
+                                    colors = fieldColors,
+                                    modifier = Modifier.width(140.dp),
+                                )
+                            }
+                            OutlinedTextField(
+                                value = weaponPropsText,
+                                onValueChange = { weaponPropsText = it },
+                                label = { Text(its.properties) },
+                                singleLine = true,
+                                colors = fieldColors,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+
+                    // Modular Armor block
+                    ItemCheckbox(its.enableArmorStats, hasArmorStats) { hasArmorStats = it }
+                    if (hasArmorStats) {
+                        val previewArmor = ArmorStats(
+                            baseAc = baseAcText.toIntOrNull() ?: 10,
+                            addsDex = addsDex,
+                            maxDexBonus = maxDexText.toIntOrNull(),
+                            isAcBonus = isAcBonus,
+                            magicAcBonus = magicAcText.toIntOrNull() ?: 0,
+                            minStrength = minStrText.toIntOrNull(),
+                            stealthDisadvantage = stealthDisadv,
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(GrimoireColors.SurfaceCard, RoundedCornerShape(6.dp))
+                                .border(1.dp, GrimoireColors.BorderBronze, RoundedCornerShape(6.dp))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(its.armorStats, color = GrimoireColors.GoldPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "${its.armorClass}: ${previewArmor.formatAc(its.dexShort, "max.")}",
+                                    color = GrimoireColors.GoldBright,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = baseAcText,
+                                    onValueChange = { baseAcText = it.filter { ch -> ch.isDigit() } },
+                                    label = { Text(its.baseAc) },
+                                    singleLine = true,
+                                    colors = fieldColors,
+                                    modifier = Modifier.width(100.dp),
+                                )
+                                OutlinedTextField(
+                                    value = magicAcText,
+                                    onValueChange = { magicAcText = it },
+                                    label = { Text(its.magicAcBonus) },
+                                    singleLine = true,
+                                    colors = fieldColors,
+                                    modifier = Modifier.width(120.dp),
+                                )
+                                OutlinedTextField(
+                                    value = maxDexText,
+                                    onValueChange = { maxDexText = it.filter { ch -> ch.isDigit() } },
+                                    label = { Text(its.maxDexBonus) },
+                                    singleLine = true,
+                                    colors = fieldColors,
+                                    modifier = Modifier.width(120.dp),
+                                )
+                                OutlinedTextField(
+                                    value = minStrText,
+                                    onValueChange = { minStrText = it.filter { ch -> ch.isDigit() } },
+                                    label = { Text(its.minStrength) },
+                                    singleLine = true,
+                                    colors = fieldColors,
+                                    modifier = Modifier.width(110.dp),
+                                )
+                            }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                ItemCheckbox(its.isAcBonus, isAcBonus) { isAcBonus = it }
+                                ItemCheckbox(its.addsDex, addsDex) { addsDex = it }
+                                ItemCheckbox(its.stealthDisadvantage, stealthDisadv) { stealthDisadv = it }
+                            }
+                        }
+                    }
+
+                    GrimoireDivider()
+
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text(its.description) },
+                        minLines = 3,
+                        maxLines = 8,
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    OutlinedTextField(
+                        value = dmNotes,
+                        onValueChange = { dmNotes = it },
+                        label = { Text("🔒 ${its.dmNotes}") },
+                        placeholder = { Text(its.dmNotesHint, color = GrimoireColors.ParchmentDim, fontSize = 12.sp) },
+                        minLines = 2,
+                        maxLines = 5,
+                        colors = fieldColors.copy(
+                            unfocusedIndicatorColor = GrimoireColors.CrimsonError.copy(alpha = 0.5f),
+                            focusedIndicatorColor = GrimoireColors.CrimsonError,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                GrimoireDivider()
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = GrimoireColors.ParchmentMuted,
+                            disabledContentColor = GrimoireColors.ParchmentDim,
+                        ),
+                    ) {
+                        Text(strings.common.cancel, color = GrimoireColors.ParchmentMuted)
+                    }
+                    val canSave = name.isNotBlank()
+                    Button(
+                        enabled = canSave,
+                        onClick = {
+                            val parsedCost = costAmountText.toIntOrNull()?.takeIf { it >= 0 }?.let {
+                                ItemCost(it, costCurrency)
+                            }
+                            val parsedWeight = weightText.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0.0 }
+                            val weaponStats = if (hasWeaponStats) {
+                                WeaponStats(
+                                    damage = weaponDamage.normalize(),
+                                    versatileDamage = if (showVersatile && !versatileDamage.isEmpty()) versatileDamage.normalize() else null,
+                                    attackBonus = attackBonusText.trim().toIntOrNull() ?: 0,
+                                    normalRangeMeters = normalRangeText.toIntOrNull(),
+                                    longRangeMeters = longRangeText.toIntOrNull(),
+                                    properties = weaponPropsText.split(",").map { it.trim() }.filter { it.isNotEmpty() },
+                                )
+                            } else null
+                            val armorStats = if (hasArmorStats) {
+                                ArmorStats(
+                                    baseAc = baseAcText.toIntOrNull() ?: 10,
+                                    addsDex = addsDex,
+                                    maxDexBonus = maxDexText.toIntOrNull(),
+                                    isAcBonus = isAcBonus,
+                                    magicAcBonus = magicAcText.toIntOrNull() ?: 0,
+                                    minStrength = minStrText.toIntOrNull(),
+                                    stealthDisadvantage = stealthDisadv,
+                                )
+                            } else null
+
+                            val record = ItemRecord(
+                                id = initialItem?.id ?: UUID.randomUUID().toString(),
+                                name = name.trim(),
+                                category = category,
+                                subCategory = subCategory.trim().ifBlank { null },
+                                rarity = rarity,
+                                isMagical = isMagical,
+                                requiresAttunement = requiresAttunement,
+                                attunementRequirement = attunementRequirement.trim().ifBlank { null },
+                                cost = parsedCost,
+                                weightLb = parsedWeight,
+                                tags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() },
+                                weaponStats = weaponStats,
+                                armorStats = armorStats,
+                                description = description.trim(),
+                                dmNotes = dmNotes.trim().ifBlank { null },
+                                source = source.trim().ifBlank { null },
+                                isFavorite = initialItem?.isFavorite ?: false,
+                                lastViewedAt = initialItem?.lastViewedAt ?: 0L,
+                            )
+                            onSave(record, saveToGlobal)
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = GrimoireColors.GoldPrimary,
+                            contentColor = GrimoireColors.Background,
+                            disabledContainerColor = GrimoireColors.SurfaceHover,
+                            disabledContentColor = GrimoireColors.ParchmentDim,
+                        ),
+                    ) {
+                        Text(
+                            strings.common.save,
+                            color = if (canSave) GrimoireColors.Background else GrimoireColors.ParchmentDim,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ItemCheckbox(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = CheckboxDefaults.colors(
+                checkedColor = GrimoireColors.GoldPrimary,
+                uncheckedColor = GrimoireColors.BorderBronze,
+                checkmarkColor = GrimoireColors.Background,
+            ),
+        )
+        Text(label, color = GrimoireColors.ParchmentLight, fontSize = 12.sp)
+    }
+}

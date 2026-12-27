@@ -2,6 +2,9 @@ package de.luca.dungeon_master_manager.i18n
 
 import de.luca.dungeon_master_manager.data.compendium.AbilityScaling
 import de.luca.dungeon_master_manager.data.compendium.DamageType
+import de.luca.dungeon_master_manager.data.compendium.ItemCategory
+import de.luca.dungeon_master_manager.data.compendium.ItemCurrency
+import de.luca.dungeon_master_manager.data.compendium.ItemRarity
 import de.luca.dungeon_master_manager.data.compendium.SpellSchool
 import java.util.Locale
 
@@ -114,6 +117,7 @@ object GermanStrings : Strings {
         override val openSettings = LabeledText("Einstellungen öffnen", "Öffnet die Einstellungen der App")
         override val openEntities = LabeledText("Entities verwalten", "Öffnet die Verwaltung der Entities")
         override val openSpells = LabeledText("Zauberbuch öffnen", "Öffnet das Zauber-Kompendium")
+        override val openItems = LabeledText("Gegenstände öffnen", "Öffnet das Item-Kompendium")
         override val newFile = LabeledText("Neue Datei", "Öffnet den Dialog zum Erstellen einer Datei")
         override val saveFile = LabeledText("Dokument speichern", "Speichert das aktive Dokument sofort")
         override val formatBold = LabeledText("Fett formatieren", "Macht die Auswahl fett oder hebt es wieder auf")
@@ -969,5 +973,86 @@ object GermanStrings : Strings {
         override fun deleteQuestion(name: String) = "Möchtest du '$name' wirklich löschen? Das kann nicht rückgängig gemacht werden."
         override val noSpells = "Keine Zauber gefunden."
         override fun windowTitle(name: String, campaign: String) = "$name - Zauber ($campaign)"
+    }
+
+    override val items = object : ItemStrings {
+        override val items = "Items"
+        override val globalItems = "Globale Items"
+        override val dialogTitle = "Item-Kompendium"
+        override val newItem = "+ Neues Item"
+        override val editItem = "Item bearbeiten"
+        override val searchHint = "Items suchen... (z. B. kat:waffe prop:finesse rar:selten)"
+        override fun categoryName(category: ItemCategory) = when (category) {
+            ItemCategory.WEAPON -> "Waffen"
+            ItemCategory.ARMOR -> "Rüstungen"
+            ItemCategory.SHIELD -> "Schilde"
+            ItemCategory.CONSUMABLE -> "Tränke & Verbrauch"
+            ItemCategory.GEAR -> "Ausrüstung"
+            ItemCategory.MAGIC_ITEM -> "Magisch"
+            ItemCategory.TREASURE -> "Schätze"
+            ItemCategory.OTHER -> "Sonstiges"
+        }
+        override fun rarityName(rarity: ItemRarity) = when (rarity) {
+            ItemRarity.COMMON -> "Gewöhnlich"
+            ItemRarity.UNCOMMON -> "Ungewöhnlich"
+            ItemRarity.RARE -> "Selten"
+            ItemRarity.VERY_RARE -> "Sehr selten"
+            ItemRarity.LEGENDARY -> "Legendär"
+            ItemRarity.ARTIFACT -> "Artefakt"
+        }
+        override fun currencyName(currency: ItemCurrency) = when (currency) {
+            ItemCurrency.CP -> "Kupfer"
+            ItemCurrency.SP -> "Silber"
+            ItemCurrency.EP -> "Elektrum"
+            ItemCurrency.GP -> "Gold"
+            ItemCurrency.PP -> "Platin"
+        }
+        override val category = "Kategorie"
+        override val subCategory = "Unterkategorie"
+        override val rarity = "Seltenheit"
+        override val magical = "Magisch"
+        override val attunement = "Einstimmung"
+        override val attunementRequirement = "Einstimmungs-Bedingung"
+        override val cost = "Kosten"
+        override val currency = "Währung"
+        override val weightLb = "Gewicht (lb)"
+        override val tags = "Tags"
+        override val tagsHint = "Kommagetrennt"
+        override val description = "Beschreibung (für Spieler)"
+        override val dmNotes = "SL-Notizen (geheim)"
+        override val dmNotesHint = "Flüche, Befehlsworte, geheime Eigenschaften..."
+        override val includeDmNotes = "Geheime SL-Notizen einbeziehen"
+        override val source = "Quelle"
+        override val weaponStats = "Waffen-Werte"
+        override val enableWeaponStats = "Hat Waffen- / Schadenswerte"
+        override val damage = "Schaden / Effekt"
+        override val versatileDamage = "Vielseitig-Schaden (optional)"
+        override val attackBonus = "Angriffsbonus"
+        override val normalRange = "Reichweite (m)"
+        override val longRange = "Weite Reichw. (m)"
+        override val properties = "Eigenschaften"
+        override val armorStats = "Rüstungs- / RK-Werte"
+        override val enableArmorStats = "Hat Rüstungs- / RK-Werte"
+        override val baseAc = "Basis-RK"
+        override val isAcBonus = "RK-Bonus (Schild / Ring)"
+        override val addsDex = "GES addieren"
+        override val maxDexBonus = "Max. GES-Bonus"
+        override val magicAcBonus = "Mag. RK-Bonus"
+        override val minStrength = "Min. Stärke"
+        override val stealthDisadvantage = "Heimlichkeits-Nachteil"
+        override val stealthOk = "Heimlichkeit OK"
+        override val armorClass = "RK"
+        override val dexShort = "GES"
+        override val sortName = "Name"
+        override val sortCategory = "Kategorie"
+        override val sortCostAsc = "Kosten (aufsteigend)"
+        override val sortCostDesc = "Kosten (absteigend)"
+        override val sortWeight = "Gewicht"
+        override val sortRarity = "Seltenheit"
+        override val sortRecent = "Zuletzt angesehen"
+        override val deleteTitle = "Item löschen"
+        override fun deleteQuestion(name: String) = "Möchtest du '$name' wirklich löschen? Das kann nicht rückgängig gemacht werden."
+        override val noItems = "Keine Items gefunden."
+        override fun windowTitle(name: String, campaign: String) = "$name - Item ($campaign)"
     }
 }

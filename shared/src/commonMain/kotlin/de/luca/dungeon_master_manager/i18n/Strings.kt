@@ -2,6 +2,9 @@ package de.luca.dungeon_master_manager.i18n
 
 import de.luca.dungeon_master_manager.data.compendium.AbilityScaling
 import de.luca.dungeon_master_manager.data.compendium.DamageType
+import de.luca.dungeon_master_manager.data.compendium.ItemCategory
+import de.luca.dungeon_master_manager.data.compendium.ItemCurrency
+import de.luca.dungeon_master_manager.data.compendium.ItemRarity
 import de.luca.dungeon_master_manager.data.compendium.SpellSchool
 import java.util.Locale
 
@@ -34,6 +37,7 @@ interface Strings {
     val damage: DamageStrings
     val compendium: CompendiumStrings
     val spells: SpellStrings
+    val items: ItemStrings
 }
 
 interface CommonStrings {
@@ -135,6 +139,7 @@ interface ShortcutStrings {
     val openSettings: LabeledText
     val openEntities: LabeledText
     val openSpells: LabeledText
+    val openItems: LabeledText
     val newFile: LabeledText
     val saveFile: LabeledText
     val formatBold: LabeledText
@@ -895,5 +900,64 @@ interface SpellStrings {
     val deleteTitle: String
     fun deleteQuestion(name: String): String
     val noSpells: String
+    fun windowTitle(name: String, campaign: String): String
+}
+
+interface ItemStrings {
+    val items: String
+    val globalItems: String
+    val dialogTitle: String
+    val newItem: String
+    val editItem: String
+    val searchHint: String
+    fun categoryName(category: ItemCategory): String
+    fun rarityName(rarity: ItemRarity): String
+    fun currencyName(currency: ItemCurrency): String
+    val category: String
+    val subCategory: String
+    val rarity: String
+    val magical: String
+    val attunement: String
+    val attunementRequirement: String
+    val cost: String
+    val currency: String
+    val weightLb: String
+    val tags: String
+    val tagsHint: String
+    val description: String
+    val dmNotes: String
+    val dmNotesHint: String
+    val includeDmNotes: String
+    val source: String
+    val weaponStats: String
+    val enableWeaponStats: String
+    val damage: String
+    val versatileDamage: String
+    val attackBonus: String
+    val normalRange: String
+    val longRange: String
+    val properties: String
+    val armorStats: String
+    val enableArmorStats: String
+    val baseAc: String
+    val isAcBonus: String
+    val addsDex: String
+    val maxDexBonus: String
+    val magicAcBonus: String
+    val minStrength: String
+    val stealthDisadvantage: String
+    val stealthOk: String
+    val armorClass: String
+    val dexShort: String
+    val sortName: String
+    val sortCategory: String
+    val sortCostAsc: String
+    val sortCostDesc: String
+    val sortWeight: String
+    val sortRarity: String
+    val sortRecent: String
+    val deleteTitle: String
+    fun deleteQuestion(name: String): String
+    val noItems: String
     fun windowTitle(name: String, campaign: String): String
 }
