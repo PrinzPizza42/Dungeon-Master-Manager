@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -27,6 +28,7 @@ import de.luca.dungeon_master_manager.i18n.I18n
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.*
 import de.luca.dungeon_master_manager.ui.components.rememberEntityViewModel
+import de.luca.dungeon_master_manager.ui.components.smoothMouseWheelScroll
 import de.luca.dungeon_master_manager.viewmodel.ProjectLauncherViewModel
 import dungeon_master_manager.shared.generated.resources.*
 import org.jetbrains.compose.resources.imageResource
@@ -554,8 +556,17 @@ private fun LauncherFolioContent(
                 }
             }
         } else {
+            val appSettings by AppSettingsRepository.settings.collectAsState()
+            val listState = rememberLazyListState()
             LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                state = listState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .smoothMouseWheelScroll(
+                        state = listState,
+                        enabled = appSettings.isSmoothScrollingEnabled && !appSettings.isBatterySaverMode
+                    ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(projects, key = { it.path }) { project ->

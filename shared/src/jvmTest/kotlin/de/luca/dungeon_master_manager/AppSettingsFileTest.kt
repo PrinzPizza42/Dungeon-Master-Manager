@@ -74,4 +74,16 @@ class AppSettingsFileTest {
         assertTrue(settings.isBatterySaverMode)
         assertTrue(NotificationCenter.notifications.value.isEmpty())
     }
+
+    @Test
+    fun oldSettingsDefaultSmoothScrollingToTrueAndPersistFalse() {
+        file.writeText("""{ "editorFontSize": 18 }""")
+        val loaded = AppSettingsFile(file).read()
+        assertTrue(loaded.isSmoothScrollingEnabled)
+        assertTrue(NotificationCenter.notifications.value.isEmpty())
+
+        AppSettingsFile(file).write(loaded.copy(isSmoothScrollingEnabled = false))
+        val reloaded = AppSettingsFile(file).read()
+        assertFalse(reloaded.isSmoothScrollingEnabled)
+    }
 }

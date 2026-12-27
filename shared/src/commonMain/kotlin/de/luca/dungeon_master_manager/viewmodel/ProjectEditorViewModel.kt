@@ -3,6 +3,8 @@ package de.luca.dungeon_master_manager.viewmodel
 import de.luca.dungeon_master_manager.data.PdfTarget
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import de.luca.dungeon_master_manager.data.CUSTOM_IMAGE_ICON_PREFIX
+import de.luca.dungeon_master_manager.data.DEFAULT_DND_FOLDER_ICONS
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EditorTab
 import de.luca.dungeon_master_manager.data.FileExtensions
@@ -11,7 +13,10 @@ import de.luca.dungeon_master_manager.data.FileService
 import de.luca.dungeon_master_manager.data.MapData
 import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.ProjectInfo
+import de.luca.dungeon_master_manager.data.ProjectRepository
 import de.luca.dungeon_master_manager.data.quotedNames
+import de.luca.dungeon_master_manager.data.relativeFolderKey
+import de.luca.dungeon_master_manager.data.remapFolderIcons
 import de.luca.dungeon_master_manager.i18n.strings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -54,6 +59,9 @@ class ProjectEditorViewModel(
     val project: ProjectInfo,
 ) : ViewModel() {
     private val fileService = FileService()
+    private val projectRepository = ProjectRepository()
+    private val configLock = Mutex()
+    private var currentConfig = project.config
 
     /** Held while a file already has its new path on disk, but the open editors may still have the old one. */
     private val relocation = Mutex()
@@ -64,6 +72,9 @@ class ProjectEditorViewModel(
 
     private val _expandedPaths = MutableStateFlow<Set<String>>(emptySet())
     val expandedPaths: StateFlow<Set<String>> = _expandedPaths
+
+    private val _folderIcons = MutableStateFlow(project.config.folderIcons)
+    val folderIcons: StateFlow<Map<String, String>> = _folderIcons
 
     // Tabs
     private val _openTabs = MutableStateFlow<List<EditorTab>>(emptyList())
@@ -522,6 +533,104 @@ class ProjectEditorViewModel(
             .forEach { closePoppedOutTab(it.tab.filePath) }
     }
 
+    fun setFolderIcon(folderPath: String, icon: String?) {
+        val relKey = relativeFolderKey(project.path, folderPath) ?: return
+        val normalized = normalizeFolderIcon(icon)
+        viewModelScope.launch {
+            try {
+                configLock.withLock {
+                    val updatedIcons = currentConfig.folderIcons.toMutableMap()
+                    if (normalized == null) {
+                        updatedIcons.remove(relKey)
+                    } else {
+                        updatedIcons[relKey] = normalized
+                    }
+                    val updatedConfig = currentConfig.copy(folderIcons = updatedIcons)
+                    projectRepository.saveProjectConfig(project.path, updatedConfig)
+                    currentConfig = updatedConfig
+                    _folderIcons.value = updatedIcons
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                NotificationCenter.error(strings.files.folderIconNotSaved, e)
+            }
+        }
+    }
+
+    /** Assigns default D&D icons to matching top-level campaign folders that have no custom icon yet. */
+    fun applyDefaultDndFolderIcons() {
+        viewModelScope.launch {
+            try {
+                configLock.withLock {
+                    val existingTopLevel = withContext(Dispatchers.IO) {
+                        File(project.path).listFiles()
+                            ?.filter { it.isDirectory && !it.name.startsWith(".") }
+                            ?.map { it.name }
+                            ?.toSet()
+                            ?: emptySet()
+                    }
+                    val toAdd = DEFAULT_DND_FOLDER_ICONS.filterKeys { folderName ->
+                        folderName in existingTopLevel && folderName !in currentConfig.folderIcons
+                    }
+                    if (toAdd.isEmpty()) {
+                        NotificationCenter.info(strings.files.defaultIconsNoneNeeded)
+                        return@withLock
+                    }
+                    val updatedIcons = currentConfig.folderIcons + toAdd
+                    val updatedConfig = currentConfig.copy(folderIcons = updatedIcons)
+                    projectRepository.saveProjectConfig(project.path, updatedConfig)
+                    currentConfig = updatedConfig
+                    _folderIcons.value = updatedIcons
+                    NotificationCenter.success(strings.files.defaultIconsApplied(toAdd.size))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                NotificationCenter.error(strings.files.folderIconNotSaved, e)
+            }
+        }
+    }
+
+    private fun normalizeFolderIcon(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        val trimmed = raw.trim()
+        return if (trimmed.startsWith(CUSTOM_IMAGE_ICON_PREFIX)) {
+            val fileName = trimmed.removePrefix(CUSTOM_IMAGE_ICON_PREFIX).trim()
+            if (fileName.isEmpty() || '/' in fileName || '\\' in fileName) null else "$CUSTOM_IMAGE_ICON_PREFIX$fileName"
+        } else {
+            trimmed.take(8).ifEmpty { null }
+        }
+    }
+
+    private suspend fun updateFolderIconsOnRelocation(oldPath: String, newPath: String?) {
+        val oldRel = relativeFolderKey(project.path, oldPath) ?: return
+        val newRel = newPath?.let { relativeFolderKey(project.path, it) }
+        try {
+            configLock.withLock {
+                val updatedIcons = remapFolderIcons(currentConfig.folderIcons, oldRel, newRel)
+                if (updatedIcons != currentConfig.folderIcons) {
+                    val updatedConfig = currentConfig.copy(folderIcons = updatedIcons)
+                    projectRepository.saveProjectConfig(project.path, updatedConfig)
+                    currentConfig = updatedConfig
+                    _folderIcons.value = updatedIcons
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            NotificationCenter.error(strings.files.folderIconNotSaved, e)
+        }
+    }
+
+    private fun rewritePathUnder(path: String, oldRoot: String, newRoot: String): String {
+        if (!DocumentSaver.isSameOrInside(path, oldRoot)) return path
+        val normPath = File(path).absoluteFile.normalize().path
+        val normOld = File(oldRoot).absoluteFile.normalize().path
+        val normNew = File(newRoot).absoluteFile.normalize().path
+        return normNew + normPath.removePrefix(normOld)
+    }
+
     fun deleteFile(node: FileNode) {
         viewModelScope.launch {
             try {
@@ -530,7 +639,13 @@ class ProjectEditorViewModel(
 
                 val file = File(node.path)
                 val deleted = DocumentSaver.replaceOnDisk(node.path) { file.deleteRecursively() }
-                if (!deleted) NotificationCenter.error(strings.files.notFullyDeleted(node.name))
+                if (!deleted) {
+                    NotificationCenter.error(strings.files.notFullyDeleted(node.name))
+                } else if (node.isDirectory) {
+                    updateFolderIconsOnRelocation(node.path, null)
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 NotificationCenter.error(strings.files.deleteFailed, e)
             }
@@ -555,7 +670,12 @@ class ProjectEditorViewModel(
                     closeEditorsIn(node.path)
                     DocumentSaver.retarget(oldFile.path, newFile.path)
                 }
+                if (node.isDirectory) {
+                    updateFolderIconsOnRelocation(oldFile.absolutePath, newFile.absolutePath)
+                }
                 loadFileTree()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 NotificationCenter.error(strings.files.renameFailed, e)
             }
@@ -574,7 +694,11 @@ class ProjectEditorViewModel(
     fun moveInternalFile(sourceFilePath: String, targetDirPath: String) {
         viewModelScope.launch {
             val sourceFile = File(sourceFilePath)
-            if (!sourceFile.exists() || sourceFile.isDirectory) return@launch
+            if (!sourceFile.exists()) return@launch
+            if (sourceFile.isDirectory) {
+                moveDirectoryInternal(sourceFile, targetDirPath)
+                return@launch
+            }
 
             val targetDir = File(targetDirPath)
             val isSameDir = try {
@@ -660,9 +784,91 @@ class ProjectEditorViewModel(
 
                 loadFileTree()
                 expandTargetDir(targetDirPath)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 NotificationCenter.error(strings.files.moveFailed, e)
             }
+        }
+    }
+
+    private suspend fun moveDirectoryInternal(sourceDir: File, targetDirPath: String) {
+        val targetDir = File(targetDirPath)
+        val isSameDir = try {
+            sourceDir.canonicalFile.parentFile == targetDir.canonicalFile
+        } catch (_: Exception) {
+            false
+        }
+        if (isSameDir) return
+
+        val sourceCanonical = try { sourceDir.canonicalPath } catch (_: Exception) { sourceDir.absolutePath }
+        val targetCanonical = try { targetDir.canonicalPath } catch (_: Exception) { targetDir.absolutePath }
+        if (DocumentSaver.isSameOrInside(targetCanonical, sourceCanonical)) {
+            NotificationCenter.warning(strings.files.cannotMoveFolderIntoSelf)
+            return
+        }
+
+        val destination = File(targetDir, sourceDir.name)
+        if (destination.exists()) {
+            NotificationCenter.warning(strings.files.folderExists(sourceDir.name))
+            return
+        }
+
+        try {
+            val oldPath = sourceDir.absolutePath
+            val newPath = destination.absolutePath
+            relocation.withLock {
+                // Flush pending edits before moving the directory so no autosave targets the old location.
+                DocumentSaver.flushAll()
+                DocumentSaver.relocate(oldPath, newPath) {
+                    fileService.moveDirectoryOnDisk(sourceDir, destination)
+                }
+
+                val relocatedFiles = mutableListOf<Pair<String, String>>()
+
+                _openTabs.value = _openTabs.value.map { tab ->
+                    if (DocumentSaver.isSameOrInside(tab.filePath, oldPath)) {
+                        val updatedPath = rewritePathUnder(tab.filePath, oldPath, newPath)
+                        relocatedFiles.add(tab.filePath to updatedPath)
+                        tab.copy(filePath = updatedPath)
+                    } else tab
+                }
+
+                val activePath = _activeTabPath.value
+                if (activePath != null && DocumentSaver.isSameOrInside(activePath, oldPath)) {
+                    val updatedActive = rewritePathUnder(activePath, oldPath, newPath)
+                    _activeTabPath.value = updatedActive
+                    if (_activeDocument.value.isLoading) {
+                        loadFileContent(updatedActive)
+                    } else if (_activeDocument.value.path != null && DocumentSaver.isSameOrInside(_activeDocument.value.path!!, oldPath)) {
+                        _activeDocument.value = _activeDocument.value.copy(path = updatedActive)
+                    }
+                }
+
+                _poppedOutTabs.value = _poppedOutTabs.value.map { popped ->
+                    if (DocumentSaver.isSameOrInside(popped.tab.filePath, oldPath)) {
+                        val updatedPath = rewritePathUnder(popped.tab.filePath, oldPath, newPath)
+                        relocatedFiles.add(popped.tab.filePath to updatedPath)
+                        popped.copy(tab = popped.tab.copy(filePath = updatedPath))
+                    } else popped
+                }
+
+                _expandedPaths.value = _expandedPaths.value.map { expanded ->
+                    rewritePathUnder(expanded, oldPath, newPath)
+                }.toSet()
+
+                for ((oldFilePath, newFilePath) in relocatedFiles) {
+                    DocumentSaver.retarget(oldFilePath, newFilePath)
+                }
+            }
+
+            updateFolderIconsOnRelocation(oldPath, newPath)
+            loadFileTree()
+            expandTargetDir(targetDirPath)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            NotificationCenter.error(strings.files.moveFailed, e)
         }
     }
 

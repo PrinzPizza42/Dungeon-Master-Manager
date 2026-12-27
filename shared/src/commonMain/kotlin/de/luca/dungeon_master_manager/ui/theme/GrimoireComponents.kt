@@ -75,8 +75,11 @@ fun GrimoireCard(
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val appSettings by AppSettingsRepository.settings.collectAsState()
-    val isBatterySaver = appSettings.isBatterySaverMode
+    val isBatterySaver = if (texture != null) {
+        AppSettingsRepository.settings.collectAsState().value.isBatterySaverMode
+    } else {
+        false
+    }
 
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()

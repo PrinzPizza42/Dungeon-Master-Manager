@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,12 +26,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.FightMarker
 import de.luca.dungeon_master_manager.data.PreparedEncounter
 import de.luca.dungeon_master_manager.data.SavedTeam
 import de.luca.dungeon_master_manager.data.memberText
 import de.luca.dungeon_master_manager.data.woundText
 import de.luca.dungeon_master_manager.i18n.strings
+import de.luca.dungeon_master_manager.ui.components.smoothMouseWheelScroll
 import de.luca.dungeon_master_manager.ui.pdf.ConfirmButton
 import de.luca.dungeon_master_manager.ui.pdf.ToolbarButton
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
@@ -67,6 +70,11 @@ internal fun FighterPool(
 ) {
     var query by remember { mutableStateOf("") }
     var selectedType by remember { mutableStateOf<String?>(null) }
+    val appSettings by AppSettingsRepository.settings.collectAsState()
+    val smoothScrollEnabled = appSettings.isSmoothScrollingEnabled && !appSettings.isBatterySaverMode
+    val fightersListState = rememberLazyListState()
+    val preparedListState = rememberLazyListState()
+    val teamsListState = rememberLazyListState()
 
     DisposableEffect(drag) {
         onDispose { drag.targets.remove(TeamDrag.POOL) }
@@ -164,7 +172,11 @@ internal fun FighterPool(
                     }
                 } else {
                     LazyColumn(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        state = fightersListState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .smoothMouseWheelScroll(fightersListState, enabled = smoothScrollEnabled),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         shown.groupBy { it.entity.type }.forEach { (type, ofType) ->
@@ -196,7 +208,11 @@ internal fun FighterPool(
                     }
                 } else {
                     LazyColumn(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        state = preparedListState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .smoothMouseWheelScroll(preparedListState, enabled = smoothScrollEnabled),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         items(prepared, key = { "prepared/${it.id}" }) { encounter ->
@@ -231,7 +247,11 @@ internal fun FighterPool(
                     }
                 } else {
                     LazyColumn(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        state = teamsListState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .smoothMouseWheelScroll(teamsListState, enabled = smoothScrollEnabled),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         items(savedTeams, key = { "team/${it.name}" }) { team ->

@@ -1,12 +1,14 @@
 package de.luca.dungeon_master_manager.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -31,6 +33,7 @@ import de.luca.dungeon_master_manager.i18n.shortcutLabel
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.EditorFontSizeControl
 import de.luca.dungeon_master_manager.ui.components.GrimoireShortcutDisplay
+import de.luca.dungeon_master_manager.ui.components.smoothMouseWheelScroll
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
@@ -113,10 +116,13 @@ fun SettingsDialog(
             borderColor = GrimoireColors.BorderBronze,
             containerColor = GrimoireColors.SurfaceCard
         ) {
+            val scrollState = rememberScrollState()
+            val smoothScrollEnabled = settings.isSmoothScrollingEnabled && !settings.isBatterySaverMode
             Column(
                 modifier = Modifier
                     .padding(24.dp)
-                    .verticalScroll(rememberScrollState())
+                    .smoothMouseWheelScroll(scrollState, enabled = smoothScrollEnabled)
+                    .verticalScroll(scrollState)
             ) {
                 // Header
                 Row(
@@ -199,6 +205,53 @@ fun SettingsDialog(
                             checkedTrackColor = GrimoireColors.GoldContainer,
                             uncheckedThumbColor = GrimoireColors.ParchmentDim,
                             uncheckedTrackColor = GrimoireColors.Surface
+                        )
+                    )
+                }
+
+                Spacer(Modifier.height(16.dp))
+                GrimoireDivider(showDiamond = false, color = GrimoireColors.BorderBronzeSubtle)
+                Spacer(Modifier.height(16.dp))
+
+                // Setting: Smooth Scrolling
+                val smoothToggleEnabled = !settings.isBatterySaverMode
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                        Text(
+                            text = strings.settings.smoothScrolling,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (smoothToggleEnabled) GrimoireColors.ParchmentLight else GrimoireColors.ParchmentMuted,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = strings.settings.smoothScrollingHint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (smoothToggleEnabled) GrimoireColors.ParchmentMuted else GrimoireColors.ParchmentDim
+                        )
+                    }
+
+                    Switch(
+                        checked = settings.isSmoothScrollingEnabled && smoothToggleEnabled,
+                        enabled = smoothToggleEnabled,
+                        onCheckedChange = { isChecked ->
+                            scope.launch {
+                                AppSettingsRepository.setSmoothScrollingEnabled(isChecked)
+                            }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = GrimoireColors.GoldPrimary,
+                            checkedTrackColor = GrimoireColors.GoldContainer,
+                            uncheckedThumbColor = GrimoireColors.ParchmentDim,
+                            uncheckedTrackColor = GrimoireColors.Surface,
+                            disabledCheckedThumbColor = GrimoireColors.ParchmentDim,
+                            disabledCheckedTrackColor = GrimoireColors.SurfaceLow,
+                            disabledUncheckedThumbColor = GrimoireColors.ParchmentDim.copy(alpha = 0.6f),
+                            disabledUncheckedTrackColor = GrimoireColors.SurfaceLow,
                         )
                     )
                 }
@@ -432,6 +485,10 @@ fun SettingsDialog(
                     }
                 }
             }
+            VerticalScrollbar(
+                adapter = rememberScrollbarAdapter(scrollState),
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+            )
         }
     }
 

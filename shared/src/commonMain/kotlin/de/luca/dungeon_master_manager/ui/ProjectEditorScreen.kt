@@ -67,11 +67,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import de.luca.dungeon_master_manager.data.NewItemMode
+import de.luca.dungeon_master_manager.data.relativeFolderKey
 import de.luca.dungeon_master_manager.data.startFight
 import de.luca.dungeon_master_manager.data.withSheetValues
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.ExplorerResizeHandle
 import de.luca.dungeon_master_manager.ui.components.collectAllFolderOptions
+import de.luca.dungeon_master_manager.ui.components.smoothMouseWheelScroll
 import kotlin.math.roundToInt
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
@@ -102,6 +104,7 @@ fun ProjectEditorScreen(
 ) {
     val fileTree by viewModel.fileTree.collectAsState()
     val expandedPaths by viewModel.expandedPaths.collectAsState()
+    val folderIcons by viewModel.folderIcons.collectAsState()
     val openTabs by viewModel.openTabs.collectAsState()
     val activeTabPath by viewModel.activeTabPath.collectAsState()
     val activeDocument by viewModel.activeDocument.collectAsState()
@@ -371,6 +374,7 @@ fun ProjectEditorScreen(
                     EditorSidebar(
                         fileTree = fileTree,
                         expandedPaths = expandedPaths,
+                        folderIcons = folderIcons,
                         activeFilePath = activeTabPath,
                         projectPath = viewModel.project.path,
                         onNodeClick = { viewModel.openFile(it) },
@@ -379,6 +383,8 @@ fun ProjectEditorScreen(
                         onRenameFile = { node, newName -> viewModel.renameFile(node, newName) },
                         onMoveFile = { node, folder -> viewModel.moveFile(node, folder) },
                         onDeleteFile = { node -> viewModel.deleteFile(node) },
+                        onSetFolderIcon = { node, icon -> viewModel.setFolderIcon(node.path, icon) },
+                        onApplyDefaultDndFolderIcons = { viewModel.applyDefaultDndFolderIcons() },
                         onPopOutClick = { node -> viewModel.openAsWindow(node) },
                         onExternalFilesDropped = { files, targetDir -> viewModel.importExternalFiles(files, targetDir) },
                         onInternalFileMoved = { sourcePath, targetDir -> viewModel.moveInternalFile(sourcePath, targetDir) },
@@ -392,6 +398,7 @@ fun ProjectEditorScreen(
                         onOpenSearch = { viewModel.openFileSearch() },
                         searchShortcut = searchShortcut,
                         triggerNewFileDialog = triggerNewFileDialog,
+                        smoothScrollEnabled = settings.isSmoothScrollingEnabled && !settings.isBatterySaverMode,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
 
@@ -875,6 +882,7 @@ private fun SidebarButton(text: String, onClick: () -> Unit, modifier: Modifier 
 private fun EditorSidebar(
     fileTree: de.luca.dungeon_master_manager.data.FileNode?,
     expandedPaths: Set<String>,
+    folderIcons: Map<String, String> = emptyMap(),
     activeFilePath: String?,
     projectPath: String,
     onNodeClick: (de.luca.dungeon_master_manager.data.FileNode) -> Unit,
@@ -883,6 +891,8 @@ private fun EditorSidebar(
     onRenameFile: (de.luca.dungeon_master_manager.data.FileNode, String) -> Unit,
     onMoveFile: (de.luca.dungeon_master_manager.data.FileNode, String) -> Unit,
     onDeleteFile: (de.luca.dungeon_master_manager.data.FileNode) -> Unit,
+    onSetFolderIcon: (de.luca.dungeon_master_manager.data.FileNode, String?) -> Unit = { _, _ -> },
+    onApplyDefaultDndFolderIcons: () -> Unit = {},
     onPopOutClick: (de.luca.dungeon_master_manager.data.FileNode) -> Unit,
     onExternalFilesDropped: (List<File>, String) -> Unit,
     onInternalFileMoved: (String, String) -> Unit,
@@ -894,6 +904,7 @@ private fun EditorSidebar(
     onOpenSearch: () -> Unit = {},
     searchShortcut: String = "Ctrl+F",
     triggerNewFileDialog: Int = 0,
+    smoothScrollEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     var showNewFileDialog by remember { mutableStateOf(false) }
@@ -902,6 +913,7 @@ private fun EditorSidebar(
     var fileToRename by remember { mutableStateOf<de.luca.dungeon_master_manager.data.FileNode?>(null) }
     var fileToMove by remember { mutableStateOf<de.luca.dungeon_master_manager.data.FileNode?>(null) }
     var fileToDelete by remember { mutableStateOf<de.luca.dungeon_master_manager.data.FileNode?>(null) }
+    var folderForIconPicker by remember { mutableStateOf<de.luca.dungeon_master_manager.data.FileNode?>(null) }
 
     LaunchedEffect(triggerNewFileDialog) {
         if (triggerNewFileDialog > 0) {
@@ -1114,12 +1126,16 @@ private fun EditorSidebar(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .smoothMouseWheelScroll(scrollState, enabled = smoothScrollEnabled)
                             .verticalScroll(scrollState)
                     ) {
                         FileTreeView(
                             rootNode = fileTree,
                             expandedPaths = expandedPaths,
                             activeFilePath = activeFilePath,
+                            folderIcons = folderIcons,
+                            projectRootPath = projectPath,
+                            onChangeFolderIconClick = { folderForIconPicker = it },
                             hoveredDropFolderPath = hoveredDropFolderPath,
                             onDropTargetHoverChange = { folder, isEntered ->
                                 if (isEntered) {
@@ -1168,6 +1184,11 @@ private fun EditorSidebar(
                             },
                         )
                     }
+
+                    VerticalScrollbar(
+                        adapter = rememberScrollbarAdapter(scrollState),
+                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+                    )
 
                     if (isRootHovered) {
                         Surface(
@@ -1499,9 +1520,20 @@ private fun EditorSidebar(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             OutlinedTextField(
-                                value = if (selectedFolder.isNotBlank()) "📁  $selectedFolder" else "📦  (${strings.common.projectRoot})",
+                                value = if (selectedFolder.isNotBlank()) selectedFolder else "(${strings.common.projectRoot})",
                                 onValueChange = {},
                                 readOnly = true,
+                                leadingIcon = {
+                                    if (selectedFolder.isNotBlank()) {
+                                        FolderIconBadge(
+                                            iconValue = folderIcons[selectedFolder],
+                                            isExpanded = false,
+                                            size = 16.dp
+                                        )
+                                    } else {
+                                        Text("📦", fontSize = 16.sp)
+                                    }
+                                },
                                 trailingIcon = {
                                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedFolderDropdown)
                                 },
@@ -1527,7 +1559,15 @@ private fun EditorSidebar(
                                     val isSelected = option.relativePath == selectedFolder
                                     DropdownMenuItem(
                                         leadingIcon = {
-                                            Text(if (option.depth == 0) "📦" else "📁", fontSize = 16.sp)
+                                            if (option.depth == 0) {
+                                                Text("📦", fontSize = 16.sp)
+                                            } else {
+                                                FolderIconBadge(
+                                                    iconValue = folderIcons[option.relativePath],
+                                                    isExpanded = false,
+                                                    size = 16.dp
+                                                )
+                                            }
                                         },
                                         text = {
                                             Row(
@@ -1655,11 +1695,21 @@ private fun EditorSidebar(
             onDismissRequest = { fileToRename = null },
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (isDirectory) "📁" else (FileExtensions.CREATABLE_FILE_TYPES.firstOrNull { it.extension == extension }?.icon ?: "📄"),
-                        fontSize = 20.sp,
-                        modifier = Modifier.padding(end = 8.dp)
-                    )
+                    if (isDirectory) {
+                        val renameIcon = relativeFolderKey(projectPath, targetNode.path)?.let { folderIcons[it] }
+                        FolderIconBadge(
+                            iconValue = renameIcon,
+                            isExpanded = false,
+                            size = 20.dp,
+                            modifier = Modifier.padding(end = 8.dp)
+                        )
+                    } else {
+                        Text(
+                            FileExtensions.CREATABLE_FILE_TYPES.firstOrNull { it.extension == extension }?.icon ?: "📄",
+                            fontSize = 20.sp,
+                            modifier = Modifier.padding(end = 8.dp)
+                        )
+                    }
                     Text(
                         if (isDirectory) strings.files.renameFolder else strings.files.renameFile,
                         style = MaterialTheme.typography.titleLarge,
@@ -1736,26 +1786,46 @@ private fun EditorSidebar(
     }
 
     if (fileToMove != null && fileTree != null) {
-        val folderOptions = remember(fileTree, projectPath) {
-            collectAllFolderOptions(fileTree, projectPath)
+        val movingNode = fileToMove!!
+        val folderOptions = remember(fileTree, projectPath, movingNode) {
+            val allOptions = collectAllFolderOptions(fileTree, projectPath)
+            if (!movingNode.isDirectory) {
+                allOptions
+            } else {
+                val movingRel = relativeFolderKey(projectPath, movingNode.path)
+                if (movingRel == null) {
+                    allOptions
+                } else {
+                    allOptions.filterNot { option ->
+                        option.relativePath == movingRel || option.relativePath.startsWith("$movingRel/")
+                    }
+                }
+            }
         }
-        var selectedFolder by remember {
+        var selectedFolder by remember(movingNode, folderOptions) {
             mutableStateOf(folderOptions.firstOrNull { it.relativePath.isNotEmpty() }?.relativePath ?: "")
         }
         AlertDialog(
             onDismissRequest = { fileToMove = null },
-            title = { Text(strings.files.moveFile, style = MaterialTheme.typography.titleLarge, color = GrimoireColors.GoldPrimary) },
+            title = {
+                Text(
+                    if (movingNode.isDirectory) strings.files.moveFolder else strings.files.moveFile,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = GrimoireColors.GoldPrimary
+                )
+            },
             containerColor = GrimoireColors.SurfaceCard,
             shape = RoundedCornerShape(8.dp),
             text = {
                 Column {
-                    Text(strings.files.moveTo(fileToMove!!.name), color = GrimoireColors.ParchmentLight)
+                    Text(strings.files.moveTo(movingNode.name), color = GrimoireColors.ParchmentLight)
                     Spacer(Modifier.height(8.dp))
                     val scrollState = rememberScrollState()
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 220.dp)
+                            .smoothMouseWheelScroll(scrollState, enabled = smoothScrollEnabled)
                             .verticalScroll(scrollState)
                     ) {
                         folderOptions.forEach { option ->
@@ -1783,11 +1853,25 @@ private fun EditorSidebar(
                                     if (option.depth > 0) {
                                         Text("↳ ", color = GrimoireColors.BorderBronze, fontSize = 12.sp)
                                     }
-                                    Text(
-                                        if (option.depth == 0) "📦 (${strings.common.projectRoot})" else "📁 ${option.displayName}",
-                                        color = if (isSelected) GrimoireColors.GoldBright else GrimoireColors.ParchmentLight,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                    )
+                                    if (option.depth == 0) {
+                                        Text(
+                                            "📦 (${strings.common.projectRoot})",
+                                            color = if (isSelected) GrimoireColors.GoldBright else GrimoireColors.ParchmentLight,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    } else {
+                                        FolderIconBadge(
+                                            iconValue = folderIcons[option.relativePath],
+                                            isExpanded = false,
+                                            size = 15.dp,
+                                            modifier = Modifier.padding(end = 6.dp)
+                                        )
+                                        Text(
+                                            option.displayName,
+                                            color = if (isSelected) GrimoireColors.GoldBright else GrimoireColors.ParchmentLight,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1797,7 +1881,7 @@ private fun EditorSidebar(
             confirmButton = {
                 Button(
                     onClick = {
-                        onMoveFile(fileToMove!!, selectedFolder)
+                        onMoveFile(movingNode, selectedFolder)
                         fileToMove = null
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -1811,6 +1895,18 @@ private fun EditorSidebar(
                     Text(strings.common.cancel, color = GrimoireColors.ParchmentMuted) 
                 }
             }
+        )
+    }
+
+    if (folderForIconPicker != null) {
+        val targetFolder = folderForIconPicker!!
+        val currentIcon = relativeFolderKey(projectPath, targetFolder.path)?.let { folderIcons[it] }
+        FolderIconPickerDialog(
+            folderName = targetFolder.name,
+            currentIcon = currentIcon,
+            onSave = { icon -> onSetFolderIcon(targetFolder, icon) },
+            onApplyDndDefaults = onApplyDefaultDndFolderIcons,
+            onDismiss = { folderForIconPicker = null },
         )
     }
 

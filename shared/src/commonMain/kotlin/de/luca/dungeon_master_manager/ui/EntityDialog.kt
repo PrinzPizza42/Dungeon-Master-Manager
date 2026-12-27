@@ -1,20 +1,25 @@
 package de.luca.dungeon_master_manager.ui
 
 import de.luca.dungeon_master_manager.ui.fight.FIGHTER_TYPES
+import de.luca.dungeon_master_manager.ui.fight.TypeFilterChip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,6 +49,7 @@ import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.woundText
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.rememberEntityImage
+import de.luca.dungeon_master_manager.ui.components.smoothMouseWheelScroll
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
@@ -58,7 +64,24 @@ enum class EntityViewMode {
     LIST, GRID
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val ENTITY_FILTER_TYPES = listOf("NPC", "PC", "Place", "Item", "Monster")
+
+internal fun filterEntities(
+    entities: List<Entity>,
+    query: String,
+    selectedType: String?,
+): List<Entity> {
+    val trimmed = query.trim()
+    return entities.filter { entity ->
+        val matchesType = selectedType == null || entity.type == selectedType
+        if (!matchesType) return@filter false
+        if (trimmed.isEmpty()) return@filter true
+        entity.name.contains(trimmed, ignoreCase = true) ||
+            (entity.notesFilePath?.contains(trimmed, ignoreCase = true) == true)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun EntityManagerDialog(
     viewModel: EntityViewModel,
@@ -81,6 +104,8 @@ fun EntityManagerDialog(
     }
 
     var selectedTab by remember { mutableStateOf(if (isGlobalOnly) 1 else 0) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedType by remember { mutableStateOf<String?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var entityToEdit by remember { mutableStateOf<Entity?>(null) }
     var entityToDelete by remember { mutableStateOf<Entity?>(null) }
@@ -187,10 +212,73 @@ fun EntityManagerDialog(
 
                 GrimoireDivider()
 
+                // Search & Type Filter Bar
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(GrimoireColors.SurfaceLow)
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text(strings.entities.searchHint, color = GrimoireColors.ParchmentDim) },
+                        singleLine = true,
+                        trailingIcon = if (searchQuery.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = strings.common.clear,
+                                        tint = GrimoireColors.ParchmentMuted
+                                    )
+                                }
+                            }
+                        } else null,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = GrimoireColors.GoldPrimary,
+                            unfocusedBorderColor = GrimoireColors.BorderBronze,
+                            focusedTextColor = GrimoireColors.ParchmentLight,
+                            unfocusedTextColor = GrimoireColors.ParchmentLight,
+                            cursorColor = GrimoireColors.GoldPrimary,
+                        )
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TypeFilterChip(
+                            label = strings.finder.all,
+                            selected = selectedType == null,
+                            onClick = { selectedType = null }
+                        )
+                        ENTITY_FILTER_TYPES.forEach { type ->
+                            TypeFilterChip(
+                                label = strings.entities.typeName(type),
+                                selected = selectedType == type,
+                                onClick = { selectedType = type }
+                            )
+                        }
+                    }
+                }
+
+                GrimoireDivider()
+
                 // Content
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     val entitiesToShow = if (selectedTab == 0) projectEntities else globalEntities
                     val isShowingGlobal = selectedTab == 1
+                    val filteredEntities = remember(entitiesToShow, searchQuery, selectedType) {
+                        filterEntities(entitiesToShow, searchQuery, selectedType)
+                    }
+                    val grouped = remember(filteredEntities) {
+                        filteredEntities.groupBy { it.type }
+                    }
+                    val smoothScrollEnabled = appSettings.isSmoothScrollingEnabled && !appSettings.isBatterySaverMode
+                    val listState = rememberLazyListState()
+                    val gridState = rememberLazyGridState()
 
                     if (entitiesToShow.isEmpty()) {
                         Text(
@@ -198,12 +286,23 @@ fun EntityManagerDialog(
                             modifier = Modifier.align(Alignment.Center),
                             color = GrimoireColors.ParchmentMuted
                         )
+                    } else if (filteredEntities.isEmpty()) {
+                        Text(
+                            strings.entities.noMatchingEntities,
+                            modifier = Modifier.align(Alignment.Center),
+                            color = GrimoireColors.ParchmentMuted
+                        )
                     } else {
-                        val grouped = entitiesToShow.groupBy { it.type }
                         if (viewMode == EntityViewMode.LIST) {
-                            LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .smoothMouseWheelScroll(listState, enabled = smoothScrollEnabled)
+                                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                            ) {
                                 grouped.forEach { (type, entities) ->
-                                    item {
+                                    item(key = "header_$type", contentType = "header") {
                                         Text(
                                             text = strings.entities.typeName(type).uppercase(),
                                             style = MaterialTheme.typography.titleSmall,
@@ -213,7 +312,7 @@ fun EntityManagerDialog(
                                             modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)
                                         )
                                     }
-                                    items(entities, key = { it.id }) { entity ->
+                                    items(entities, key = { it.id }, contentType = { "entity" }) { entity ->
                                         EntityRow(
                                             entity = entity,
                                             isGlobal = isShowingGlobal,
@@ -236,15 +335,23 @@ fun EntityManagerDialog(
                                     }
                                 }
                             }
+                            VerticalScrollbar(
+                                adapter = rememberScrollbarAdapter(listState),
+                                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+                            )
                         } else {
                             LazyVerticalGrid(
+                                state = gridState,
                                 columns = GridCells.Adaptive(minSize = 175.dp),
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .smoothMouseWheelScroll(gridState, enabled = smoothScrollEnabled)
+                                    .padding(horizontal = 20.dp, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 grouped.forEach { (type, entities) ->
-                                    item(span = { GridItemSpan(maxLineSpan) }) {
+                                    item(key = "header_$type", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                                         Text(
                                             text = strings.entities.typeName(type).uppercase(),
                                             style = MaterialTheme.typography.titleSmall,
@@ -254,7 +361,7 @@ fun EntityManagerDialog(
                                             modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)
                                         )
                                     }
-                                    items(entities, key = { it.id }) { entity ->
+                                    items(entities, key = { it.id }, contentType = { "entity" }) { entity ->
                                         EntityGridCard(
                                             entity = entity,
                                             isGlobal = isShowingGlobal,
@@ -277,6 +384,10 @@ fun EntityManagerDialog(
                                     }
                                 }
                             }
+                            VerticalScrollbar(
+                                adapter = rememberScrollbarAdapter(gridState),
+                                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+                            )
                         }
                     }
                 }
@@ -469,7 +580,7 @@ private fun EntityGridCard(
     val imageFile = remember(entity.imageFilePath, isGlobal) {
         viewModel.resolveEntityImageFile(entity.imageFilePath, isGlobal)
     }
-    val imageBitmap = rememberEntityImage(imageFile, maxDimension = 512)
+    val imageBitmap = rememberEntityImage(imageFile, maxDimension = 256)
 
     val cardClickAction: () -> Unit = onOpen ?: { onEdit(entity) }
 
