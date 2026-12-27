@@ -132,4 +132,42 @@ class SpellViewModel(private val projectPath: String?) : ViewModel() {
             dbFor(isGlobal).spellQueries.updateLastViewed(now, id)
         }
     }
+
+    fun importSpells(
+        records: List<SpellRecord>,
+        isGlobal: Boolean,
+        strategy: ImportConflictStrategy,
+    ) {
+        launchWrite(strings.compendium.importTitle) {
+            val db = dbFor(isGlobal)
+            var inserted = 0
+            var updated = 0
+            var skipped = 0
+            db.transaction {
+                val existingByName = db.spellQueries.selectAll().executeAsList()
+                    .associateBy { normalizeForSearch(it.name) }
+                for (rec in records) {
+                    val key = normalizeForSearch(rec.name)
+                    val existing = existingByName[key]
+                    if (existing != null) {
+                        when (strategy) {
+                            ImportConflictStrategy.SKIP -> skipped++
+                            ImportConflictStrategy.OVERWRITE -> {
+                                db.updateSpellRecord(rec.copy(id = existing.id))
+                                updated++
+                            }
+                            ImportConflictStrategy.KEEP_BOTH -> {
+                                db.insertSpellRecord(rec.copy(id = UUID.randomUUID().toString()))
+                                inserted++
+                            }
+                        }
+                    } else {
+                        db.insertSpellRecord(rec.copy(id = rec.id.ifBlank { UUID.randomUUID().toString() }))
+                        inserted++
+                    }
+                }
+            }
+            NotificationCenter.success(strings.compendium.importDone(inserted, updated, skipped))
+        }
+    }
 }

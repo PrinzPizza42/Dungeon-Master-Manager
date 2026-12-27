@@ -110,8 +110,9 @@ fun SpellManagerDialog(
     var pendingDelete by remember { mutableStateOf<SpellEntry?>(null) }
     var exportEntries by remember { mutableStateOf<List<SpellEntry>?>(null) }
     var detailPopupEntry by remember { mutableStateOf<SpellEntry?>(null) }
+    var showImportDialog by remember { mutableStateOf(false) }
 
-    val anySubDialogOpen = showCreateEditor || editingEntry != null || pendingDelete != null || exportEntries != null || detailPopupEntry != null
+    val anySubDialogOpen = showCreateEditor || editingEntry != null || pendingDelete != null || exportEntries != null || detailPopupEntry != null || showImportDialog
     val viewMode = settings.spellViewMode
     val searchFocus = remember { FocusRequester() }
 
@@ -222,6 +223,17 @@ fun SpellManagerDialog(
                                 fontWeight = FontWeight.SemiBold,
                             )
                         }
+                    }
+
+                    OutlinedButton(
+                        onClick = { showImportDialog = true },
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = GrimoireColors.ParchmentLight,
+                            disabledContentColor = GrimoireColors.ParchmentDim,
+                        ),
+                        border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
+                    ) {
+                        Text(cs.importButton, color = GrimoireColors.ParchmentLight, fontSize = 12.sp)
                     }
 
                     Button(
@@ -777,6 +789,23 @@ fun SpellManagerDialog(
             suggestedFileBaseName = if (entriesToExport.size == 1) entriesToExport.first().spell.name else "spells",
             jsonProvider = { exportSpellsToJson(entriesToExport.map { it.spell }) },
             onDismiss = { exportEntries = null },
+        )
+    }
+
+    if (showImportDialog) {
+        CompendiumImportDialog(
+            title = "${cs.importTitle}: ${ss.spells}",
+            initialIsGlobal = isGlobalOnly,
+            allowScopeChange = !isGlobalOnly && projectPath != null,
+            existingNamesForScope = { isGlob ->
+                (if (isGlob) globalSpells else projectSpells).map { it.name }.toSet()
+            },
+            parser = { raw, existing -> CompendiumImporter.parseSpells(raw, existing) },
+            itemLabel = { it.name },
+            onImport = { records, toGlobal, strategy ->
+                spellVm.importSpells(records, toGlobal, strategy)
+            },
+            onDismiss = { showImportDialog = false },
         )
     }
 }

@@ -909,6 +909,20 @@ object EnglishStrings : Strings {
         override val export = "Export"
         override val noMatches = "No matching entries found."
         override val sortLabel = "Sort"
+        override val importButton = "Import…"
+        override val importTitle = "Import"
+        override val importPasteHint = "Paste JSON or {...} text lines here..."
+        override val importChooseFile = "Load file..."
+        override val importConfirm = "Import"
+        override val importStrategySkip = "Skip duplicates"
+        override val importStrategyOverwrite = "Overwrite duplicates"
+        override val importStrategyKeepBoth = "Keep both"
+        override fun importPreviewSummary(valid: Int, duplicates: Int, errors: Int) =
+            "Valid: $valid · Duplicates: $duplicates · Errors: $errors"
+        override fun importDone(inserted: Int, updated: Int, skipped: Int) =
+            "Imported: $inserted · Updated: $updated · Skipped: $skipped"
+        override val createAsEntity = "Create as Entity"
+        override fun entityCreatedFromItem(name: String) = "Created campaign entity '$name'."
     }
 
     override val spells = object : SpellStrings {

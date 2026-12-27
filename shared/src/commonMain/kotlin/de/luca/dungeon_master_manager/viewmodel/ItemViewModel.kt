@@ -131,4 +131,42 @@ class ItemViewModel(private val projectPath: String?) : ViewModel() {
             dbFor(isGlobal).itemQueries.updateLastViewed(now, id)
         }
     }
+
+    fun importItems(
+        records: List<ItemRecord>,
+        isGlobal: Boolean,
+        strategy: ImportConflictStrategy,
+    ) {
+        launchWrite(strings.compendium.importTitle) {
+            val db = dbFor(isGlobal)
+            var inserted = 0
+            var updated = 0
+            var skipped = 0
+            db.transaction {
+                val existingByName = db.itemQueries.selectAll().executeAsList()
+                    .associateBy { normalizeForSearch(it.name) }
+                for (rec in records) {
+                    val key = normalizeForSearch(rec.name)
+                    val existing = existingByName[key]
+                    if (existing != null) {
+                        when (strategy) {
+                            ImportConflictStrategy.SKIP -> skipped++
+                            ImportConflictStrategy.OVERWRITE -> {
+                                db.updateItemRecord(rec.copy(id = existing.id))
+                                updated++
+                            }
+                            ImportConflictStrategy.KEEP_BOTH -> {
+                                db.insertItemRecord(rec.copy(id = UUID.randomUUID().toString()))
+                                inserted++
+                            }
+                        }
+                    } else {
+                        db.insertItemRecord(rec.copy(id = rec.id.ifBlank { UUID.randomUUID().toString() }))
+                        inserted++
+                    }
+                }
+            }
+            NotificationCenter.success(strings.compendium.importDone(inserted, updated, skipped))
+        }
+    }
 }

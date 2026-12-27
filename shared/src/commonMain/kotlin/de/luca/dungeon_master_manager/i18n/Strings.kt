@@ -859,6 +859,18 @@ interface CompendiumStrings {
     val export: String
     val noMatches: String
     val sortLabel: String
+    val importButton: String
+    val importTitle: String
+    val importPasteHint: String
+    val importChooseFile: String
+    val importConfirm: String
+    val importStrategySkip: String
+    val importStrategyOverwrite: String
+    val importStrategyKeepBoth: String
+    fun importPreviewSummary(valid: Int, duplicates: Int, errors: Int): String
+    fun importDone(inserted: Int, updated: Int, skipped: Int): String
+    val createAsEntity: String
+    fun entityCreatedFromItem(name: String): String
 }
 
 interface SpellStrings {

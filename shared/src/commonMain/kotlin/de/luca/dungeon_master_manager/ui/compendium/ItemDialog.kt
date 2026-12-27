@@ -101,8 +101,9 @@ fun ItemManagerDialog(
     var pendingDelete by remember { mutableStateOf<ItemEntry?>(null) }
     var exportEntries by remember { mutableStateOf<List<ItemEntry>?>(null) }
     var detailPopupEntry by remember { mutableStateOf<ItemEntry?>(null) }
+    var showImportDialog by remember { mutableStateOf(false) }
 
-    val anySubDialogOpen = showCreateEditor || editingEntry != null || pendingDelete != null || exportEntries != null || detailPopupEntry != null
+    val anySubDialogOpen = showCreateEditor || editingEntry != null || pendingDelete != null || exportEntries != null || detailPopupEntry != null || showImportDialog
     val viewMode = settings.itemViewMode
     val searchFocus = remember { FocusRequester() }
 
@@ -201,6 +202,17 @@ fun ItemManagerDialog(
                         ) {
                             Text(cs.exportSelected(multiSelectedKeys.size), color = GrimoireColors.Background, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
+                    }
+
+                    OutlinedButton(
+                        onClick = { showImportDialog = true },
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = GrimoireColors.ParchmentLight,
+                            disabledContentColor = GrimoireColors.ParchmentDim,
+                        ),
+                        border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
+                    ) {
+                        Text(cs.importButton, color = GrimoireColors.ParchmentLight, fontSize = 12.sp)
                     }
 
                     Button(
@@ -703,6 +715,23 @@ fun ItemManagerDialog(
                     )
                 }
             },
+        )
+    }
+
+    if (showImportDialog) {
+        CompendiumImportDialog(
+            title = "${cs.importTitle}: ${its.items}",
+            initialIsGlobal = isGlobalOnly,
+            allowScopeChange = !isGlobalOnly && projectPath != null,
+            existingNamesForScope = { isGlob ->
+                (if (isGlob) globalItems else projectItems).map { it.name }.toSet()
+            },
+            parser = { raw, existing -> CompendiumImporter.parseItems(raw, existing) },
+            itemLabel = { it.name },
+            onImport = { records, toGlobal, strategy ->
+                itemVm.importItems(records, toGlobal, strategy)
+            },
+            onDismiss = { showImportDialog = false },
         )
     }
 }
