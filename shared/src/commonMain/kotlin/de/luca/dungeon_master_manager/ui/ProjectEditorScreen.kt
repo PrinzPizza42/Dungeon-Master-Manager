@@ -181,6 +181,7 @@ fun ProjectEditorScreen(
     var showEntityDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var fightRequest by remember { mutableStateOf<FightRequest?>(null) }
+    var pendingPdfCreateEntity by remember { mutableStateOf<Pair<String, (String, String) -> Unit>?>(null) }
 
     if (window != null) {
         DisposableEffect(
@@ -453,6 +454,9 @@ fun ProjectEditorScreen(
                             entities = entities,
                             projectPath = viewModel.project.path,
                             targetMapMarkerId = targetMapMarkerId,
+                            onCreateEntity = { initialName, onCreated ->
+                                pendingPdfCreateEntity = initialName to onCreated
+                            },
                             onMarkerFocused = { viewModel.clearTargetMapMarkerId() },
                             targetMapNote = targetMapNote,
                             onMapNoteFocused = { viewModel.clearTargetMapNote() },
@@ -587,6 +591,28 @@ fun ProjectEditorScreen(
             onDismiss = { showEntityDialog = false },
             projectPath = viewModel.project.path,
             onOpenEntityPopout = onOpenEntityPopout
+        )
+    }
+
+    pendingPdfCreateEntity?.let { (initialName, onCreated) ->
+        CreateEntityDialog(
+            isGlobal = false,
+            viewModel = entityViewModel,
+            initialName = initialName,
+            onDismiss = { pendingPdfCreateEntity = null },
+            onCreate = { name, type, color, notesPath, imagePath, combat ->
+                val newId = entityViewModel.addEntityReturningId(
+                    isGlobal = false,
+                    name = name,
+                    type = type,
+                    color = color,
+                    notesFilePath = notesPath.ifBlank { null },
+                    imageFilePath = imagePath,
+                    combat = combat
+                )
+                pendingPdfCreateEntity = null
+                onCreated(newId, name)
+            }
         )
     }
 
@@ -796,6 +822,8 @@ fun StandaloneFileEditorWindow(
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var fightRequest by remember { mutableStateOf<FightRequest?>(null) }
+    val entityViewModel = rememberEntityViewModel(projectPath, null)
+    var pendingPdfCreateEntity by remember { mutableStateOf<Pair<String, (String, String) -> Unit>?>(null) }
     val isEditable = FileExtensions.isEditableText(tab.extension)
     
     LaunchedEffect(tab.filePath) {
@@ -834,6 +862,9 @@ fun StandaloneFileEditorWindow(
             projectPath = projectPath,
             pdfTarget = pdfTarget,
             onPdfTargetShown = onPdfTargetShown,
+            onCreateEntity = { initialName, onCreated ->
+                pendingPdfCreateEntity = initialName to onCreated
+            },
             onOpenFight = { request ->
                 handleFightRequest(
                     projectPath = projectPath,
@@ -841,6 +872,28 @@ fun StandaloneFileEditorWindow(
                     openLog = { file -> de.luca.dungeon_master_manager.data.GlobalFileOpener.openFile(file) },
                     openDialog = { fightRequest = it }
                 )
+            }
+        )
+    }
+
+    pendingPdfCreateEntity?.let { (initialName, onCreated) ->
+        CreateEntityDialog(
+            isGlobal = false,
+            viewModel = entityViewModel,
+            initialName = initialName,
+            onDismiss = { pendingPdfCreateEntity = null },
+            onCreate = { name, type, color, notesPath, imagePath, combat ->
+                val newId = entityViewModel.addEntityReturningId(
+                    isGlobal = false,
+                    name = name,
+                    type = type,
+                    color = color,
+                    notesFilePath = notesPath.ifBlank { null },
+                    imageFilePath = imagePath,
+                    combat = combat
+                )
+                pendingPdfCreateEntity = null
+                onCreated(newId, name)
             }
         )
     }

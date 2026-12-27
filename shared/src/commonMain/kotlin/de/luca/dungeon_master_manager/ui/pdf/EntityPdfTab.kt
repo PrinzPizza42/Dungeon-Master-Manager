@@ -20,7 +20,16 @@ import kotlinx.coroutines.launch
 
 /** The PDF linked to an entity, for example a character sheet. */
 @Composable
-fun EntityPdfTab(entity: Entity, isGlobal: Boolean, viewModel: EntityViewModel, modifier: Modifier = Modifier) {
+fun EntityPdfTab(
+    entity: Entity,
+    isGlobal: Boolean,
+    viewModel: EntityViewModel,
+    modifier: Modifier = Modifier,
+    entities: List<Entity> = emptyList(),
+    projectPath: String = "",
+    onOpenEntity: (Entity) -> Unit = {},
+    onCreateEntity: ((initialName: String, onCreated: (entityId: String, name: String) -> Unit) -> Unit)? = null
+) {
     val scope = rememberCoroutineScope()
     var problem by remember(entity.id) { mutableStateOf<String?>(null) }
     val pdfFile = remember(entity.pdfFilePath, isGlobal) { viewModel.entityPdfFile(entity.pdfFilePath, isGlobal) }
@@ -53,7 +62,11 @@ fun EntityPdfTab(entity: Entity, isGlobal: Boolean, viewModel: EntityViewModel, 
                 menuItems = listOf(
                     PdfMenuItem(strings.pdf.linkOther) { choosePdf() },
                     PdfMenuItem(strings.pdf.unlink) { viewModel.unlinkPdf(isGlobal, entity.id) }
-                )
+                ),
+                entities = entities,
+                projectPath = projectPath,
+                onOpenEntity = onOpenEntity,
+                onCreateEntity = onCreateEntity
             )
         } else {
             Column(

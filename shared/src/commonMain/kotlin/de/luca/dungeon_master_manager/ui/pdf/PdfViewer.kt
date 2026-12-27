@@ -99,6 +99,8 @@ fun PdfViewer(
     var dialog by remember(session) { mutableStateOf<PdfDialogKind?>(null) }
     var highlightedField by remember(session) { mutableStateOf<String?>(null) }
     var autoHighlightEntities by remember(session) { mutableStateOf(false) }
+    var showLinksSidebar by remember(session) { mutableStateOf(false) }
+    var staticHitsForSidebar by remember(session) { mutableStateOf<List<PdfPageEntityHit>>(emptyList()) }
     val entitiesById = remember(entities) { entities.associateBy { it.id } }
     LaunchedEffect(highlightedField) {
         delay(HIGHLIGHT_TIME_MS)
@@ -202,6 +204,14 @@ fun PdfViewer(
                         onClick = { autoHighlightEntities = !autoHighlightEntities }
                     )
                 }
+                if (layout != null) {
+                    val linkCount = layout.entityLinks.values.sumOf { it.size }
+                    ToolbarToggleButton(
+                        text = strings.pdf.linksButton(linkCount),
+                        active = showLinksSidebar,
+                        onClick = { showLinksSidebar = !showLinksSidebar }
+                    )
+                }
                 ToolbarButton(strings.pdf.openExternally) { openExternally() }
                 PdfMenu(
                     listOf(
@@ -214,43 +224,114 @@ fun PdfViewer(
             StatusLine(layout, hoveredField, hoveredLink, entitiesById, editing?.problem)
             HorizontalDivider(color = GrimoireColors.BorderBronze)
 
-            Box(Modifier.weight(1f).onSizeChanged { pagesHeightPx = it.height }) {
-                when (state) {
-                    PdfViewState.Loading -> CenteredBox { CircularProgressIndicator(color = GrimoireColors.GoldPrimary) }
-                    is PdfViewState.Failed -> CenteredBox { Text(state.message, color = MaterialTheme.colorScheme.error) }
-                    is PdfViewState.Open -> PdfPages(
-                        session = session,
-                        state = state,
-                        zoom = zoom,
-                        highlightedField = highlightedField,
-                        listState = listState,
-                        entities = entities,
-                        projectPath = projectPath,
-                        autoHighlightEntities = autoHighlightEntities,
-                        onZoom = { factor -> zoomTo(zoom * factor) },
-                        editing = editing,
-                        onEditingChange = { editing = it },
-                        // The old input loses focus only after another field was opened, which must stay open
-                        onStopEditing = { stopped -> if (editing == stopped) editing = null },
-                        onHover = { hoveredField = it },
-                        onHoverLink = { hoveredLink = it },
-                        onOpenEntity = onOpenEntity,
-                        onRemoveLink = { fieldName, link ->
-                            val current = state.layout.entityLinks[fieldName].orEmpty()
-                            val updated = current.filterNot { it == link }
-                            session.setLinksOnly(mapOf(fieldName to updated), scope)
-                        },
-                        onRecreateDeletedLink = { fieldName, link ->
-                            onCreateEntity?.invoke(link.label) { newId, newName ->
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.weight(1f).fillMaxHeight().onSizeChanged { pagesHeightPx = it.height }) {
+                    when (state) {
+                        PdfViewState.Loading -> CenteredBox { CircularProgressIndicator(color = GrimoireColors.GoldPrimary) }
+                        is PdfViewState.Failed -> CenteredBox { Text(state.message, color = MaterialTheme.colorScheme.error) }
+                        is PdfViewState.Open -> PdfPages(
+                            session = session,
+                            state = state,
+                            zoom = zoom,
+                            highlightedField = highlightedField,
+                            listState = listState,
+                            entities = entities,
+                            projectPath = projectPath,
+                            autoHighlightEntities = autoHighlightEntities,
+                            onZoom = { factor -> zoomTo(zoom * factor) },
+                            editing = editing,
+                            onEditingChange = { editing = it },
+                            // The old input loses focus only after another field was opened, which must stay open
+                            onStopEditing = { stopped -> if (editing == stopped) editing = null },
+                            onHover = { hoveredField = it },
+                            onHoverLink = { hoveredLink = it },
+                            onOpenEntity = onOpenEntity,
+                            onRemoveLink = { fieldName, link ->
                                 val current = state.layout.entityLinks[fieldName].orEmpty()
-                                val updated = current.map {
-                                    if (it == link) it.copy(entityId = newId, label = newName) else it
-                                }
+                                val updated = current.filterNot { it == link }
                                 session.setLinksOnly(mapOf(fieldName to updated), scope)
-                            }
-                        },
-                        onRequestCreateEntity = onCreateEntity
-                    )
+                            },
+                            onRecreateDeletedLink = { fieldName, link ->
+                                onCreateEntity?.invoke(link.label) { newId, newName ->
+                                    val current = state.layout.entityLinks[fieldName].orEmpty()
+                                    val updated = current.map {
+                                        if (it == link) it.copy(entityId = newId, label = newName) else it
+                                    }
+                                    session.setLinksOnly(mapOf(fieldName to updated), scope)
+                                }
+                            },
+                            onRequestCreateEntity = onCreateEntity
+                        )
+                    }
+                }
+                androidx.compose.animation.AnimatedVisibility(visible = showLinksSidebar && layout != null) {
+                    val openLayout = layout ?: return@AnimatedVisibility
+                    Row(Modifier.fillMaxHeight()) {
+                        VerticalDivider(color = GrimoireColors.BorderBronze)
+                        PdfLinksSidebar(
+                            layout = openLayout,
+                            entities = entities,
+                            staticHits = staticHitsForSidebar,
+                            autoHighlightEntities = autoHighlightEntities,
+                            onJumpToField = { pageIndex, fieldName ->
+                                scope.launch {
+                                    openLayout.pages.getOrNull(pageIndex)?.let { page ->
+                                        val top = if (fieldName.isNotEmpty()) {
+                                            page.widgets.firstOrNull { it.fieldName == fieldName }?.top ?: 0f
+                                        } else 0f
+                                        val offset = with(density) { ((page.heightPt * top * zoom * DP_PER_POINT).dp - TARGET_MARGIN).roundToPx() }
+                                        listState.scrollToItem(pageIndex, offset.coerceAtLeast(0))
+                                        if (fieldName.isNotEmpty()) highlightedField = fieldName
+                                    }
+                                }
+                            },
+                            onOpenEntity = onOpenEntity,
+                            onRemoveLink = { fieldName, link ->
+                                val current = openLayout.entityLinks[fieldName].orEmpty()
+                                val updated = current.filterNot { it == link }
+                                session.setLinksOnly(mapOf(fieldName to updated), scope)
+                            },
+                            onRecreateDeletedLink = { fieldName, link ->
+                                onCreateEntity?.invoke(link.label) { newId, newName ->
+                                    val current = openLayout.entityLinks[fieldName].orEmpty()
+                                    val updated = current.map {
+                                        if (it == link) it.copy(entityId = newId, label = newName) else it
+                                    }
+                                    session.setLinksOnly(mapOf(fieldName to updated), scope)
+                                }
+                            },
+                            onUpdateRenamedLinks = {
+                                openLayout.entityLinks.forEach { (fieldName, links) ->
+                                    val field = openLayout.fields[fieldName] ?: return@forEach
+                                    var text = field.value
+                                    val updated = mutableListOf<PdfFieldEntityLink>()
+                                    var delta = 0
+                                    for (link in links.sortedBy { it.start }) {
+                                        val ent = entitiesById[link.entityId]
+                                        val adjStart = (link.start + delta).coerceIn(0, text.length)
+                                        val adjEnd = (link.end + delta).coerceIn(adjStart, text.length)
+                                        if (ent != null && ent.name != link.label && adjEnd > adjStart) {
+                                            val candidate = text.substring(0, adjStart) + ent.name + text.substring(adjEnd)
+                                            if (field.maxLength == null || candidate.length <= field.maxLength) {
+                                                text = candidate
+                                                val newEnd = adjStart + ent.name.length
+                                                delta += ent.name.length - (adjEnd - adjStart)
+                                                updated.add(link.copy(start = adjStart, end = newEnd, label = ent.name))
+                                            } else {
+                                                updated.add(link.copy(start = adjStart, end = adjEnd))
+                                            }
+                                        } else {
+                                            updated.add(link.copy(start = adjStart, end = adjEnd))
+                                        }
+                                    }
+                                    if (text != field.value || updated != links) {
+                                        session.setFieldWithLinks(fieldName, text, updated, scope)
+                                    }
+                                }
+                            },
+                            onClose = { showLinksSidebar = false }
+                        )
+                    }
                 }
             }
         }

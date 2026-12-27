@@ -426,12 +426,45 @@ fun EntityPopoutScreen(
                         }
                     } else if (selectedTabIndex == 2) {
                         // --- PDF TAB ---
+                        val entitiesList = remember(projectEnts, globalEnts) {
+                            globalEnts + projectEnts
+                        }
+                        var pendingCreateEntity by remember { mutableStateOf<Pair<String, (String, String) -> Unit>?>(null) }
                         EntityPdfTab(
                             entity = entity,
                             isGlobal = isGlobalEntity,
                             viewModel = viewModel,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            entities = entitiesList,
+                            projectPath = request.projectPath,
+                            onOpenEntity = { ent ->
+                                onOpenEntityPopout(EntityPopoutRequest(ent.name, request.projectPath))
+                            },
+                            onCreateEntity = { initialName, onCreated ->
+                                pendingCreateEntity = initialName to onCreated
+                            }
                         )
+                        pendingCreateEntity?.let { (initialName, onCreated) ->
+                            CreateEntityDialog(
+                                isGlobal = isGlobalEntity,
+                                viewModel = viewModel,
+                                initialName = initialName,
+                                onDismiss = { pendingCreateEntity = null },
+                                onCreate = { name, type, color, notesPath, imagePath, combat ->
+                                    val newId = viewModel.addEntityReturningId(
+                                        isGlobal = isGlobalEntity,
+                                        name = name,
+                                        type = type,
+                                        color = color,
+                                        notesFilePath = notesPath.ifBlank { null },
+                                        imageFilePath = imagePath,
+                                        combat = combat
+                                    )
+                                    pendingCreateEntity = null
+                                    onCreated(newId, name)
+                                }
+                            )
+                        }
                     } else {
                         // --- PORTRAIT / IMAGE TAB ---
                         val imageFile = remember(entity.imageFilePath, isGlobalEntity) {

@@ -54,7 +54,8 @@ fun ContentArea(
     onPdfTargetShown: () -> Unit = {},
     onSave: (() -> Unit)? = null,
     loadError: String? = null,
-    onOpenFight: (FightRequest) -> Unit = {}
+    onOpenFight: (FightRequest) -> Unit = {},
+    onCreateEntity: ((initialName: String, onCreated: (entityId: String, name: String) -> Unit) -> Unit)? = null
 ) {
     Box(modifier = modifier.fillMaxSize().clipToBounds()) {
         when {
@@ -150,12 +151,24 @@ fun ContentArea(
                             )
                         }
                         FileExtensions.isPdf(activeTab.extension) -> key(activeTab.filePath) {
+                            val linkable = de.luca.dungeon_master_manager.ui.components.rememberLinkableEntities(projectPath, entities)
                             PdfViewer(
                                 filePath = activeTab.filePath,
                                 fileName = activeTab.fileName,
                                 modifier = Modifier.fillMaxSize(),
                                 target = pdfTarget,
-                                onTargetShown = onPdfTargetShown
+                                onTargetShown = onPdfTargetShown,
+                                entities = linkable.all,
+                                projectPath = projectPath,
+                                onOpenEntity = { ent ->
+                                    val fightId = linkable.fightIdByEntityId[ent.id]
+                                    if (fightId != null) {
+                                        onOpenFight(FightRequest(fightId))
+                                    } else {
+                                        onOpenEntityPopout(ent.name)
+                                    }
+                                },
+                                onCreateEntity = onCreateEntity
                             )
                         }
                         FileExtensions.isText(activeTab.extension) -> key(activeTab.filePath) {
