@@ -1,0 +1,62 @@
+CREATE TABLE IF NOT EXISTS Spell (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    level INTEGER NOT NULL DEFAULT 0,
+    school TEXT NOT NULL DEFAULT 'EVOCATION',
+    castingTime TEXT NOT NULL DEFAULT '',
+    spellRange TEXT NOT NULL DEFAULT '',
+    componentV INTEGER NOT NULL DEFAULT 0,
+    componentS INTEGER NOT NULL DEFAULT 0,
+    componentM INTEGER NOT NULL DEFAULT 0,
+    materialDetails TEXT,
+    duration TEXT NOT NULL DEFAULT '',
+    isConcentration INTEGER NOT NULL DEFAULT 0,
+    isRitual INTEGER NOT NULL DEFAULT 0,
+    classesJson TEXT NOT NULL DEFAULT '[]',
+    tagsJson TEXT NOT NULL DEFAULT '[]',
+    attackOrSave TEXT,
+    damageProfileJson TEXT NOT NULL DEFAULT '{}',
+    description TEXT NOT NULL DEFAULT '',
+    higherLevels TEXT,
+    source TEXT,
+    isFavorite INTEGER NOT NULL DEFAULT 0,
+    lastViewedAt INTEGER NOT NULL DEFAULT 0
+);
+
+selectAll:
+SELECT * FROM Spell;
+
+selectById:
+SELECT * FROM Spell WHERE id = ?;
+
+insertSpell:
+INSERT INTO Spell(
+    id, name, level, school, castingTime, spellRange,
+    componentV, componentS, componentM, materialDetails,
+    duration, isConcentration, isRitual,
+    classesJson, tagsJson, attackOrSave, damageProfileJson,
+    description, higherLevels, source, isFavorite, lastViewedAt
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateSpell:
+UPDATE Spell
+SET name = ?, level = ?, school = ?, castingTime = ?, spellRange = ?,
+    componentV = ?, componentS = ?, componentM = ?, materialDetails = ?,
+    duration = ?, isConcentration = ?, isRitual = ?,
+    classesJson = ?, tagsJson = ?, attackOrSave = ?, damageProfileJson = ?,
+    description = ?, higherLevels = ?, source = ?
+WHERE id = ?;
+
+updateFavorite:
+UPDATE Spell
+SET isFavorite = ?
+WHERE id = ?;
+
+updateLastViewed:
+UPDATE Spell
+SET lastViewedAt = ?
+WHERE id = ?;
+
+deleteSpell:
+DELETE FROM Spell WHERE id = ?;

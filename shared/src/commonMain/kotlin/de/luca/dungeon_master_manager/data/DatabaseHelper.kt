@@ -64,7 +64,39 @@ object DatabaseHelper {
                 AppDatabase.Schema.create(driver)
             }
         }
-        
+
+        // Ensure Spell table exists even for databases created before Spell was added
+        driver.execute(
+            null,
+            """
+            CREATE TABLE IF NOT EXISTS Spell (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                level INTEGER NOT NULL DEFAULT 0,
+                school TEXT NOT NULL DEFAULT 'EVOCATION',
+                castingTime TEXT NOT NULL DEFAULT '',
+                spellRange TEXT NOT NULL DEFAULT '',
+                componentV INTEGER NOT NULL DEFAULT 0,
+                componentS INTEGER NOT NULL DEFAULT 0,
+                componentM INTEGER NOT NULL DEFAULT 0,
+                materialDetails TEXT,
+                duration TEXT NOT NULL DEFAULT '',
+                isConcentration INTEGER NOT NULL DEFAULT 0,
+                isRitual INTEGER NOT NULL DEFAULT 0,
+                classesJson TEXT NOT NULL DEFAULT '[]',
+                tagsJson TEXT NOT NULL DEFAULT '[]',
+                attackOrSave TEXT,
+                damageProfileJson TEXT NOT NULL DEFAULT '{}',
+                description TEXT NOT NULL DEFAULT '',
+                higherLevels TEXT,
+                source TEXT,
+                isFavorite INTEGER NOT NULL DEFAULT 0,
+                lastViewedAt INTEGER NOT NULL DEFAULT 0
+            );
+            """.trimIndent(),
+            0,
+        )
+
         return AppDatabase(driver)
     }
 }
