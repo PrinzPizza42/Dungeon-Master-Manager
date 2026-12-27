@@ -97,6 +97,35 @@ object DatabaseHelper {
             0,
         )
 
+        // Ensure Item table exists even for databases created before Item was added
+        driver.execute(
+            null,
+            """
+            CREATE TABLE IF NOT EXISTS Item (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT 'GEAR',
+                subCategory TEXT,
+                rarity TEXT NOT NULL DEFAULT 'COMMON',
+                isMagical INTEGER NOT NULL DEFAULT 0,
+                requiresAttunement INTEGER NOT NULL DEFAULT 0,
+                attunementRequirement TEXT,
+                costAmount INTEGER,
+                costCurrency TEXT,
+                weightLb REAL,
+                tagsJson TEXT NOT NULL DEFAULT '[]',
+                weaponStatsJson TEXT,
+                armorStatsJson TEXT,
+                description TEXT NOT NULL DEFAULT '',
+                dmNotes TEXT,
+                source TEXT,
+                isFavorite INTEGER NOT NULL DEFAULT 0,
+                lastViewedAt INTEGER NOT NULL DEFAULT 0
+            );
+            """.trimIndent(),
+            0,
+        )
+
         return AppDatabase(driver)
     }
 }
