@@ -1,11 +1,17 @@
 package de.luca.dungeon_master_manager
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import de.luca.dungeon_master_manager.data.compendium.*
 import de.luca.dungeon_master_manager.i18n.I18n
 import de.luca.dungeon_master_manager.ui.compendium.DamagePills
+import de.luca.dungeon_master_manager.ui.compendium.DamageProfileEditor
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -51,6 +57,47 @@ class DamageUiTest {
             // Critical roll doubles die counts (2d8 and 4d6)
             assertTrue(isShown("2d8["))
             assertTrue(isShown("4d6["))
+        }
+    }
+
+    @Test
+    fun damageProfileEditorQuickParseAddRemoveAndInvalidInput() {
+        var latestProfile = DamageProfile.Empty
+
+        UiDriver.run(
+            width = 960,
+            height = 760,
+            content = {
+                var profile by remember { mutableStateOf(DamageProfile.Empty) }
+                DamageProfileEditor(
+                    profile = profile,
+                    onProfileChange = {
+                        profile = it
+                        latestProfile = it
+                    },
+                    modifier = Modifier.padding(20.dp),
+                )
+            },
+        ) {
+            waitForText("+ Add damage / effect")
+            click("Quick input, e.g. 1d8+1 Slashing + 2d6 Fire")
+            type("1d8+1 Slashing + 2d6 Fire")
+            click("Apply")
+            waitFor("two parsed components") { latestProfile.components.size == 2 }
+            assertEquals(DamageType.SLASHING, latestProfile.components[0].type)
+            assertEquals(DamageType.FIRE, latestProfile.components[1].type)
+
+            click("+ Add damage / effect")
+            waitFor("three components after add") { latestProfile.components.size == 3 }
+
+            click("Remove component", index = 2)
+            waitFor("two components after remove") { latestProfile.components.size == 2 }
+
+            click("1d8+1 Slashing + 2d6 Fire")
+            repeat(30) { press(androidx.compose.ui.input.key.Key.Backspace) }
+            type("invalid garbage")
+            click("Apply")
+            waitForText("Invalid damage expression")
         }
     }
 }
