@@ -221,6 +221,7 @@ fun MapViewer(
     var targetOffsetY by remember { mutableStateOf(0f) }
     val coroutineScope = rememberCoroutineScope()
     var zoomJob by remember { mutableStateOf<Job?>(null) }
+    var isZoomOnlyAnimation by remember { mutableStateOf(false) }
 
     val viewModel = rememberEntityViewModel(projectPath)
     val projectEnts by viewModel.projectEntities.collectAsState()
@@ -635,8 +636,27 @@ fun MapViewer(
     val canvasOffsetX = (outerWidth - baseMapWidth) * 0.5f
     val canvasOffsetY = (outerHeight - baseMapHeight) * 0.5f
 
-    fun panBy(pan: androidx.compose.ui.geometry.Offset) {
-        zoomJob?.cancel() // Cancel ongoing zoom animation immediately on drag
+    fun applyIncrementalZoom(nextScale: Float, anchorX: Float, anchorY: Float) {
+        val prevScale = scale
+        val ratio = if (prevScale > 0f) nextScale / prevScale else 1f
+        val cx = viewportSize.width / 2f
+        val cy = viewportSize.height / 2f
+        var nextX = offsetX + (anchorX - cx - offsetX) * (1f - ratio)
+        var nextY = offsetY + (anchorY - cy - offsetY) * (1f - ratio)
+        val maxPanX = (viewportSize.width / 2f) + (outerWidth * nextScale / 2f) - 100f
+        val maxPanY = (viewportSize.height / 2f) + (outerHeight * nextScale / 2f) - 100f
+        if (maxPanX > 0) nextX = nextX.coerceIn(-maxPanX, maxPanX)
+        if (maxPanY > 0) nextY = nextY.coerceIn(-maxPanY, maxPanY)
+        scale = nextScale
+        offsetX = nextX
+        offsetY = nextY
+    }
+
+    fun panBy(pan: androidx.compose.ui.geometry.Offset, preserveZoom: Boolean = false) {
+        if (!preserveZoom || !isZoomOnlyAnimation) {
+            zoomJob?.cancel() // Cancel ongoing zoom/focus animation immediately on drag
+            isZoomOnlyAnimation = false
+        }
         val maxPanX = (viewportSize.width / 2f) + (outerWidth * scale / 2f) - 100f
         val maxPanY = (viewportSize.height / 2f) + (outerHeight * scale / 2f) - 100f
 
@@ -647,47 +667,42 @@ fun MapViewer(
 
         offsetX = nextX
         offsetY = nextY
-        targetScale = scale
-        targetOffsetX = offsetX
-        targetOffsetY = offsetY
+        if (!isZoomOnlyAnimation) {
+            targetScale = scale
+            targetOffsetX = offsetX
+            targetOffsetY = offsetY
+        }
     }
 
     fun zoomBy(factor: Float) {
-        val oldTarget = targetScale
-        val newTarget = (targetScale * factor).coerceIn(MIN_MAP_ZOOM, MAX_MAP_ZOOM)
+        val oldTarget = if (isZoomOnlyAnimation) targetScale else scale
+        val newTarget = (oldTarget * factor).coerceIn(MIN_MAP_ZOOM, MAX_MAP_ZOOM)
         if (newTarget == oldTarget) return
-        val actualZoom = newTarget / oldTarget
-        val maxPanX = (viewportSize.width / 2f) + (outerWidth * newTarget / 2f) - 100f
-        val maxPanY = (viewportSize.height / 2f) + (outerHeight * newTarget / 2f) - 100f
-
-        var newTargetX = targetOffsetX * actualZoom
-        var newTargetY = targetOffsetY * actualZoom
-        if (maxPanX > 0) newTargetX = newTargetX.coerceIn(-maxPanX, maxPanX)
-        if (maxPanY > 0) newTargetY = newTargetY.coerceIn(-maxPanY, maxPanY)
 
         targetScale = newTarget
-        targetOffsetX = newTargetX
-        targetOffsetY = newTargetY
+        val cx = viewportSize.width / 2f
+        val cy = viewportSize.height / 2f
 
         zoomJob?.cancel()
         if (isEcoMode) {
-            scale = newTarget
-            offsetX = newTargetX
-            offsetY = newTargetY
+            isZoomOnlyAnimation = false
+            applyIncrementalZoom(newTarget, cx, cy)
+            targetOffsetX = offsetX
+            targetOffsetY = offsetY
         } else {
+            isZoomOnlyAnimation = true
             zoomJob = coroutineScope.launch {
                 val startScale = scale
-                val startX = offsetX
-                val startY = offsetY
                 val anim = Animatable(0f)
                 anim.animateTo(
                     targetValue = 1f,
                     animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
                 ) {
-                    scale = startScale + (targetScale - startScale) * value
-                    offsetX = startX + (targetOffsetX - startX) * value
-                    offsetY = startY + (targetOffsetY - startY) * value
+                    applyIncrementalZoom(startScale + (targetScale - startScale) * value, cx, cy)
                 }
+                isZoomOnlyAnimation = false
+                targetOffsetX = offsetX
+                targetOffsetY = offsetY
             }
         }
     }
@@ -697,6 +712,7 @@ fun MapViewer(
         targetOffsetX = 0f
         targetOffsetY = 0f
         zoomJob?.cancel()
+        isZoomOnlyAnimation = false
         if (isEcoMode) {
             scale = 1f
             offsetX = 0f
@@ -719,13 +735,22 @@ fun MapViewer(
         }
     }
 
-    var isMapDirectlyFocused by remember { mutableStateOf(false) }
+    val mapFocusRequester = remember { FocusRequester() }
+    var isMapFocused by remember { mutableStateOf(false) }
+    var isSidebarSearchFocused by remember { mutableStateOf(false) }
     val heldPanDirs = remember { mutableStateListOf<PanDirection>() }
     var isShiftHeld by remember { mutableStateOf(false) }
     var panLoopActive by remember { mutableStateOf(false) }
 
-    LaunchedEffect(showMarkerDialog != null, liveFogEdit != null, pendingTextNote != null, pendingCalibrationNormDist != null) {
-        if (showMarkerDialog != null || liveFogEdit != null || pendingTextNote != null || pendingCalibrationNormDist != null) {
+    LaunchedEffect(
+        showMarkerDialog != null,
+        showClearNotesConfirm,
+        liveFogEdit != null,
+        pendingTextNote != null,
+        pendingCalibrationNormDist != null,
+        isSidebarSearchFocused
+    ) {
+        if (showMarkerDialog != null || showClearNotesConfirm || liveFogEdit != null || pendingTextNote != null || pendingCalibrationNormDist != null || isSidebarSearchFocused) {
             heldPanDirs.clear()
         }
     }
@@ -758,7 +783,7 @@ fun MapViewer(
                 break
             }
             if (dt > 0f) {
-                panBy(androidx.compose.ui.geometry.Offset(vx * dt, vy * dt))
+                panBy(androidx.compose.ui.geometry.Offset(vx * dt, vy * dt), preserveZoom = true)
             }
         }
     }
@@ -803,6 +828,7 @@ fun MapViewer(
                 isPlayerPreview && playerCardMarkerId != null -> playerCardMarkerId = null
                 isPlayerPreview -> exitPlayerPreview()
                 fogTool != null -> fogTool = null
+                isSidebarSearchFocused -> mapFocusRequester.requestFocus()
                 else -> return false
             }
             return true
@@ -816,7 +842,7 @@ fun MapViewer(
             return true
         }
         val notesPanelOpen = if (isPlayerPreview) isPlayerNotesOpen else isDmNotesOpen
-        if (isMapDirectlyFocused && showMarkerDialog == null) {
+        if (isMapFocused && !isSidebarSearchFocused && showMarkerDialog == null && !showClearNotesConfirm) {
             if (isRulerMode && !isCalibratingScale && activeRulerWaypoints.isNotEmpty()) {
                 when (event.key) {
                     Key.Backspace -> {
@@ -865,7 +891,6 @@ fun MapViewer(
                         panLoopActive = true
                     }
                     is CanvasNavEvent.Zoom -> {
-                        panLoopActive = false
                         zoomBy(navEvent.factor)
                     }
                     CanvasNavEvent.ResetView -> {
@@ -922,7 +947,6 @@ fun MapViewer(
         return true
     }
 
-    val mapFocusRequester = remember { FocusRequester() }
     LaunchedEffect(
         fogTool,
         isPlayerPreview,
@@ -935,10 +959,15 @@ fun MapViewer(
         isPingMode,
         isRulerMode,
         isCalibratingScale,
+        addPinMode,
+        areDmNotesVisible,
+        showExportMenu,
+        showClearNotesConfirm,
+        showMarkerDialog == null,
         pendingTextNote == null,
         pendingCalibrationNormDist == null
     ) {
-        if (pendingTextNote == null && showMarkerDialog == null && pendingCalibrationNormDist == null) {
+        if (pendingTextNote == null && showMarkerDialog == null && pendingCalibrationNormDist == null && !showClearNotesConfirm && !showExportMenu) {
             // Shortcuts only reach the map while it has focus, and a clicked button that
             // disappears or gets disabled would take the focus with it
             mapFocusRequester.requestFocus()
@@ -953,8 +982,8 @@ fun MapViewer(
             .onKeyEvent { handleMapKey(it) }
             .focusRequester(mapFocusRequester)
             .onFocusChanged {
-                isMapDirectlyFocused = it.isFocused
-                if (!it.isFocused) heldPanDirs.clear()
+                isMapFocused = it.hasFocus
+                if (!it.hasFocus) heldPanDirs.clear()
             }
             .focusable()
     ) {
@@ -1005,6 +1034,7 @@ fun MapViewer(
             targetOffsetY = newTargetY
 
             zoomJob?.cancel()
+            isZoomOnlyAnimation = false
             zoomJob = coroutineScope.launch {
                 val startScale = scale
                 val startX = offsetX
@@ -1023,6 +1053,7 @@ fun MapViewer(
 
         fun focusOnMarker(marker: MapMarker) {
             if (viewportSize.width <= 0 || viewportSize.height <= 0) return
+            mapFocusRequester.requestFocus()
             highlightedMarkerId = marker.id
             highlightClearJob?.cancel()
             highlightClearJob = coroutineScope.launch {
@@ -1093,19 +1124,29 @@ fun MapViewer(
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
-                            val event = awaitPointerEvent()
-                            if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.type == PointerEventType.Press && heldPanDirs.isEmpty()) {
+                                mapFocusRequester.requestFocus()
+                            } else if (event.type == PointerEventType.Scroll && (!isMapFocused || isSidebarSearchFocused)) {
                                 mapFocusRequester.requestFocus()
                             }
+                        }
+                    }
+                }
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
                             if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Scroll) {
                                 if (viewportSize.width > 0) {
                                     val cursorPosition = event.changes.first().position
-                                    val rawDelta = event.changes.first().scrollDelta.y
+                                    val scrollDelta = event.changes.first().scrollDelta
+                                    // Shift+wheel maps vertical wheel to horizontal scrollDelta.x on desktop
+                                    val rawDelta = if (scrollDelta.y != 0f) scrollDelta.y else scrollDelta.x
+                                    if (rawDelta == 0f) continue
 
-                                    if ((rawDelta > 0 && targetScale > scale) || (rawDelta < 0 && targetScale < scale)) {
+                                    if (!isZoomOnlyAnimation || (rawDelta > 0 && targetScale > scale) || (rawDelta < 0 && targetScale < scale)) {
                                         targetScale = scale
-                                        targetOffsetX = offsetX
-                                        targetOffsetY = offsetY
                                     }
 
                                     val absDelta = kotlin.math.abs(rawDelta).coerceIn(0.5f, 5f)
@@ -1117,21 +1158,21 @@ fun MapViewer(
                                         val actualZoom = newTarget / oldTarget
                                         val cx = viewportSize.width / 2f
                                         val cy = viewportSize.height / 2f
-                                        var newTargetX = targetOffsetX + (cursorPosition.x - cx - targetOffsetX) * (1 - actualZoom)
-                                        var newTargetY = targetOffsetY + (cursorPosition.y - cy - targetOffsetY) * (1 - actualZoom)
+                                        var projectedX = offsetX + (cursorPosition.x - cx - offsetX) * (1 - actualZoom)
+                                        var projectedY = offsetY + (cursorPosition.y - cy - offsetY) * (1 - actualZoom)
 
                                         val maxPanX = (viewportSize.width / 2f) + (outerWidth * newTarget / 2f) - 100f
                                         val maxPanY = (viewportSize.height / 2f) + (outerHeight * newTarget / 2f) - 100f
-                                        if (maxPanX > 0) newTargetX = newTargetX.coerceIn(-maxPanX, maxPanX)
-                                        if (maxPanY > 0) newTargetY = newTargetY.coerceIn(-maxPanY, maxPanY)
+                                        if (maxPanX > 0) projectedX = projectedX.coerceIn(-maxPanX, maxPanX)
+                                        if (maxPanY > 0) projectedY = projectedY.coerceIn(-maxPanY, maxPanY)
 
                                         targetScale = newTarget
-                                        targetOffsetX = newTargetX
-                                        targetOffsetY = newTargetY
+                                        targetOffsetX = projectedX
+                                        targetOffsetY = projectedY
 
                                         if (hoveredMarkerData != null) {
-                                            val curMX = (viewportSize.width / 2f + newTargetX) + (hoveredMarkerData!!.marker.x - 0.5f) * baseMapWidth * newTarget
-                                            val curMY = (viewportSize.height / 2f + newTargetY) + (hoveredMarkerData!!.marker.y - 0.5f) * baseMapHeight * newTarget
+                                            val curMX = (viewportSize.width / 2f + projectedX) + (hoveredMarkerData!!.marker.x - 0.5f) * baseMapWidth * newTarget
+                                            val curMY = (viewportSize.height / 2f + projectedY) + (hoveredMarkerData!!.marker.y - 0.5f) * baseMapHeight * newTarget
                                             val dCursorX = cursorPosition.x - curMX
                                             val dCursorY = cursorPosition.y - curMY
                                             if (sqrt(dCursorX * dCursorX + dCursorY * dCursorY) > with(density) { 36.dp.toPx() }) {
@@ -1140,19 +1181,23 @@ fun MapViewer(
                                         }
 
                                         zoomJob?.cancel()
+                                        isZoomOnlyAnimation = true
                                         zoomJob = coroutineScope.launch {
                                             val startScale = scale
-                                            val startX = offsetX
-                                            val startY = offsetY
                                             val anim = Animatable(0f)
                                             anim.animateTo(
                                                 targetValue = 1f,
                                                 animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
                                             ) {
-                                                scale = startScale + (targetScale - startScale) * value
-                                                offsetX = startX + (targetOffsetX - startX) * value
-                                                offsetY = startY + (targetOffsetY - startY) * value
+                                                applyIncrementalZoom(
+                                                    startScale + (targetScale - startScale) * value,
+                                                    cursorPosition.x,
+                                                    cursorPosition.y
+                                                )
                                             }
+                                            isZoomOnlyAnimation = false
+                                            targetOffsetX = offsetX
+                                            targetOffsetY = offsetY
                                         }
                                     }
                                     event.changes.forEach { it.consume() }
@@ -1626,7 +1671,8 @@ fun MapViewer(
                     activeNoteTool = null
                     clearSessionTools()
                 },
-                onOpenFight = onOpenFight
+                onOpenFight = onOpenFight,
+                onSearchFocusChanged = { isSidebarSearchFocused = it }
             )
         }
 

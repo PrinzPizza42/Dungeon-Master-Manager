@@ -293,6 +293,193 @@ class CanvasKeyboardNavTest {
                 abs(afterTyping.avgX - beforeTyping.avgX) < 1f && abs(afterTyping.avgY - beforeTyping.avgY) < 1f,
                 "Typing WASD in sidebar search must not pan map: $beforeTyping -> $afterTyping"
             )
+
+            // Escape from sidebar search returns focus to the map so arrow keys pan again
+            sendKey(Key.Escape, KeyEventType.KeyDown)
+            sendKey(Key.Escape, KeyEventType.KeyUp)
+            advanceFrames(4)
+            val beforeArrowPan = measureGreen(advanceFrames(2))
+            sendKey(Key.DirectionRight, KeyEventType.KeyDown)
+            val afterArrowPan = measureGreen(advanceFrames(8))
+            sendKey(Key.DirectionRight, KeyEventType.KeyUp)
+            advanceFrames(2)
+            assertTrue(
+                afterArrowPan.avgX < beforeArrowPan.avgX - 15f,
+                "Arrow key should pan after leaving sidebar search: ${afterArrowPan.avgX} vs ${beforeArrowPan.avgX}"
+            )
+        } finally {
+            ui { scene.close() }
+            project.deleteRecursively()
+        }
+    }
+
+    @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
+    @Test
+    fun mapViewerZoomsOutWhilePanningAndKeepsNavAfterToolbarClick() {
+        val project = Files.createTempDirectory("dmm_nav_zoom_test").toFile()
+        val img = BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB).apply {
+            val g = createGraphics()
+            g.color = AwtColor(0, 255, 0)
+            g.fillRect(0, 0, width, height)
+            g.dispose()
+        }
+        ImageIO.write(img, "png", File(project, "m.png"))
+
+        var content by mutableStateOf(json.encodeToString(MapData("m.png")))
+        fun ui(block: () -> Unit) = SwingUtilities.invokeAndWait(block)
+
+        val scene = ImageComposeScene(1200, 800, coroutineContext = Dispatchers.Unconfined) {
+            MapViewer(project.path, content, { content = it }, {})
+        }
+        var time = 0L
+        fun advanceFrames(count: Int = 4): Bitmap {
+            var bmp: Bitmap? = null
+            ui {
+                repeat(count) {
+                    time += 16_000_000L
+                    bmp = Bitmap.makeFromImage(scene.render(time))
+                }
+            }
+            return assertNotNull(bmp)
+        }
+        fun sendKey(key: Key, type: KeyEventType, codePoint: Int = 0) {
+            ui {
+                scene.sendKeyEvent(KeyEvent(key, type, codePoint = codePoint))
+            }
+        }
+        fun findNodeCenter(label: String): Offset? {
+            var result: Offset? = null
+            ui {
+                fun flatten(node: SemanticsNode): List<SemanticsNode> =
+                    listOf(node) + node.children.flatMap(::flatten)
+                val all = scene.semanticsOwners.flatMap { flatten(it.unmergedRootSemanticsNode) }
+                val match = all.firstOrNull { node ->
+                    val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
+                    val desc = node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString("")
+                    text == label || desc == label
+                }
+                result = match?.boundsInWindow?.center
+            }
+            return result
+        }
+        fun clickAt(pos: Offset) {
+            ui {
+                scene.sendPointerEvent(PointerEventType.Move, pos)
+                scene.sendPointerEvent(
+                    PointerEventType.Press,
+                    pos,
+                    buttons = PointerButtons(isPrimaryPressed = true),
+                    button = PointerButton.Primary
+                )
+                scene.sendPointerEvent(
+                    PointerEventType.Release,
+                    pos,
+                    buttons = PointerButtons(),
+                    button = PointerButton.Primary
+                )
+            }
+            advanceFrames(6)
+        }
+
+        try {
+            val deadline = System.currentTimeMillis() + 15_000
+            var base = measureGreen(advanceFrames(3))
+            while (base.count < 1000 && System.currentTimeMillis() < deadline) {
+                Thread.sleep(25)
+                base = measureGreen(advanceFrames(2))
+            }
+            assertTrue(base.count >= 1000, "Map image should render green area, got ${base.count}")
+
+            // 1. Clicking toolbar zoom button must not break WASD / arrow-key navigation
+            val zoomInBtn = assertNotNull(findNodeCenter("+"), "Toolbar + button should be visible")
+            clickAt(zoomInBtn)
+            val afterBtnZoom = measureGreen(advanceFrames(16))
+            assertTrue(
+                afterBtnZoom.count > (base.count * 1.25f).toInt(),
+                "Toolbar + button should zoom in: ${afterBtnZoom.count} vs ${base.count}"
+            )
+
+            sendKey(Key.D, KeyEventType.KeyDown)
+            val afterPanAfterToolbarClick = measureGreen(advanceFrames(8))
+            sendKey(Key.D, KeyEventType.KeyUp)
+            advanceFrames(4)
+            assertTrue(
+                afterPanAfterToolbarClick.avgX < afterBtnZoom.avgX - 15f,
+                "WASD should still pan after clicking toolbar button: ${afterPanAfterToolbarClick.avgX} vs ${afterBtnZoom.avgX}"
+            )
+
+            // Reset to 1x center before simultaneous pan + zoom-out tests
+            sendKey(Key.Zero, KeyEventType.KeyDown)
+            sendKey(Key.Zero, KeyEventType.KeyUp)
+            val resetStats = measureGreen(advanceFrames(16))
+
+            // 2. Mouse-wheel zoom-out while holding D (panning) must zoom out AND keep panning
+            sendKey(Key.D, KeyEventType.KeyDown)
+            advanceFrames(3)
+            ui {
+                scene.sendPointerEvent(
+                    eventType = PointerEventType.Scroll,
+                    position = Offset(600f, 400f),
+                    scrollDelta = Offset(0f, 2f)
+                )
+            }
+            val afterWheelZoomOut = measureGreen(advanceFrames(14))
+            sendKey(Key.D, KeyEventType.KeyUp)
+            advanceFrames(2)
+            assertTrue(
+                afterWheelZoomOut.count < (resetStats.count * 0.78f).toInt(),
+                "Mouse wheel zoom-out while holding D should shrink green area: ${afterWheelZoomOut.count} vs ${resetStats.count}"
+            )
+            assertTrue(
+                afterWheelZoomOut.avgX < resetStats.avgX - 20f,
+                "Holding D while zooming out with wheel should still pan left: ${afterWheelZoomOut.avgX} vs ${resetStats.avgX}"
+            )
+
+            // 3. Keyboard '-' zoom-out while holding A (including key-repeat) must zoom out AND keep panning
+            sendKey(Key.Zero, KeyEventType.KeyDown)
+            sendKey(Key.Zero, KeyEventType.KeyUp)
+            val resetStats2 = measureGreen(advanceFrames(16))
+
+            sendKey(Key.A, KeyEventType.KeyDown)
+            advanceFrames(2)
+            sendKey(Key.Minus, KeyEventType.KeyDown, codePoint = '-'.code)
+            sendKey(Key.Minus, KeyEventType.KeyUp, codePoint = '-'.code)
+            // Simulate OS key-repeat for held A right after pressing '-'
+            advanceFrames(2)
+            sendKey(Key.A, KeyEventType.KeyDown)
+            val afterKeyZoomOut = measureGreen(advanceFrames(14))
+            sendKey(Key.A, KeyEventType.KeyUp)
+            advanceFrames(2)
+            assertTrue(
+                afterKeyZoomOut.count < (resetStats2.count * 0.80f).toInt(),
+                "Pressing '-' while holding A should zoom out: ${afterKeyZoomOut.count} vs ${resetStats2.count}"
+            )
+            assertTrue(
+                afterKeyZoomOut.avgX > resetStats2.avgX + 20f,
+                "Holding A while pressing '-' should still pan right: ${afterKeyZoomOut.avgX} vs ${resetStats2.avgX}"
+            )
+
+            // 4. Shift+wheel horizontal scrollDelta.x while holding W must also zoom out (not zoom in)
+            sendKey(Key.Zero, KeyEventType.KeyDown)
+            sendKey(Key.Zero, KeyEventType.KeyUp)
+            val resetStats3 = measureGreen(advanceFrames(16))
+
+            sendKey(Key.W, KeyEventType.KeyDown)
+            advanceFrames(2)
+            ui {
+                scene.sendPointerEvent(
+                    eventType = PointerEventType.Scroll,
+                    position = Offset(600f, 400f),
+                    scrollDelta = Offset(2f, 0f)
+                )
+            }
+            val afterShiftWheelZoomOut = measureGreen(advanceFrames(14))
+            sendKey(Key.W, KeyEventType.KeyUp)
+            advanceFrames(2)
+            assertTrue(
+                afterShiftWheelZoomOut.count < (resetStats3.count * 0.78f).toInt(),
+                "Horizontal scrollDelta.x (Shift+wheel) while holding W should zoom out: ${afterShiftWheelZoomOut.count} vs ${resetStats3.count}"
+            )
         } finally {
             ui { scene.close() }
             project.deleteRecursively()

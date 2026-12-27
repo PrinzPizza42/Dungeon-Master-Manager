@@ -125,8 +125,12 @@ fun MapMarkerSidebar(
     finishedFights: Map<String, FinishedFight> = emptyMap(),
     onPlaceFight: (PreparedEncounter) -> Unit = {},
     onOpenFight: (FightRequest) -> Unit = {},
+    onSearchFocusChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    DisposableEffect(Unit) {
+        onDispose { onSearchFocusChanged(false) }
+    }
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(MarkerFilterCategory.ALL) }
     var sortOrder by remember { mutableStateOf(MarkerSortOrder.VISIBLE_FIRST) }
@@ -445,7 +449,10 @@ fun MapMarkerSidebar(
                                 cursorBrush = SolidColor(GrimoireColors.GoldPrimary),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .onFocusChanged { isSearchFocused = it.isFocused }
+                                    .onFocusChanged {
+                                        isSearchFocused = it.isFocused
+                                        onSearchFocusChanged(it.isFocused)
+                                    }
                             )
                         }
                         if (searchQuery.isNotEmpty()) {
