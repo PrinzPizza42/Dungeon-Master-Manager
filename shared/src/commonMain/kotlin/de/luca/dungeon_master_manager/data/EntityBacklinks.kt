@@ -83,6 +83,15 @@ object EntityBacklinkScanner {
             if (dir.isDirectory) roots.add(dir)
         }
         if (isGlobal) {
+            if (projectPath.isBlank()) {
+                val baseDir = ProjectRepository.baseDir
+                if (baseDir.isDirectory) {
+                    baseDir.listFiles()
+                        ?.filter { it.isDirectory && !it.name.startsWith(".") }
+                        ?.sortedBy { it.name.lowercase() }
+                        ?.forEach { roots.add(it) }
+                }
+            }
             if (ProjectRepository.globalNotesDir.isDirectory) roots.add(ProjectRepository.globalNotesDir)
             if (ProjectRepository.globalPdfsDir.isDirectory) roots.add(ProjectRepository.globalPdfsDir)
         }

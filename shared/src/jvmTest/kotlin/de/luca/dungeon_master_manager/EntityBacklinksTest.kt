@@ -93,4 +93,25 @@ class EntityBacklinksTest {
         assertEquals("pin-1", pdfPin.pdfTarget?.pinId)
         assertEquals(0.3f, pdfPin.pdfTarget?.y)
     }
+
+    @Test
+    fun globalEntityWithoutProjectPathFindsBacklinksAcrossCampaigns() = runBlocking {
+        val campaign = File(ProjectRepository.baseDir, "global-backlink-test-campaign").apply { mkdirs() }
+        try {
+            val targetId = "ent-global-123"
+            File(campaign, "note.md").writeText("# Global\nMentioned @[$targetId] here.\n")
+
+            val backlinks = EntityBacklinkScanner.findBacklinks(
+                entityId = targetId,
+                projectPath = "",
+                isGlobal = true,
+                entityNamesById = mapOf(targetId to "GlobalNPC")
+            )
+            assertEquals(1, backlinks.size)
+            assertEquals(BacklinkSourceKind.MARKDOWN, backlinks[0].kind)
+            assertTrue(backlinks[0].snippet!!.contains("GlobalNPC"))
+        } finally {
+            campaign.deleteRecursively()
+        }
+    }
 }
