@@ -233,4 +233,16 @@ class FolderIconsTest {
             waitFor("dragon icon removed after reset") { !isShown("🐉") }
         }
     }
+
+    @Test
+    fun folderIconsPersistWhenReopeningCampaignWithStaleProjectInfo() = runBlocking {
+        val story = folder("Story")
+        onUi { viewModel.setFolderIcon(story.absolutePath, "🏰") }
+        waitUntil { viewModel.folderIcons.value["Story"] == "🏰" }
+
+        // Simulate leaving the campaign and re-opening it from a stale in-memory ProjectInfo
+        val reopened = ProjectEditorViewModel(ProjectInfo(ProjectConfig(name = "TestCampaign", createdAt = 1000L), dir.absolutePath))
+        waitUntil { reopened.folderIcons.value["Story"] == "🏰" }
+        assertEquals("🏰", reopened.folderIcons.value["Story"])
+    }
 }

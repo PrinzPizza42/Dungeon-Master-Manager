@@ -30,9 +30,17 @@ data class MapFog(
 )
 
 @Serializable
+data class MapScale(
+    val normalizedLength: Float, // distance as fraction of map width
+    val realDistance: Float,
+    val unit: String = "ft" // "ft", "m", "km", "mi", "sq"
+)
+
+@Serializable
 data class MapData(
     val imagePath: String, // Relative to project root
     val markers: List<MapMarker> = emptyList(),
     val fog: MapFog? = null, // null until fog is first enabled
-    val notes: MapNotes? = null
+    val notes: MapNotes? = null,
+    val scale: MapScale? = null
 )

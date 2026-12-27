@@ -187,6 +187,7 @@ fun ImageViewer(
     var isImageDirectlyFocused by remember { mutableStateOf(false) }
     val heldPanDirs = remember { mutableStateListOf<PanDirection>() }
     var isShiftHeld by remember { mutableStateOf(false) }
+    var panLoopActive by remember { mutableStateOf(false) }
 
     LaunchedEffect(filePath) {
         imageFocusRequester.requestFocus()
@@ -195,18 +196,31 @@ fun ImageViewer(
         onDispose { heldPanDirs.clear() }
     }
 
-    val activePanDirs = heldPanDirs.toSet()
-    LaunchedEffect(activePanDirs) {
-        if (activePanDirs.isEmpty()) return@LaunchedEffect
+    LaunchedEffect(panLoopActive) {
+        if (!panLoopActive) return@LaunchedEffect
+        var vx = 0f
+        var vy = 0f
         var lastFrameNanos = withFrameNanos { it }
-        while (heldPanDirs.isNotEmpty()) {
+        while (panLoopActive) {
             val now = withFrameNanos { it }
+            if (!panLoopActive) break
             val dt = ((now - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
             lastFrameNanos = now
             val vec = panDirectionVector(heldPanDirs.toSet())
-            if (vec != Offset.Zero && dt > 0f) {
-                val speedPxPerSec = with(density) { (if (isShiftHeld) 1350.dp else 620.dp).toPx() }
-                panBy(vec * (speedPxPerSec * dt))
+            val speedPxPerSec = with(density) { (if (isShiftHeld) 1950.dp else 960.dp).toPx() }
+            val targetVx = vec.x * speedPxPerSec
+            val targetVy = vec.y * speedPxPerSec
+            val accelRate = if (vec != Offset.Zero) 22f else 16f
+            val blend = 1f - kotlin.math.exp(-accelRate * dt)
+            vx += (targetVx - vx) * blend
+            vy += (targetVy - vy) * blend
+
+            if (kotlin.math.hypot(vx.toDouble(), vy.toDouble()) < 4.0 && heldPanDirs.isEmpty()) {
+                panLoopActive = false
+                break
+            }
+            if (dt > 0f) {
+                panBy(Offset(vx * dt, vy * dt))
             }
         }
     }
@@ -416,12 +430,18 @@ fun ImageViewer(
                         is CanvasNavEvent.PanDir -> {
                             if (navEvent.direction !in heldPanDirs) {
                                 heldPanDirs.add(navEvent.direction)
-                                val nudgePx = with(density) { (if (event.isShiftPressed) 100.dp else 40.dp).toPx() }
-                                panBy(panDirectionVector(setOf(navEvent.direction)) * nudgePx)
                             }
+                            panLoopActive = true
                         }
-                        is CanvasNavEvent.Zoom -> zoomBy(navEvent.factor)
-                        CanvasNavEvent.ResetView -> fitToScreen(origW, origH, viewportSize, animate = !isEcoMode)
+                        is CanvasNavEvent.Zoom -> {
+                            panLoopActive = false
+                            zoomBy(navEvent.factor)
+                        }
+                        CanvasNavEvent.ResetView -> {
+                            heldPanDirs.clear()
+                            panLoopActive = false
+                            fitToScreen(origW, origH, viewportSize, animate = !isEcoMode)
+                        }
                     }
                     true
                 }

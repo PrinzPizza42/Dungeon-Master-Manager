@@ -29,6 +29,7 @@ import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.openWithSystem
 import de.luca.dungeon_master_manager.ui.pdf.PdfViewer
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.viewmodel.MapNoteFocusTarget
 import java.io.File
 
 /**
@@ -47,6 +48,8 @@ fun ContentArea(
     projectPath: String = "",
     targetMapMarkerId: String? = null,
     onMarkerFocused: (() -> Unit)? = null,
+    targetMapNote: MapNoteFocusTarget? = null,
+    onMapNoteFocused: (() -> Unit)? = null,
     pdfTarget: PdfTarget? = null,
     onPdfTargetShown: () -> Unit = {},
     onSave: (() -> Unit)? = null,
@@ -157,6 +160,8 @@ fun ContentArea(
                                 onOpenEntityPopout = onOpenEntityPopout,
                                 initialFocusMarkerId = targetMapMarkerId,
                                 onMarkerFocused = onMarkerFocused,
+                                initialFocusNote = targetMapNote,
+                                onMapNoteFocused = onMapNoteFocused,
                                 onOpenFight = onOpenFight,
                                 mapFilePath = activeTab.filePath
                             )

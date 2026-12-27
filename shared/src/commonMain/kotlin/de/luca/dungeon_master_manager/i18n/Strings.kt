@@ -248,6 +248,7 @@ interface FileStrings {
     val customIconHint: String
     val resetDefaultIcon: String
     val applyDndDefaults: String
+    val applyDndDefaultsWarning: String
     val foldersNotImported: String
     val hiddenFilesNotImported: String
     val nothingToImport: String
@@ -472,6 +473,26 @@ interface MapStrings {
     val notesSizeSmall: String
     val notesSizeMedium: String
     val notesSizeLarge: String
+    val pingTool: String
+    val pingHint: String
+    val rulerTool: String
+    val calibrateScale: String
+    val calibratingPrompt: String
+    val clearScale: String
+    val scaleDialogTitle: String
+    val scaleDistanceLabel: String
+    val scaleUnitLabel: String
+    val scaleSquaresShort: String
+    fun scaleUncalibratedPercent(pct: Int): String
+    val scaleSaved: String
+    val rulerHint: String
+    fun clearRulers(count: Int): String
+    val exportPng: String
+    val exportPlayerView: String
+    val exportDmView: String
+    val exportDialogTitle: String
+    fun exportSuccess(fileName: String): String
+    val exportFailed: String
 }
 
 interface SearchStrings {
@@ -502,6 +523,10 @@ interface SearchStrings {
     val mapInfo: String
     val mapMarker: String
     val enterOpensMarker: String
+    val mapNote: String
+    val mapNoteBadge: String
+    val zoomToNote: String
+    val enterOpensMapNote: String
     val pathNotCopied: String
     fun pathCopied(path: String): String
     val linkNotCopied: String
