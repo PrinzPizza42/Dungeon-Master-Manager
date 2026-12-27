@@ -45,6 +45,7 @@ import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.CreatableFileType
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
+import de.luca.dungeon_master_manager.data.ItemPopoutRequest
 import de.luca.dungeon_master_manager.data.SpellPopoutRequest
 import de.luca.dungeon_master_manager.data.FightMarker
 import de.luca.dungeon_master_manager.data.FightRequest
@@ -99,6 +100,7 @@ fun ProjectEditorScreen(
     onBackToLauncher: () -> Unit,
     onOpenEntityPopout: (EntityPopoutRequest) -> Unit,
     onOpenSpellPopout: (SpellPopoutRequest) -> Unit = {},
+    onOpenItemPopout: (ItemPopoutRequest) -> Unit = {},
     window: Window? = null,
     windowState: androidx.compose.ui.window.WindowState? = null,
     onCloseRequest: () -> Unit = {},
@@ -210,6 +212,9 @@ fun ProjectEditorScreen(
     val openSpellsShortcut = settings.shortcuts[KeybindingAction.OPEN_SPELLS]
         ?: KeybindingRegistry.defaultShortcuts()[KeybindingAction.OPEN_SPELLS]
         ?: "Alt+S"
+    val openItemsShortcut = settings.shortcuts[KeybindingAction.OPEN_ITEMS]
+        ?: KeybindingRegistry.defaultShortcuts()[KeybindingAction.OPEN_ITEMS]
+        ?: "Alt+I"
     val newFileShortcut = settings.shortcuts[KeybindingAction.NEW_FILE]
         ?: KeybindingRegistry.defaultShortcuts()[KeybindingAction.NEW_FILE]
         ?: "Ctrl+N"
@@ -217,6 +222,7 @@ fun ProjectEditorScreen(
     var triggerNewFileDialog by remember { mutableStateOf(0) }
     var showEntityDialog by remember { mutableStateOf(false) }
     var showSpellDialog by remember { mutableStateOf(false) }
+    var showItemDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var fightRequest by remember { mutableStateOf<FightRequest?>(null) }
     var pendingPdfCreateEntity by remember { mutableStateOf<Pair<String, (String, String) -> Unit>?>(null) }
@@ -232,6 +238,7 @@ fun ProjectEditorScreen(
             openSettingsShortcut,
             openEntitiesShortcut,
             openSpellsShortcut,
+            openItemsShortcut,
             newFileShortcut,
             openTabs,
             activeTabPath
@@ -279,6 +286,10 @@ fun ProjectEditorScreen(
                     }
                     if (KeybindingRegistry.matchesAwtEvent(awtEvent, openSpellsShortcut)) {
                         showSpellDialog = true
+                        return@KeyEventDispatcher true
+                    }
+                    if (KeybindingRegistry.matchesAwtEvent(awtEvent, openItemsShortcut)) {
+                        showItemDialog = true
                         return@KeyEventDispatcher true
                     }
                     if (KeybindingRegistry.matchesAwtEvent(awtEvent, newFileShortcut)) {
@@ -369,6 +380,10 @@ fun ProjectEditorScreen(
                         showSpellDialog = true
                         return@onPreviewKeyEvent true
                     }
+                    if (KeybindingRegistry.matchesShortcut(event, openItemsShortcut)) {
+                        showItemDialog = true
+                        return@onPreviewKeyEvent true
+                    }
                     if (KeybindingRegistry.matchesShortcut(event, newFileShortcut)) {
                         triggerNewFileDialog++
                         return@onPreviewKeyEvent true
@@ -443,6 +458,7 @@ fun ProjectEditorScreen(
                         },
                         onManageEntities = { showEntityDialog = true },
                         onManageSpells = { showSpellDialog = true },
+                        onManageItems = { showItemDialog = true },
                         onStartFight = { fightRequest = FightRequest() },
                         onToggleCollapse = { toggleExplorer() },
                         onOpenSearch = { viewModel.openFileSearch() },
@@ -652,6 +668,24 @@ fun ProjectEditorScreen(
                     SpellPopoutRequest(
                         spellId = entry.spell.id,
                         spellName = entry.spell.name,
+                        isGlobal = entry.isGlobal,
+                        projectPath = viewModel.project.path,
+                    )
+                )
+            },
+        )
+    }
+
+    if (showItemDialog) {
+        de.luca.dungeon_master_manager.ui.compendium.ItemManagerDialog(
+            projectPath = viewModel.project.path,
+            isGlobalOnly = false,
+            onDismiss = { showItemDialog = false },
+            onOpenItemPopout = { entry ->
+                onOpenItemPopout(
+                    ItemPopoutRequest(
+                        itemId = entry.item.id,
+                        itemName = entry.item.name,
                         isGlobal = entry.isGlobal,
                         projectPath = viewModel.project.path,
                     )
@@ -1025,6 +1059,7 @@ private fun EditorSidebar(
     onOpenNativeExplorer: () -> Unit,
     onManageEntities: () -> Unit,
     onManageSpells: () -> Unit,
+    onManageItems: () -> Unit,
     onStartFight: () -> Unit,
     onToggleCollapse: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
@@ -1354,6 +1389,7 @@ private fun EditorSidebar(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SidebarButton("✦ ${strings.spells.spells}", onManageSpells, Modifier.weight(1f))
+                        SidebarButton("🛡 ${strings.items.items}", onManageItems, Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SidebarButton("❖ ${strings.entities.entities}", onManageEntities, Modifier.weight(1f))

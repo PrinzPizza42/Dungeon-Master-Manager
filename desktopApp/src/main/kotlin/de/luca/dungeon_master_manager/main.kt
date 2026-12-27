@@ -12,6 +12,7 @@ import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EntityInbox
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
 import de.luca.dungeon_master_manager.data.FollowWindowState
+import de.luca.dungeon_master_manager.data.ItemPopoutRequest
 import de.luca.dungeon_master_manager.data.SpellPopoutRequest
 import de.luca.dungeon_master_manager.data.sendReinforcements
 import de.luca.dungeon_master_manager.data.startFight
@@ -37,6 +38,11 @@ private data class OpenSpellPopoutWindow(
     val focusTrigger: Int = 0
 )
 
+private data class OpenItemPopoutWindow(
+    val request: ItemPopoutRequest,
+    val focusTrigger: Int = 0
+)
+
 fun main() {
     if (System.getProperty("skiko.renderApi") == null) {
         System.setProperty("skiko.renderApi", "OPENGL")
@@ -48,6 +54,7 @@ fun main() {
     application {
     val openEntityWindows = remember { mutableStateListOf<OpenEntityPopoutWindow>() }
     val openSpellWindows = remember { mutableStateListOf<OpenSpellPopoutWindow>() }
+    val openItemWindows = remember { mutableStateListOf<OpenItemPopoutWindow>() }
     var fighterRequest by remember { mutableStateOf<FighterRequest?>(null) }
     var fighterFocusTrigger by remember { mutableIntStateOf(0) }
     var preparedFightsRequest by remember { mutableStateOf<FighterRequest?>(null) }
@@ -73,6 +80,16 @@ fun main() {
             openSpellWindows[existingIndex] = existing.copy(focusTrigger = existing.focusTrigger + 1)
         } else {
             openSpellWindows.add(OpenSpellPopoutWindow(request))
+        }
+    }
+
+    val handleOpenItemPopout: (ItemPopoutRequest) -> Unit = { request ->
+        val existingIndex = openItemWindows.indexOfFirst { it.request == request }
+        if (existingIndex != -1) {
+            val existing = openItemWindows[existingIndex]
+            openItemWindows[existingIndex] = existing.copy(focusTrigger = existing.focusTrigger + 1)
+        } else {
+            openItemWindows.add(OpenItemPopoutWindow(request))
         }
     }
 
@@ -128,7 +145,8 @@ fun main() {
                 onCloseRequest = exitGuard::requestExit,
                 onTitleChange = { mainWindowTitle = it },
                 onOpenEntityPopout = handleOpenEntityPopout,
-                onOpenSpellPopout = handleOpenSpellPopout
+                onOpenSpellPopout = handleOpenSpellPopout,
+                onOpenItemPopout = handleOpenItemPopout
             )
         }
         ExitDialog(exitGuard, window)
@@ -212,6 +230,46 @@ fun main() {
                             windowState = spellState,
                             title = spellTitle,
                             onClose = { openSpellWindows.removeAll { it.request == entry.request } },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    for (entry in openItemWindows) {
+        key(entry.request) {
+            val itemState = rememberWindowState(width = 620.dp, height = 560.dp)
+            val campaignName = if (entry.request.projectPath.isNotBlank()) {
+                File(entry.request.projectPath).name
+            } else strings.common.global
+            val itemTitle = strings.items.windowTitle(entry.request.itemName, campaignName)
+
+            Window(
+                onCloseRequest = { openItemWindows.removeAll { it.request == entry.request } },
+                title = itemTitle,
+                state = itemState,
+                undecorated = true,
+                icon = appIcon,
+            ) {
+                LaunchedEffect(window) {
+                    AppIconManager.applyToWindow(window)
+                }
+
+                GrimoireTheme {
+                    GrimoireWindowFrame(
+                        window = window,
+                        windowState = itemState,
+                        focusTrigger = entry.focusTrigger,
+                        minWidth = 380.dp,
+                        minHeight = 300.dp
+                    ) {
+                        de.luca.dungeon_master_manager.ui.compendium.ItemPopoutScreen(
+                            request = entry.request,
+                            window = window,
+                            windowState = itemState,
+                            title = itemTitle,
+                            onClose = { openItemWindows.removeAll { it.request == entry.request } },
                         )
                     }
                 }

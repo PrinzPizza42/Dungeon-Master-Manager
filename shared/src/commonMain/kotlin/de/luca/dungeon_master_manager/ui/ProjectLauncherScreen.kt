@@ -41,6 +41,7 @@ fun ProjectLauncherScreen(
     onProjectSelected: (ProjectInfo) -> Unit,
     onOpenEntityPopout: (de.luca.dungeon_master_manager.data.EntityPopoutRequest) -> Unit = {},
     onOpenSpellPopout: (de.luca.dungeon_master_manager.data.SpellPopoutRequest) -> Unit = {},
+    onOpenItemPopout: (de.luca.dungeon_master_manager.data.ItemPopoutRequest) -> Unit = {},
     viewModel: ProjectLauncherViewModel = viewModel { ProjectLauncherViewModel() },
 ) {
     val projects by viewModel.projects.collectAsState()
@@ -52,6 +53,7 @@ fun ProjectLauncherScreen(
     val entityViewModel = rememberEntityViewModel(projectPath = null)
     var showGlobalEntityDialog by remember { mutableStateOf(false) }
     var showGlobalSpellDialog by remember { mutableStateOf(false) }
+    var showGlobalItemDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
 
     val appSettings by AppSettingsRepository.settings.collectAsState()
@@ -190,6 +192,7 @@ fun ProjectLauncherScreen(
                             onDeleteProject = { projectToDelete = it },
                             onOpenGlobalEntities = { showGlobalEntityDialog = true },
                             onOpenGlobalSpells = { showGlobalSpellDialog = true },
+                            onOpenGlobalItems = { showGlobalItemDialog = true },
                             onOpenSettings = { showSettingsDialog = true },
                             onCreateProject = { showCreateDialog = true }
                         )
@@ -231,6 +234,7 @@ fun ProjectLauncherScreen(
                     onDeleteProject = { projectToDelete = it },
                     onOpenGlobalEntities = { showGlobalEntityDialog = true },
                     onOpenGlobalSpells = { showGlobalSpellDialog = true },
+                    onOpenGlobalItems = { showGlobalItemDialog = true },
                     onOpenSettings = { showSettingsDialog = true },
                     onCreateProject = { showCreateDialog = true }
                 )
@@ -309,6 +313,24 @@ fun ProjectLauncherScreen(
                     de.luca.dungeon_master_manager.data.SpellPopoutRequest(
                         spellId = entry.spell.id,
                         spellName = entry.spell.name,
+                        isGlobal = true,
+                        projectPath = "",
+                    )
+                )
+            },
+        )
+    }
+
+    if (showGlobalItemDialog) {
+        de.luca.dungeon_master_manager.ui.compendium.ItemManagerDialog(
+            projectPath = null,
+            isGlobalOnly = true,
+            onDismiss = { showGlobalItemDialog = false },
+            onOpenItemPopout = { entry ->
+                onOpenItemPopout(
+                    de.luca.dungeon_master_manager.data.ItemPopoutRequest(
+                        itemId = entry.item.id,
+                        itemName = entry.item.name,
                         isGlobal = true,
                         projectPath = "",
                     )
@@ -462,6 +484,7 @@ private fun LauncherFolioContent(
     onDeleteProject: (ProjectInfo) -> Unit,
     onOpenGlobalEntities: () -> Unit,
     onOpenGlobalSpells: () -> Unit,
+    onOpenGlobalItems: () -> Unit,
     onOpenSettings: () -> Unit,
     onCreateProject: () -> Unit,
     modifier: Modifier = Modifier
@@ -508,6 +531,18 @@ private fun LauncherFolioContent(
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                 ) {
                     Text(strings.spells.globalSpells, maxLines = 1, softWrap = false)
+                }
+
+                OutlinedButton(
+                    onClick = onOpenGlobalItems,
+                    border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = GrimoireColors.GoldPrimary
+                    ),
+                    shape = RoundedCornerShape(6.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Text(strings.items.globalItems, maxLines = 1, softWrap = false)
                 }
 
                 OutlinedButton(

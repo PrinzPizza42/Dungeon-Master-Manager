@@ -17,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
+import de.luca.dungeon_master_manager.data.ItemPopoutRequest
 import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.ProjectInfo
 import de.luca.dungeon_master_manager.data.SpellPopoutRequest
@@ -41,6 +42,7 @@ fun App(
     onTitleChange: (String) -> Unit = {},
     onOpenEntityPopout: (EntityPopoutRequest) -> Unit = {},
     onOpenSpellPopout: (SpellPopoutRequest) -> Unit = {},
+    onOpenItemPopout: (ItemPopoutRequest) -> Unit = {},
 ) {
     var currentScreen by remember { mutableStateOf<Screen>(Screen.Launcher) }
 
@@ -99,6 +101,7 @@ fun App(
                                     onProjectSelected = { currentScreen = Screen.Editor(it) },
                                     onOpenEntityPopout = onOpenEntityPopout,
                                     onOpenSpellPopout = onOpenSpellPopout,
+                                    onOpenItemPopout = onOpenItemPopout,
                                 )
                             }
                         }
@@ -117,6 +120,7 @@ fun App(
                                 onBackToLauncher = { currentScreen = Screen.Launcher },
                                 onOpenEntityPopout = onOpenEntityPopout,
                                 onOpenSpellPopout = onOpenSpellPopout,
+                                onOpenItemPopout = onOpenItemPopout,
                             )
                         }
                     }
