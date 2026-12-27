@@ -31,6 +31,10 @@ object AppSettingsRepository {
     const val ENTITY_VIEW_MODE_GRID = "GRID"
     const val ENTITY_VIEW_MODE_LIST = "LIST"
 
+    const val COMPENDIUM_VIEW_SPLIT = "SPLIT"
+    const val COMPENDIUM_VIEW_LIST = "LIST"
+    const val COMPENDIUM_VIEW_GRID = "GRID"
+
     /** [code] is the code of an AppLanguage, or null to follow the system. */
     suspend fun setLanguage(code: String?) {
         I18n.use(code)
@@ -53,6 +57,14 @@ object AppSettingsRepository {
     suspend fun setEntityViewMode(mode: String) {
         val validMode = if (mode == ENTITY_VIEW_MODE_LIST) ENTITY_VIEW_MODE_LIST else ENTITY_VIEW_MODE_GRID
         updateSettings { it.copy(entityViewMode = validMode) }
+    }
+
+    suspend fun setSpellViewMode(mode: String) {
+        val valid = when (mode) {
+            COMPENDIUM_VIEW_LIST, COMPENDIUM_VIEW_GRID, COMPENDIUM_VIEW_SPLIT -> mode
+            else -> COMPENDIUM_VIEW_SPLIT
+        }
+        updateSettings { it.copy(spellViewMode = valid) }
     }
 
     suspend fun setEditorTimelineVisible(visible: Boolean) {

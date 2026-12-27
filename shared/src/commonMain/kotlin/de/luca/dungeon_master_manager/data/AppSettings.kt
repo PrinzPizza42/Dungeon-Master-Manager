@@ -9,6 +9,7 @@ data class AppSettings(
     val isBatterySaverMode: Boolean = false,
     val editorFontSize: Int = 16,
     val entityViewMode: String = "GRID",
+    val spellViewMode: String = "SPLIT",
     val isEditorTimelineVisible: Boolean = true,
     val isExplorerSidebarVisible: Boolean = true,
     val explorerSidebarWidth: Int = 260,

@@ -2,6 +2,7 @@ package de.luca.dungeon_master_manager.i18n
 
 import de.luca.dungeon_master_manager.data.compendium.AbilityScaling
 import de.luca.dungeon_master_manager.data.compendium.DamageType
+import de.luca.dungeon_master_manager.data.compendium.SpellSchool
 import java.util.Locale
 
 /** A name with an explanation, for example of a command or a file type. */
@@ -31,6 +32,8 @@ interface Strings {
     val fight: FightStrings
     val pdf: PdfStrings
     val damage: DamageStrings
+    val compendium: CompendiumStrings
+    val spells: SpellStrings
 }
 
 interface CommonStrings {
@@ -131,6 +134,7 @@ interface ShortcutStrings {
     val prevTab: LabeledText
     val openSettings: LabeledText
     val openEntities: LabeledText
+    val openSpells: LabeledText
     val newFile: LabeledText
     val saveFile: LabeledText
     val formatBold: LabeledText
@@ -808,4 +812,88 @@ interface DamageStrings {
     val abilityScaling: String
     val noDamageConfigured: String
     val removeComponent: String
+}
+
+interface CompendiumStrings {
+    val all: String
+    val campaign: String
+    val global: String
+    val splitView: String
+    val listView: String
+    val gridView: String
+    val selectMode: String
+    val doneSelecting: String
+    fun exportSelected(count: Int): String
+    val exportTitle: String
+    val tabText: String
+    val tabPdf: String
+    val tabJson: String
+    val formatDiscord: String
+    val formatPlainText: String
+    val formatMarkdown: String
+    val copyToClipboard: String
+    val copiedToClipboard: String
+    val pdfLayoutHandout: String
+    val pdfLayout2x2: String
+    val pdfLayout3x3: String
+    val printerFriendly: String
+    val parchmentStyle: String
+    val savePdf: String
+    val saveJson: String
+    fun exportedTo(fileName: String): String
+    val resetFilters: String
+    val favoritesOnly: String
+    val favorite: String
+    val duplicate: String
+    val copyToCampaign: String
+    val copyToGlobal: String
+    val export: String
+    val noMatches: String
+    val sortLabel: String
+}
+
+interface SpellStrings {
+    val spells: String
+    val globalSpells: String
+    val dialogTitle: String
+    val newSpell: String
+    val editSpell: String
+    val searchHint: String
+    val cantrip: String
+    fun levelLabel(level: Int): String
+    fun levelShort(level: Int): String
+    fun schoolName(school: SpellSchool): String
+    val school: String
+    val level: String
+    val castingTime: String
+    val range: String
+    val components: String
+    val componentV: String
+    val componentS: String
+    val componentM: String
+    val materialDetails: String
+    val duration: String
+    val concentration: String
+    val concentrationShort: String
+    val ritual: String
+    val ritualShort: String
+    val noVerbal: String
+    val classes: String
+    val classesHint: String
+    val tags: String
+    val tagsHint: String
+    val attackOrSave: String
+    val damageEffect: String
+    val description: String
+    val higherLevels: String
+    val source: String
+    val saveTarget: String
+    val sortLevel: String
+    val sortName: String
+    val sortSchool: String
+    val sortRecent: String
+    val deleteTitle: String
+    fun deleteQuestion(name: String): String
+    val noSpells: String
+    fun windowTitle(name: String, campaign: String): String
 }

@@ -1,0 +1,380 @@
+package de.luca.dungeon_master_manager.ui.compendium
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import de.luca.dungeon_master_manager.data.NotificationCenter
+import de.luca.dungeon_master_manager.data.compendium.*
+import de.luca.dungeon_master_manager.data.writeTextAtomically
+import de.luca.dungeon_master_manager.i18n.strings
+import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.awt.FileDialog
+import java.awt.Frame
+import java.io.File
+
+private enum class ExportTab { TEXT, PDF, JSON }
+
+@Composable
+fun CompendiumExportDialog(
+    cards: List<ExportableCard>,
+    suggestedFileBaseName: String,
+    jsonProvider: () -> String,
+    onDismiss: () -> Unit,
+    extraHeaderContent: @Composable (() -> Unit)? = null,
+    fileSaver: ((title: String, defaultFileName: String) -> File?)? = null,
+) {
+    val cs = strings.compendium
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+
+    var activeTab by remember { mutableStateOf(ExportTab.TEXT) }
+    var textFormat by remember { mutableStateOf(TextExportFormat.DISCORD) }
+    var pdfLayout by remember { mutableStateOf(PdfExportLayout.HANDOUT_A4) }
+    var printerFriendly by remember { mutableStateOf(true) }
+    var isSaving by remember { mutableStateOf(false) }
+
+    val formattedText = remember(cards, textFormat) { formatCardsAsText(cards, textFormat) }
+    val jsonPreview = remember(cards, jsonProvider) { jsonProvider() }
+
+    fun pickSaveFile(title: String, extension: String): File? {
+        val defaultName = "${suggestedFileBaseName.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "export" }}.$extension"
+        if (fileSaver != null) return fileSaver(title, defaultName)
+        val dialog = FileDialog(null as Frame?, title, FileDialog.SAVE)
+        dialog.file = defaultName
+        dialog.isVisible = true
+        val dir = dialog.directory ?: return null
+        val name = dialog.file ?: return null
+        val withExt = if (name.endsWith(".$extension", ignoreCase = true)) name else "$name.$extension"
+        return File(dir, withExt)
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier
+                .widthIn(min = 560.dp, max = 760.dp)
+                .fillMaxWidth(0.75f)
+                .fillMaxHeight(0.8f),
+            shape = RoundedCornerShape(10.dp),
+            color = GrimoireColors.Surface,
+            border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "${cs.exportTitle} (${cards.size})",
+                        color = GrimoireColors.GoldBright,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    TextButton(
+                        onClick = onDismiss,
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = GrimoireColors.ParchmentMuted,
+                            disabledContentColor = GrimoireColors.ParchmentDim,
+                        ),
+                    ) {
+                        Text(strings.common.close, color = GrimoireColors.ParchmentMuted)
+                    }
+                }
+
+                if (extraHeaderContent != null) {
+                    extraHeaderContent()
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ExportTabChip(cs.tabText, activeTab == ExportTab.TEXT) { activeTab = ExportTab.TEXT }
+                    ExportTabChip(cs.tabPdf, activeTab == ExportTab.PDF) { activeTab = ExportTab.PDF }
+                    ExportTabChip(cs.tabJson, activeTab == ExportTab.JSON) { activeTab = ExportTab.JSON }
+                }
+
+                GrimoireDivider()
+
+                when (activeTab) {
+                    ExportTab.TEXT -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ExportTabChip(cs.formatDiscord, textFormat == TextExportFormat.DISCORD) {
+                                textFormat = TextExportFormat.DISCORD
+                            }
+                            ExportTabChip(cs.formatPlainText, textFormat == TextExportFormat.PLAIN_TEXT) {
+                                textFormat = TextExportFormat.PLAIN_TEXT
+                            }
+                            ExportTabChip(cs.formatMarkdown, textFormat == TextExportFormat.MARKDOWN) {
+                                textFormat = TextExportFormat.MARKDOWN
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .background(GrimoireColors.SurfaceLow, RoundedCornerShape(6.dp))
+                                .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(6.dp))
+                                .verticalScroll(rememberScrollState())
+                                .padding(12.dp),
+                        ) {
+                            Text(
+                                text = formattedText,
+                                color = GrimoireColors.ParchmentLight,
+                                fontSize = 12.sp,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            Button(
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(formattedText))
+                                    NotificationCenter.success(cs.copiedToClipboard)
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = GrimoireColors.GoldPrimary,
+                                    contentColor = GrimoireColors.Background,
+                                    disabledContainerColor = GrimoireColors.SurfaceHover,
+                                    disabledContentColor = GrimoireColors.ParchmentDim,
+                                ),
+                            ) {
+                                Text(cs.copyToClipboard, color = GrimoireColors.Background, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+
+                    ExportTab.PDF -> {
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ExportTabChip(cs.pdfLayoutHandout, pdfLayout == PdfExportLayout.HANDOUT_A4) {
+                                    pdfLayout = PdfExportLayout.HANDOUT_A4
+                                }
+                                ExportTabChip(cs.pdfLayout2x2, pdfLayout == PdfExportLayout.CARDS_2X2) {
+                                    pdfLayout = PdfExportLayout.CARDS_2X2
+                                }
+                                ExportTabChip(cs.pdfLayout3x3, pdfLayout == PdfExportLayout.CARDS_3X3) {
+                                    pdfLayout = PdfExportLayout.CARDS_3X3
+                                }
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { printerFriendly = !printerFriendly }
+                                    .padding(vertical = 4.dp),
+                            ) {
+                                Checkbox(
+                                    checked = printerFriendly,
+                                    onCheckedChange = { printerFriendly = it },
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = GrimoireColors.GoldPrimary,
+                                        uncheckedColor = GrimoireColors.BorderBronze,
+                                        checkmarkColor = GrimoireColors.Background,
+                                    ),
+                                )
+                                Text(
+                                    text = if (printerFriendly) cs.printerFriendly else cs.parchmentStyle,
+                                    color = GrimoireColors.ParchmentLight,
+                                    fontSize = 13.sp,
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(GrimoireColors.SurfaceLow, RoundedCornerShape(6.dp))
+                                    .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(6.dp))
+                                    .padding(12.dp),
+                            ) {
+                                Text(
+                                    text = cards.joinToString("\n") { "• ${it.title} (${it.subtitle})" },
+                                    color = GrimoireColors.ParchmentMuted,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            Button(
+                                enabled = !isSaving && cards.isNotEmpty(),
+                                onClick = {
+                                    scope.launch {
+                                        val target = withContext(Dispatchers.IO) {
+                                            pickSaveFile(cs.savePdf, "pdf")
+                                        } ?: return@launch
+                                        isSaving = true
+                                        try {
+                                            NotificationCenter.reportingFailure(cs.savePdf) {
+                                                CompendiumPdfExporter.writeCardsPdf(
+                                                    cards = cards,
+                                                    targetFile = target,
+                                                    options = PdfExportOptions(
+                                                        layout = pdfLayout,
+                                                        printerFriendly = printerFriendly,
+                                                    ),
+                                                )
+                                                NotificationCenter.success(cs.exportedTo(target.name))
+                                            }
+                                        } finally {
+                                            isSaving = false
+                                        }
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = GrimoireColors.GoldPrimary,
+                                    contentColor = GrimoireColors.Background,
+                                    disabledContainerColor = GrimoireColors.SurfaceHover,
+                                    disabledContentColor = GrimoireColors.ParchmentDim,
+                                ),
+                            ) {
+                                Text(
+                                    cs.savePdf,
+                                    color = if (!isSaving && cards.isNotEmpty()) GrimoireColors.Background else GrimoireColors.ParchmentDim,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+
+                    ExportTab.JSON -> {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .background(GrimoireColors.SurfaceLow, RoundedCornerShape(6.dp))
+                                .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(6.dp))
+                                .verticalScroll(rememberScrollState())
+                                .padding(12.dp),
+                        ) {
+                            Text(
+                                text = jsonPreview,
+                                color = GrimoireColors.ParchmentLight,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(jsonPreview))
+                                    NotificationCenter.success(cs.copiedToClipboard)
+                                },
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = GrimoireColors.ParchmentLight,
+                                    disabledContentColor = GrimoireColors.ParchmentDim,
+                                ),
+                                border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
+                            ) {
+                                Text(cs.copyToClipboard, color = GrimoireColors.ParchmentLight)
+                            }
+                            Button(
+                                enabled = !isSaving && cards.isNotEmpty(),
+                                onClick = {
+                                    scope.launch {
+                                        val target = withContext(Dispatchers.IO) {
+                                            pickSaveFile(cs.saveJson, "json")
+                                        } ?: return@launch
+                                        isSaving = true
+                                        try {
+                                            NotificationCenter.reportingFailure(cs.saveJson) {
+                                                withContext(Dispatchers.IO) {
+                                                    target.parentFile?.mkdirs()
+                                                    target.writeTextAtomically(jsonPreview)
+                                                }
+                                                NotificationCenter.success(cs.exportedTo(target.name))
+                                            }
+                                        } finally {
+                                            isSaving = false
+                                        }
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = GrimoireColors.GoldPrimary,
+                                    contentColor = GrimoireColors.Background,
+                                    disabledContainerColor = GrimoireColors.SurfaceHover,
+                                    disabledContentColor = GrimoireColors.ParchmentDim,
+                                ),
+                            ) {
+                                Text(
+                                    cs.saveJson,
+                                    color = if (!isSaving && cards.isNotEmpty()) GrimoireColors.Background else GrimoireColors.ParchmentDim,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ExportTabChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(5.dp)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (selected) GrimoireColors.GoldContainer else GrimoireColors.SurfaceCard, shape)
+            .border(
+                1.dp,
+                if (selected) GrimoireColors.GoldPrimary else GrimoireColors.BorderBronze,
+                shape,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        Text(
+            text = label,
+            color = if (selected) GrimoireColors.OnGoldContainer else GrimoireColors.ParchmentMuted,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        )
+    }
+}

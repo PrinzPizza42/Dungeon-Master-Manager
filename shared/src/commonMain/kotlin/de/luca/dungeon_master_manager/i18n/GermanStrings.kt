@@ -2,6 +2,7 @@ package de.luca.dungeon_master_manager.i18n
 
 import de.luca.dungeon_master_manager.data.compendium.AbilityScaling
 import de.luca.dungeon_master_manager.data.compendium.DamageType
+import de.luca.dungeon_master_manager.data.compendium.SpellSchool
 import java.util.Locale
 
 object GermanStrings : Strings {
@@ -112,6 +113,7 @@ object GermanStrings : Strings {
         override val prevTab = LabeledText("Vorheriger Tab", "Wechselt zum vorherigen offenen Tab")
         override val openSettings = LabeledText("Einstellungen öffnen", "Öffnet die Einstellungen der App")
         override val openEntities = LabeledText("Entities verwalten", "Öffnet die Verwaltung der Entities")
+        override val openSpells = LabeledText("Zauberbuch öffnen", "Öffnet das Zauber-Kompendium")
         override val newFile = LabeledText("Neue Datei", "Öffnet den Dialog zum Erstellen einer Datei")
         override val saveFile = LabeledText("Dokument speichern", "Speichert das aktive Dokument sofort")
         override val formatBold = LabeledText("Fett formatieren", "Macht die Auswahl fett oder hebt es wieder auf")
@@ -873,5 +875,99 @@ object GermanStrings : Strings {
         override val abilityScaling = "Skalierung"
         override val noDamageConfigured = "Kein Schaden oder Effekt eingetragen."
         override val removeComponent = "Komponente entfernen"
+    }
+
+    override val compendium = object : CompendiumStrings {
+        override val all = "Alle"
+        override val campaign = "Kampagne"
+        override val global = "Global"
+        override val splitView = "Split"
+        override val listView = "Liste"
+        override val gridView = "Karten"
+        override val selectMode = "Auswählen"
+        override val doneSelecting = "Fertig"
+        override fun exportSelected(count: Int) = "Export ($count)"
+        override val exportTitle = "Spieler-Export"
+        override val tabText = "Zwischenablage"
+        override val tabPdf = "PDF"
+        override val tabJson = "JSON"
+        override val formatDiscord = "Discord"
+        override val formatPlainText = "Klartext"
+        override val formatMarkdown = "Markdown"
+        override val copyToClipboard = "Kopieren"
+        override val copiedToClipboard = "In die Zwischenablage kopiert."
+        override val pdfLayoutHandout = "A4-Handout"
+        override val pdfLayout2x2 = "Karten 2×2"
+        override val pdfLayout3x3 = "Karten 3×3"
+        override val printerFriendly = "Druckerfreundlich (weißer Hintergrund)"
+        override val parchmentStyle = "Pergament-Look"
+        override val savePdf = "PDF speichern..."
+        override val saveJson = "JSON speichern..."
+        override fun exportedTo(fileName: String) = "Exportiert nach '$fileName'."
+        override val resetFilters = "Filter zurücksetzen"
+        override val favoritesOnly = "Favoriten"
+        override val favorite = "Favorit"
+        override val duplicate = "Duplizieren"
+        override val copyToCampaign = "In Kampagne kopieren"
+        override val copyToGlobal = "Zu Global kopieren"
+        override val export = "Exportieren"
+        override val noMatches = "Keine passenden Einträge gefunden."
+        override val sortLabel = "Sortierung"
+    }
+
+    override val spells = object : SpellStrings {
+        override val spells = "Zauber"
+        override val globalSpells = "Globale Zauber"
+        override val dialogTitle = "Zauber-Kompendium"
+        override val newSpell = "+ Neuer Zauber"
+        override val editSpell = "Zauber bearbeiten"
+        override val searchHint = "Zauber suchen... (z. B. grad:3 conc:ja klasse:magier)"
+        override val cantrip = "Zaubertrick"
+        override fun levelLabel(level: Int) = if (level == 0) "Zaubertrick" else "Grad $level"
+        override fun levelShort(level: Int) = if (level == 0) "0" else "$level"
+        override fun schoolName(school: SpellSchool) = when (school) {
+            SpellSchool.ABJURATION -> "Bannmagie"
+            SpellSchool.CONJURATION -> "Beschwörung"
+            SpellSchool.DIVINATION -> "Erkenntnismagie"
+            SpellSchool.ENCHANTMENT -> "Verzauberung"
+            SpellSchool.EVOCATION -> "Hervorrufung"
+            SpellSchool.ILLUSION -> "Illusion"
+            SpellSchool.NECROMANCY -> "Nekromantie"
+            SpellSchool.TRANSMUTATION -> "Verwandlung"
+            SpellSchool.CUSTOM -> "Sonstig"
+        }
+        override val school = "Schule"
+        override val level = "Grad"
+        override val castingTime = "Zeitaufwand"
+        override val range = "Reichweite"
+        override val components = "Komponenten"
+        override val componentV = "V (Verbal)"
+        override val componentS = "G (Gestik)"
+        override val componentM = "M (Material)"
+        override val materialDetails = "Materialkomponenten"
+        override val duration = "Wirkungsdauer"
+        override val concentration = "Konzentration"
+        override val concentrationShort = "K"
+        override val ritual = "Ritual"
+        override val ritualShort = "R"
+        override val noVerbal = "Ohne V"
+        override val classes = "Klassen"
+        override val classesHint = "Kommagetrennt, z. B. Magier, Zauberer"
+        override val tags = "Tags"
+        override val tagsHint = "Kommagetrennt, z. B. Feuer, Fläche"
+        override val attackOrSave = "Angriff / RW"
+        override val damageEffect = "Schaden / Heilung"
+        override val description = "Beschreibung"
+        override val higherLevels = "Auf höheren Graden"
+        override val source = "Quelle"
+        override val saveTarget = "Speichern in"
+        override val sortLevel = "Grad → Name"
+        override val sortName = "Name"
+        override val sortSchool = "Schule"
+        override val sortRecent = "Zuletzt angesehen"
+        override val deleteTitle = "Zauber löschen"
+        override fun deleteQuestion(name: String) = "Möchtest du '$name' wirklich löschen? Das kann nicht rückgängig gemacht werden."
+        override val noSpells = "Keine Zauber gefunden."
+        override fun windowTitle(name: String, campaign: String) = "$name - Zauber ($campaign)"
     }
 }

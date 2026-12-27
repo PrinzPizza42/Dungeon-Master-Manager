@@ -21,6 +21,7 @@ object KeybindingAction {
     const val PREV_TAB = "prev_tab"
     const val OPEN_SETTINGS = "open_settings"
     const val OPEN_ENTITIES = "open_entities"
+    const val OPEN_SPELLS = "open_spells"
     const val NEW_FILE = "new_file"
     const val SAVE_FILE = "save_file"
     const val FORMAT_BOLD = "format_bold"
@@ -92,6 +93,11 @@ object KeybindingRegistry {
             defaultShortcut = "Ctrl+E",
             scope = KeybindingScope.GLOBAL
         ) { it.openEntities },
+        KeybindingDefinition(
+            id = KeybindingAction.OPEN_SPELLS,
+            defaultShortcut = "Alt+S",
+            scope = KeybindingScope.GLOBAL
+        ) { it.openSpells },
         KeybindingDefinition(
             id = KeybindingAction.NEW_FILE,
             defaultShortcut = "Ctrl+N",

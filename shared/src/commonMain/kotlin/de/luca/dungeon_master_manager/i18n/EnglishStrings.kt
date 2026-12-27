@@ -2,6 +2,7 @@ package de.luca.dungeon_master_manager.i18n
 
 import de.luca.dungeon_master_manager.data.compendium.AbilityScaling
 import de.luca.dungeon_master_manager.data.compendium.DamageType
+import de.luca.dungeon_master_manager.data.compendium.SpellSchool
 import java.util.Locale
 
 object EnglishStrings : Strings {
@@ -107,6 +108,7 @@ object EnglishStrings : Strings {
         override val prevTab = LabeledText("Previous tab", "Switches to the previous open tab")
         override val openSettings = LabeledText("Open settings", "Opens the application settings dialog")
         override val openEntities = LabeledText("Manage entities", "Opens the entity management dialog")
+        override val openSpells = LabeledText("Open spell compendium", "Opens the Spell Menu")
         override val newFile = LabeledText("New file", "Opens the dialog to create a new file")
         override val saveFile = LabeledText("Save document", "Explicitly saves the active document immediately")
         override val formatBold = LabeledText("Format bold", "Applies or removes bold formatting on selection")
@@ -861,5 +863,99 @@ object EnglishStrings : Strings {
         override val abilityScaling = "Scaling"
         override val noDamageConfigured = "No damage or healing configured."
         override val removeComponent = "Remove component"
+    }
+
+    override val compendium = object : CompendiumStrings {
+        override val all = "All"
+        override val campaign = "Campaign"
+        override val global = "Global"
+        override val splitView = "Split"
+        override val listView = "List"
+        override val gridView = "Grid"
+        override val selectMode = "Select"
+        override val doneSelecting = "Done"
+        override fun exportSelected(count: Int) = "Export ($count)"
+        override val exportTitle = "Player Export"
+        override val tabText = "Clipboard"
+        override val tabPdf = "PDF"
+        override val tabJson = "JSON"
+        override val formatDiscord = "Discord"
+        override val formatPlainText = "Plain Text"
+        override val formatMarkdown = "Markdown"
+        override val copyToClipboard = "Copy to Clipboard"
+        override val copiedToClipboard = "Copied to clipboard."
+        override val pdfLayoutHandout = "A4 Handout"
+        override val pdfLayout2x2 = "Cards 2×2"
+        override val pdfLayout3x3 = "Cards 3×3"
+        override val printerFriendly = "Printer-friendly (white background)"
+        override val parchmentStyle = "Parchment tint"
+        override val savePdf = "Save PDF..."
+        override val saveJson = "Save JSON..."
+        override fun exportedTo(fileName: String) = "Exported to '$fileName'."
+        override val resetFilters = "Reset filters"
+        override val favoritesOnly = "Favorites"
+        override val favorite = "Favorite"
+        override val duplicate = "Duplicate"
+        override val copyToCampaign = "Copy to Campaign"
+        override val copyToGlobal = "Copy to Global"
+        override val export = "Export"
+        override val noMatches = "No matching entries found."
+        override val sortLabel = "Sort"
+    }
+
+    override val spells = object : SpellStrings {
+        override val spells = "Spells"
+        override val globalSpells = "Global Spells"
+        override val dialogTitle = "Spell Compendium"
+        override val newSpell = "+ New Spell"
+        override val editSpell = "Edit Spell"
+        override val searchHint = "Search spells... (e.g. lv:3 conc:yes class:wizard)"
+        override val cantrip = "Cantrip"
+        override fun levelLabel(level: Int) = if (level == 0) "Cantrip" else "Level $level"
+        override fun levelShort(level: Int) = if (level == 0) "0" else "$level"
+        override fun schoolName(school: SpellSchool) = when (school) {
+            SpellSchool.ABJURATION -> "Abjuration"
+            SpellSchool.CONJURATION -> "Conjuration"
+            SpellSchool.DIVINATION -> "Divination"
+            SpellSchool.ENCHANTMENT -> "Enchantment"
+            SpellSchool.EVOCATION -> "Evocation"
+            SpellSchool.ILLUSION -> "Illusion"
+            SpellSchool.NECROMANCY -> "Necromancy"
+            SpellSchool.TRANSMUTATION -> "Transmutation"
+            SpellSchool.CUSTOM -> "Custom"
+        }
+        override val school = "School"
+        override val level = "Level"
+        override val castingTime = "Casting Time"
+        override val range = "Range"
+        override val components = "Components"
+        override val componentV = "V (Verbal)"
+        override val componentS = "S (Somatic)"
+        override val componentM = "M (Material)"
+        override val materialDetails = "Material components"
+        override val duration = "Duration"
+        override val concentration = "Concentration"
+        override val concentrationShort = "C"
+        override val ritual = "Ritual"
+        override val ritualShort = "R"
+        override val noVerbal = "No V"
+        override val classes = "Classes"
+        override val classesHint = "Comma-separated, e.g. Wizard, Sorcerer"
+        override val tags = "Tags"
+        override val tagsHint = "Comma-separated, e.g. Fire, AoE"
+        override val attackOrSave = "Attack / Save"
+        override val damageEffect = "Damage / Healing"
+        override val description = "Description"
+        override val higherLevels = "At Higher Levels"
+        override val source = "Source"
+        override val saveTarget = "Save to"
+        override val sortLevel = "Level → Name"
+        override val sortName = "Name"
+        override val sortSchool = "School"
+        override val sortRecent = "Recently viewed"
+        override val deleteTitle = "Delete Spell"
+        override fun deleteQuestion(name: String) = "Delete '$name'? This cannot be undone."
+        override val noSpells = "No spells found."
+        override fun windowTitle(name: String, campaign: String) = "$name - Spell ($campaign)"
     }
 }
