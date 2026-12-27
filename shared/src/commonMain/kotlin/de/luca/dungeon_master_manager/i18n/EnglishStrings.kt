@@ -1,5 +1,7 @@
 package de.luca.dungeon_master_manager.i18n
 
+import de.luca.dungeon_master_manager.data.compendium.AbilityScaling
+import de.luca.dungeon_master_manager.data.compendium.DamageType
 import java.util.Locale
 
 object EnglishStrings : Strings {
@@ -807,5 +809,57 @@ object EnglishStrings : Strings {
         override val deletePin = "Delete pin"
         override val pinNotSaved = "Could not save PDF pin"
         override val pinNoLink = "Note only (no link)"
+    }
+
+    override val damage = object : DamageStrings {
+        override val dieLetter = "d"
+        override fun typeName(type: DamageType) = when (type) {
+            DamageType.SLASHING -> "Slashing"
+            DamageType.PIERCING -> "Piercing"
+            DamageType.BLUDGEONING -> "Bludgeoning"
+            DamageType.FIRE -> "Fire"
+            DamageType.COLD -> "Cold"
+            DamageType.LIGHTNING -> "Lightning"
+            DamageType.THUNDER -> "Thunder"
+            DamageType.ACID -> "Acid"
+            DamageType.POISON -> "Poison"
+            DamageType.NECROTIC -> "Necrotic"
+            DamageType.RADIANT -> "Radiant"
+            DamageType.PSYCHIC -> "Psychic"
+            DamageType.FORCE -> "Force"
+            DamageType.HEALING -> "Healing"
+            DamageType.TEMP_HP -> "Temp HP"
+            DamageType.CUSTOM -> "Custom"
+        }
+        override fun scalingName(scaling: AbilityScaling) = when (scaling) {
+            AbilityScaling.NONE -> "None"
+            AbilityScaling.STR -> "STR"
+            AbilityScaling.DEX -> "DEX"
+            AbilityScaling.FINESSE -> "STR/DEX"
+            AbilityScaling.CON -> "CON"
+            AbilityScaling.INT -> "INT"
+            AbilityScaling.WIS -> "WIS"
+            AbilityScaling.CHA -> "CHA"
+            AbilityScaling.SPELLCASTING -> "Spellcasting"
+        }
+        override val rollDamage = "Roll Damage"
+        override val criticalHit = "Critical Hit (2× dice)"
+        override val reroll = "Re-roll"
+        override val total = "Total"
+        override fun minAvgMax(min: Int, avg: String, max: Int) = "Min $min · Avg $avg · Max $max"
+        override val addComponent = "+ Add damage / effect"
+        override val quickInputHint = "Quick input, e.g. 1d8+1 Slashing + 2d6 Fire"
+        override val applyQuickInput = "Apply"
+        override val invalidExpression = "Invalid damage expression"
+        override val diceCount = "Dice"
+        override val dieSides = "Die"
+        override val flatBonus = "Bonus"
+        override val damageType = "Type"
+        override val customTypeName = "Custom type"
+        override val conditionOptional = "Condition (optional)"
+        override val conditionHint = "e.g. against undead"
+        override val abilityScaling = "Scaling"
+        override val noDamageConfigured = "No damage or healing configured."
+        override val removeComponent = "Remove component"
     }
 }

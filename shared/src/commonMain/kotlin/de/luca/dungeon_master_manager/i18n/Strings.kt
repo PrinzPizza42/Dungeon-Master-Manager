@@ -1,5 +1,7 @@
 package de.luca.dungeon_master_manager.i18n
 
+import de.luca.dungeon_master_manager.data.compendium.AbilityScaling
+import de.luca.dungeon_master_manager.data.compendium.DamageType
 import java.util.Locale
 
 /** A name with an explanation, for example of a command or a file type. */
@@ -28,6 +30,7 @@ interface Strings {
     val finder: SearchStrings
     val fight: FightStrings
     val pdf: PdfStrings
+    val damage: DamageStrings
 }
 
 interface CommonStrings {
@@ -780,4 +783,29 @@ interface PdfStrings {
     val deletePin: String
     val pinNotSaved: String
     val pinNoLink: String
+}
+
+interface DamageStrings {
+    val dieLetter: String
+    fun typeName(type: DamageType): String
+    fun scalingName(scaling: AbilityScaling): String
+    val rollDamage: String
+    val criticalHit: String
+    val reroll: String
+    val total: String
+    fun minAvgMax(min: Int, avg: String, max: Int): String
+    val addComponent: String
+    val quickInputHint: String
+    val applyQuickInput: String
+    val invalidExpression: String
+    val diceCount: String
+    val dieSides: String
+    val flatBonus: String
+    val damageType: String
+    val customTypeName: String
+    val conditionOptional: String
+    val conditionHint: String
+    val abilityScaling: String
+    val noDamageConfigured: String
+    val removeComponent: String
 }
