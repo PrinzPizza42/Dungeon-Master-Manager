@@ -29,11 +29,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.PdfField
+import de.luca.dungeon_master_manager.data.PdfFieldEntityLink
 import de.luca.dungeon_master_manager.data.PdfLayout
+import de.luca.dungeon_master_manager.data.PdfPageEntityHit
 import de.luca.dungeon_master_manager.data.PdfTarget
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.openPdfExternally
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeonmastermanager.database.Entity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -75,7 +78,11 @@ fun PdfViewer(
     modifier: Modifier = Modifier,
     menuItems: List<PdfMenuItem> = emptyList(),
     target: PdfTarget? = null,
-    onTargetShown: () -> Unit = {}
+    onTargetShown: () -> Unit = {},
+    entities: List<Entity> = emptyList(),
+    projectPath: String = "",
+    onOpenEntity: (Entity) -> Unit = {},
+    onCreateEntity: ((initialName: String, onCreated: (entityId: String, name: String) -> Unit) -> Unit)? = null
 ) {
     val session = remember(filePath) { PdfSession(File(filePath)) }
     DisposableEffect(session) { onDispose { session.close() } }
@@ -87,9 +94,12 @@ fun PdfViewer(
     var chosenZoom by remember(session) { mutableStateOf(1f) } // used while fit is null
     var pagesHeightPx by remember { mutableStateOf(0) }
     var hoveredField by remember(session) { mutableStateOf<PdfField?>(null) }
+    var hoveredLink by remember(session) { mutableStateOf<PdfPageEntityHit?>(null) }
     var editing by remember(session) { mutableStateOf<PdfEditing?>(null) }
     var dialog by remember(session) { mutableStateOf<PdfDialogKind?>(null) }
     var highlightedField by remember(session) { mutableStateOf<String?>(null) }
+    var autoHighlightEntities by remember(session) { mutableStateOf(false) }
+    val entitiesById = remember(entities) { entities.associateBy { it.id } }
     LaunchedEffect(highlightedField) {
         delay(HIGHLIGHT_TIME_MS)
         highlightedField = null
@@ -185,6 +195,13 @@ fun PdfViewer(
                         ToolbarButton(strings.pdf.wholePage, enabled = wholePageZoom < widthZoom) { fitWholePage() }
                     }
                 }
+                if (layout != null && entities.isNotEmpty()) {
+                    ToolbarToggleButton(
+                        text = strings.pdf.autoHighlightEntities,
+                        active = autoHighlightEntities,
+                        onClick = { autoHighlightEntities = !autoHighlightEntities }
+                    )
+                }
                 ToolbarButton(strings.pdf.openExternally) { openExternally() }
                 PdfMenu(
                     listOf(
@@ -194,7 +211,7 @@ fun PdfViewer(
                     ) + menuItems
                 )
             }
-            StatusLine(layout, hoveredField, editing?.problem)
+            StatusLine(layout, hoveredField, hoveredLink, entitiesById, editing?.problem)
             HorizontalDivider(color = GrimoireColors.BorderBronze)
 
             Box(Modifier.weight(1f).onSizeChanged { pagesHeightPx = it.height }) {
@@ -207,12 +224,32 @@ fun PdfViewer(
                         zoom = zoom,
                         highlightedField = highlightedField,
                         listState = listState,
+                        entities = entities,
+                        projectPath = projectPath,
+                        autoHighlightEntities = autoHighlightEntities,
                         onZoom = { factor -> zoomTo(zoom * factor) },
                         editing = editing,
                         onEditingChange = { editing = it },
                         // The old input loses focus only after another field was opened, which must stay open
                         onStopEditing = { stopped -> if (editing == stopped) editing = null },
-                        onHover = { hoveredField = it }
+                        onHover = { hoveredField = it },
+                        onHoverLink = { hoveredLink = it },
+                        onOpenEntity = onOpenEntity,
+                        onRemoveLink = { fieldName, link ->
+                            val current = state.layout.entityLinks[fieldName].orEmpty()
+                            val updated = current.filterNot { it == link }
+                            session.setLinksOnly(mapOf(fieldName to updated), scope)
+                        },
+                        onRecreateDeletedLink = { fieldName, link ->
+                            onCreateEntity?.invoke(link.label) { newId, newName ->
+                                val current = state.layout.entityLinks[fieldName].orEmpty()
+                                val updated = current.map {
+                                    if (it == link) it.copy(entityId = newId, label = newName) else it
+                                }
+                                session.setLinksOnly(mapOf(fieldName to updated), scope)
+                            }
+                        },
+                        onRequestCreateEntity = onCreateEntity
                     )
                 }
             }
@@ -222,7 +259,11 @@ fun PdfViewer(
     editing?.takeIf { it.isEnlarged }?.let {
         PdfTextDialog(
             editing = it,
-            onChange = { text, _ -> session.setValue(it.field.name, text, scope) },
+            entities = entities,
+            projectPath = projectPath,
+            onChange = { text, links -> session.setFieldWithLinks(it.field.name, text, links, scope) },
+            onOpenEntity = onOpenEntity,
+            onRequestCreateEntity = onCreateEntity,
             onClose = { editing = null }
         )
     }
@@ -258,11 +299,19 @@ private fun PdfPages(
     zoom: Float,
     highlightedField: String?,
     listState: LazyListState,
+    entities: List<Entity>,
+    projectPath: String,
+    autoHighlightEntities: Boolean,
     onZoom: (Float) -> Unit,
     editing: PdfEditing?,
     onEditingChange: (PdfEditing?) -> Unit,
     onStopEditing: (PdfEditing) -> Unit,
-    onHover: (PdfField?) -> Unit
+    onHover: (PdfField?) -> Unit,
+    onHoverLink: (PdfPageEntityHit?) -> Unit,
+    onOpenEntity: (Entity) -> Unit,
+    onRemoveLink: (fieldName: String, link: PdfFieldEntityLink) -> Unit,
+    onRecreateDeletedLink: (fieldName: String, link: PdfFieldEntityLink) -> Unit,
+    onRequestCreateEntity: ((initialName: String, onCreated: (entityId: String, name: String) -> Unit) -> Unit)?
 ) {
     val dpPerPoint: Dp = (zoom * DP_PER_POINT).dp
 
@@ -294,13 +343,22 @@ private fun PdfPages(
                         pageIndex = index,
                         page = state.layout.pages[index],
                         fields = state.layout.fields,
+                        entityLinksByField = state.layout.entityLinks,
+                        entities = entities,
+                        projectPath = projectPath,
+                        autoHighlightEntities = autoHighlightEntities,
                         revision = state.revision,
                         dpPerPoint = dpPerPoint,
                         highlightedField = highlightedField,
                         editing = editing,
                         onEditingChange = onEditingChange,
                         onStopEditing = onStopEditing,
-                        onHover = onHover
+                        onHover = onHover,
+                        onHoverLink = onHoverLink,
+                        onOpenEntity = onOpenEntity,
+                        onRemoveLink = onRemoveLink,
+                        onRecreateDeletedLink = onRecreateDeletedLink,
+                        onRequestCreateEntity = onRequestCreateEntity
                     )
                 }
             }
@@ -313,11 +371,22 @@ private fun PdfPages(
 }
 
 @Composable
-private fun StatusLine(layout: PdfLayout?, hoveredField: PdfField?, problem: String?) {
+private fun StatusLine(
+    layout: PdfLayout?,
+    hoveredField: PdfField?,
+    hoveredLink: PdfPageEntityHit?,
+    entitiesById: Map<String, Entity>,
+    problem: String?
+) {
     val hasCalculatedFields = remember(layout) { layout?.fields?.values?.any { it.isCalculated } == true }
     val hasOutdatedFields = remember(layout) { layout?.fields?.values?.any { it.isPossiblyOutdated } == true }
     val text = when {
         problem != null -> problem
+        hoveredLink != null -> {
+            val ent = entitiesById[hoveredLink.entityId]
+            if (ent != null) strings.pdf.linkHoverHint(ent.name, strings.entities.typeName(ent.type))
+            else strings.pdf.deletedLinkHoverHint(hoveredLink.label)
+        }
         layout == null -> ""
         layout.viewOnlyReason != null -> layout.viewOnlyReason.text
         hoveredField?.isPossiblyOutdated == true ->
@@ -349,6 +418,24 @@ internal fun ToolbarButton(text: String, enabled: Boolean = true, onClick: () ->
         border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
         colors = ButtonDefaults.outlinedButtonColors(
             contentColor = GrimoireColors.GoldPrimary,
+            disabledContentColor = GrimoireColors.ParchmentDim
+        ),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+        modifier = Modifier.height(30.dp)
+    ) {
+        Text(text, fontSize = 12.sp, maxLines = 1)
+    }
+}
+
+@Composable
+internal fun ToolbarToggleButton(text: String, active: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        border = BorderStroke(1.dp, if (active) GrimoireColors.GoldPrimary else GrimoireColors.BorderBronze),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (active) GrimoireColors.GoldPrimary.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent,
+            contentColor = if (active) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentMuted,
             disabledContentColor = GrimoireColors.ParchmentDim
         ),
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),

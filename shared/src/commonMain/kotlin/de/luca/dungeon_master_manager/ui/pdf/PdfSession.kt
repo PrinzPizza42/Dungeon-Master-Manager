@@ -6,8 +6,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import de.luca.dungeon_master_manager.data.DocumentSaver
+import de.luca.dungeon_master_manager.data.PdfFieldEntityLink
 import de.luca.dungeon_master_manager.data.PdfForm
 import de.luca.dungeon_master_manager.data.PdfLayout
+import de.luca.dungeon_master_manager.data.PdfPageEntityHit
 import de.luca.dungeon_master_manager.i18n.strings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +42,10 @@ class PdfSession(private val file: File) {
     private var isClosed = false
     private var revision = 0
     private val editsToShow = LinkedHashMap<String, String>()
+    private val linksToShow = LinkedHashMap<String, List<PdfFieldEntityLink>>()
+    private val staticHitsCache = object : LinkedHashMap<Triple<Int, Int, Int>, List<PdfPageEntityHit>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Triple<Int, Int, Int>, List<PdfPageEntityHit>>) = size > MAX_STATIC_CACHE_PAGES
+    }
 
     private val renderedPages = object : LinkedHashMap<Int, RenderedPage>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, RenderedPage>) = size > MAX_KEPT_PAGES
@@ -92,20 +98,58 @@ class PdfSession(private val file: File) {
     fun setValue(fieldName: String, value: String, scope: CoroutineScope) {
         DocumentSaver.schedulePdfFields(file.path, mapOf(fieldName to value))
         editsToShow[fieldName] = value
+        flushDisplayEdits(scope)
+    }
+
+    /** Saves both the new field value and its entity links in one atomic PDF write. */
+    fun setFieldWithLinks(fieldName: String, value: String, links: List<PdfFieldEntityLink>, scope: CoroutineScope) {
+        DocumentSaver.schedulePdfFieldUpdate(file.path, mapOf(fieldName to value), mapOf(fieldName to links))
+        editsToShow[fieldName] = value
+        linksToShow[fieldName] = links
+        flushDisplayEdits(scope)
+    }
+
+    /** Saves updated entity links without changing visible field text. */
+    fun setLinksOnly(linksByField: Map<String, List<PdfFieldEntityLink>>, scope: CoroutineScope) {
+        if (linksByField.isEmpty()) return
+        DocumentSaver.schedulePdfFieldUpdate(file.path, emptyMap(), linksByField)
+        linksToShow.putAll(linksByField)
+        flushDisplayEdits(scope)
+    }
+
+    private fun flushDisplayEdits(scope: CoroutineScope) {
         scope.launch {
             lock.withLock {
                 // While typing quickly, one pass shows several edits at once
                 val edits = editsToShow.toMap()
+                val linkEdits = linksToShow.toMap()
                 editsToShow.clear()
+                linksToShow.clear()
                 val form = form
-                if (edits.isNotEmpty() && form != null) {
+                if ((edits.isNotEmpty() || linkEdits.isNotEmpty()) && form != null) {
                     withContext(Dispatchers.Default) {
                         // If the PDF rejects a value, DocumentSaver reports it
-                        runCatching { form.setValues(edits) }
+                        if (edits.isNotEmpty()) runCatching { form.setValues(edits) }
+                        if (linkEdits.isNotEmpty()) runCatching { form.setEntityLinks(linkEdits) }
                     }
                     show(form)
                 }
             }
+        }
+    }
+
+    /** Lazily detects known entity names in static text of [pageIndex], cached by page, revision, and name set. */
+    suspend fun staticEntityHits(pageIndex: Int, entityNamesToId: Map<String, String>): List<PdfPageEntityHit> {
+        if (entityNamesToId.isEmpty()) return emptyList()
+        val key = Triple(pageIndex, revision, entityNamesToId.hashCode())
+        lock.withLock {
+            staticHitsCache[key]?.let { return it }
+            val form = form ?: return emptyList()
+            val hits = withContext(Dispatchers.Default) {
+                runCatching { form.findStaticEntityHits(pageIndex, entityNamesToId) }.getOrDefault(emptyList())
+            }
+            staticHitsCache[key] = hits
+            return hits
         }
     }
 
@@ -137,5 +181,6 @@ class PdfSession(private val file: File) {
     private companion object {
         const val FILE_CHECK_INTERVAL_MS = 1000L
         const val MAX_KEPT_PAGES = 4
+        const val MAX_STATIC_CACHE_PAGES = 16
     }
 }
