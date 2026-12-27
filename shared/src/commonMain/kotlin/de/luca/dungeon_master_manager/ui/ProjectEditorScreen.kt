@@ -146,6 +146,38 @@ fun ProjectEditorScreen(
         }
     }
 
+    LaunchedEffect(viewModel, window, windowState) {
+        de.luca.dungeon_master_manager.data.GlobalFileOpener.navigationRequests.collect { nav ->
+            when (nav) {
+                is de.luca.dungeon_master_manager.data.NavigationTarget.FileTarget -> {
+                    if (nav.file.exists() && nav.file.isFile) {
+                        viewModel.openFile(
+                            de.luca.dungeon_master_manager.data.FileNode(
+                                name = nav.file.name,
+                                path = nav.file.absolutePath,
+                                isDirectory = false
+                            )
+                        )
+                    }
+                }
+                is de.luca.dungeon_master_manager.data.NavigationTarget.MapMarkerTarget -> {
+                    viewModel.openMapAtMarker(nav.mapPath, nav.markerId)
+                }
+                is de.luca.dungeon_master_manager.data.NavigationTarget.MapNoteTarget -> {
+                    viewModel.openMapAtNote(nav.mapPath, nav.noteId, nav.x, nav.y)
+                }
+                is de.luca.dungeon_master_manager.data.NavigationTarget.PdfLocationTarget -> {
+                    viewModel.openPdfAt(nav.target)
+                }
+            }
+            if (windowState != null && windowState.isMinimized) {
+                windowState.isMinimized = false
+            }
+            window?.toFront()
+            window?.requestFocus()
+        }
+    }
+
     LaunchedEffect(viewModel) {
         DocumentSaver.saved.collect { viewModel.onFileSaved(it) }
     }

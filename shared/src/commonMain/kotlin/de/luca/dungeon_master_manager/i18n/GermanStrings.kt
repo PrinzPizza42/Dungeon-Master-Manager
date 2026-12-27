@@ -357,6 +357,15 @@ object GermanStrings : Strings {
         override fun notCopied(name: String) = "'$name' konnte nicht kopiert werden"
         override fun copiedToGlobal(name: String) = "'$name' in die globalen Entities kopiert."
         override fun copiedToCampaign(name: String) = "'$name' in die Kampagne kopiert."
+        override val backlinksTab = "Verweise"
+        override fun backlinksTabCount(count: Int) = "Verweise ($count)"
+        override val noBacklinks = "Diese Entity ist noch nirgends verlinkt."
+        override val noBacklinksHint = "Erwähne sie mit @ in Notizen, Kartennotizen oder PDF-Feldern, oder setze einen Pin auf einer Karte oder einem PDF."
+        override val backlinksNotesGroup = "Notizen"
+        override val backlinksMapsGroup = "Karten"
+        override val backlinksPdfsGroup = "PDFs"
+        override fun backlinkPinLocation(page: Int) = "Seite $page · Pin"
+        override val refreshBacklinks = "Aktualisieren"
     }
 
     override val map = object : MapStrings {

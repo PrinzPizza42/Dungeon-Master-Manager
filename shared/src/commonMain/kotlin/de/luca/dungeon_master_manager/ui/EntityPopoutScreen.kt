@@ -320,6 +320,17 @@ fun EntityPopoutScreen(
                                 )
                             }
                         )
+                        Tab(
+                            selected = selectedTabIndex == 3,
+                            onClick = { selectedTabIndex = 3 },
+                            text = {
+                                Text(
+                                    strings.entities.backlinksTab,
+                                    color = if (selectedTabIndex == 3) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentMuted,
+                                    fontWeight = if (selectedTabIndex == 3) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
+                        )
                     }
 
                     GrimoireDivider()
@@ -465,6 +476,60 @@ fun EntityPopoutScreen(
                                 }
                             )
                         }
+                    } else if (selectedTabIndex == 3) {
+                        // --- BACKLINKS TAB ---
+                        val entitiesList = remember(projectEnts, globalEnts) {
+                            globalEnts + projectEnts
+                        }
+                        EntityBacklinksTab(
+                            entity = entity,
+                            isGlobal = isGlobalEntity,
+                            projectPath = request.projectPath,
+                            entities = entitiesList,
+                            onNavigate = { backlink ->
+                                when (backlink.kind) {
+                                    de.luca.dungeon_master_manager.data.BacklinkSourceKind.MARKDOWN -> {
+                                        GlobalFileOpener.navigate(
+                                            de.luca.dungeon_master_manager.data.NavigationTarget.FileTarget(
+                                                File(backlink.filePath),
+                                                backlink.lineIndex
+                                            )
+                                        )
+                                    }
+                                    de.luca.dungeon_master_manager.data.BacklinkSourceKind.MAP_MARKER -> {
+                                        backlink.markerId?.let { mid ->
+                                            GlobalFileOpener.navigate(
+                                                de.luca.dungeon_master_manager.data.NavigationTarget.MapMarkerTarget(
+                                                    backlink.filePath,
+                                                    mid
+                                                )
+                                            )
+                                        }
+                                    }
+                                    de.luca.dungeon_master_manager.data.BacklinkSourceKind.MAP_NOTE -> {
+                                        if (backlink.noteId != null && backlink.mapX != null && backlink.mapY != null) {
+                                            GlobalFileOpener.navigate(
+                                                de.luca.dungeon_master_manager.data.NavigationTarget.MapNoteTarget(
+                                                    backlink.filePath,
+                                                    backlink.noteId,
+                                                    backlink.mapX,
+                                                    backlink.mapY
+                                                )
+                                            )
+                                        }
+                                    }
+                                    de.luca.dungeon_master_manager.data.BacklinkSourceKind.PDF_FIELD,
+                                    de.luca.dungeon_master_manager.data.BacklinkSourceKind.PDF_PIN -> {
+                                        backlink.pdfTarget?.let { target ->
+                                            GlobalFileOpener.navigate(
+                                                de.luca.dungeon_master_manager.data.NavigationTarget.PdfLocationTarget(target)
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
                     } else {
                         // --- PORTRAIT / IMAGE TAB ---
                         val imageFile = remember(entity.imageFilePath, isGlobalEntity) {

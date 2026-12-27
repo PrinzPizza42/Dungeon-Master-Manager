@@ -362,6 +362,15 @@ interface EntityStrings {
     fun notCopied(name: String): String
     fun copiedToGlobal(name: String): String
     fun copiedToCampaign(name: String): String
+    val backlinksTab: String
+    fun backlinksTabCount(count: Int): String
+    val noBacklinks: String
+    val noBacklinksHint: String
+    val backlinksNotesGroup: String
+    val backlinksMapsGroup: String
+    val backlinksPdfsGroup: String
+    fun backlinkPinLocation(page: Int): String
+    val refreshBacklinks: String
 }
 
 interface MapStrings {
