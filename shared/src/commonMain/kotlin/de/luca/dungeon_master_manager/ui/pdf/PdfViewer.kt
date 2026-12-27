@@ -27,11 +27,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import de.luca.dungeon_master_manager.data.DocumentSaver
+import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.PdfField
 import de.luca.dungeon_master_manager.data.PdfFieldEntityLink
 import de.luca.dungeon_master_manager.data.PdfLayout
 import de.luca.dungeon_master_manager.data.PdfPageEntityHit
+import de.luca.dungeon_master_manager.data.PdfPin
+import de.luca.dungeon_master_manager.data.PdfPins
 import de.luca.dungeon_master_manager.data.PdfTarget
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.openPdfExternally
@@ -98,10 +106,37 @@ fun PdfViewer(
     var editing by remember(session) { mutableStateOf<PdfEditing?>(null) }
     var dialog by remember(session) { mutableStateOf<PdfDialogKind?>(null) }
     var highlightedField by remember(session) { mutableStateOf<String?>(null) }
+    var highlightedPinId by remember(session) { mutableStateOf<String?>(null) }
     var autoHighlightEntities by remember(session) { mutableStateOf(false) }
     var showLinksSidebar by remember(session) { mutableStateOf(false) }
     var staticHitsForSidebar by remember(session) { mutableStateOf<List<PdfPageEntityHit>>(emptyList()) }
+    var pins by remember(filePath) { mutableStateOf<List<PdfPin>>(emptyList()) }
+    var showPins by remember(filePath) { mutableStateOf(true) }
+    var isPlacingPin by remember(filePath) { mutableStateOf(false) }
+    var pinDialogDraft by remember(filePath) { mutableStateOf<Triple<Int, Float, Float>?>(null) }
+    var editingPin by remember(filePath) { mutableStateOf<PdfPin?>(null) }
     val entitiesById = remember(entities) { entities.associateBy { it.id } }
+
+    LaunchedEffect(filePath) {
+        pins = withContext(Dispatchers.IO) { PdfPins.read(File(filePath)) }
+    }
+    LaunchedEffect(highlightedPinId) {
+        if (highlightedPinId != null) {
+            delay(HIGHLIGHT_TIME_MS)
+            highlightedPinId = null
+        }
+    }
+
+    fun persistPins(updated: List<PdfPin>) {
+        pins = updated
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                NotificationCenter.reportingFailure(strings.pdf.pinNotSaved) {
+                    PdfPins.write(File(filePath), updated)
+                }
+            }
+        }
+    }
     LaunchedEffect(highlightedField) {
         delay(HIGHLIGHT_TIME_MS)
         highlightedField = null
@@ -114,7 +149,19 @@ fun PdfViewer(
         }
     }
 
-    BoxWithConstraints(modifier.fillMaxSize().background(GrimoireColors.Background)) {
+    BoxWithConstraints(
+        modifier
+            .fillMaxSize()
+            .background(GrimoireColors.Background)
+            .onPreviewKeyEvent { event ->
+                if (isPlacingPin && event.key == Key.Escape && event.type == KeyEventType.KeyDown) {
+                    isPlacingPin = false
+                    true
+                } else {
+                    false
+                }
+            }
+    ) {
         val state = session.state
         val layout = (state as? PdfViewState.Open)?.layout
         val widestPage = layout?.pages?.maxOfOrNull { it.widthPt } ?: 595f
@@ -160,10 +207,18 @@ fun PdfViewer(
         LaunchedEffect(target, layout == null) {
             if (target == null || layout == null || target.path != filePath) return@LaunchedEffect
             layout.pages.getOrNull(target.pageIndex)?.let { page ->
-                val top = page.widgets.firstOrNull { it.fieldName == target.fieldName }?.top ?: 0f
+                val top = when {
+                    target.y != null -> target.y
+                    target.fieldName != null -> page.widgets.firstOrNull { it.fieldName == target.fieldName }?.top ?: 0f
+                    else -> 0f
+                }
                 val offset = with(density) { ((page.heightPt * top * zoom * DP_PER_POINT).dp - TARGET_MARGIN).roundToPx() }
                 listState.scrollToItem(target.pageIndex, offset.coerceAtLeast(0))
-                highlightedField = target.fieldName
+                if (target.pinId != null) {
+                    highlightedPinId = target.pinId
+                } else {
+                    highlightedField = target.fieldName
+                }
             }
             onTargetShown()
         }
@@ -205,9 +260,21 @@ fun PdfViewer(
                     )
                 }
                 if (layout != null) {
-                    val linkCount = layout.entityLinks.values.sumOf { it.size }
                     ToolbarToggleButton(
-                        text = strings.pdf.linksButton(linkCount),
+                        text = strings.pdf.addPin,
+                        active = isPlacingPin,
+                        onClick = { isPlacingPin = !isPlacingPin }
+                    )
+                    if (pins.isNotEmpty()) {
+                        ToolbarToggleButton(
+                            text = if (showPins) strings.pdf.hidePins else strings.pdf.showPins,
+                            active = showPins,
+                            onClick = { showPins = !showPins }
+                        )
+                    }
+                    val totalCount = layout.entityLinks.values.sumOf { it.size } + pins.size
+                    ToolbarToggleButton(
+                        text = strings.pdf.linksButton(totalCount),
                         active = showLinksSidebar,
                         onClick = { showLinksSidebar = !showLinksSidebar }
                     )
@@ -260,7 +327,28 @@ fun PdfViewer(
                                     session.setLinksOnly(mapOf(fieldName to updated), scope)
                                 }
                             },
-                            onRequestCreateEntity = onCreateEntity
+                            onRequestCreateEntity = onCreateEntity,
+                            pins = pins,
+                            showPins = showPins,
+                            isPlacingPin = isPlacingPin,
+                            highlightedPinId = highlightedPinId,
+                            onPlacePinAt = { pageIdx, px, py ->
+                                isPlacingPin = false
+                                pinDialogDraft = Triple(pageIdx, px, py)
+                            },
+                            onClickPin = { pin ->
+                                val ent = pin.entityId?.let { entitiesById[it] }
+                                if (ent != null) {
+                                    onOpenEntity(ent)
+                                } else {
+                                    editingPin = pin
+                                }
+                            },
+                            onEditPin = { editingPin = it },
+                            onDeletePin = { pin -> persistPins(pins.filterNot { it.id == pin.id }) },
+                            onMovePin = { pinId, newX, newY ->
+                                persistPins(pins.map { if (it.id == pinId) it.copy(x = newX, y = newY) else it })
+                            }
                         )
                     }
                 }
@@ -329,7 +417,19 @@ fun PdfViewer(
                                     }
                                 }
                             },
-                            onClose = { showLinksSidebar = false }
+                            onClose = { showLinksSidebar = false },
+                            pins = pins,
+                            onJumpToPin = { pin ->
+                                scope.launch {
+                                    openLayout.pages.getOrNull(pin.pageIndex)?.let { page ->
+                                        val offset = with(density) { ((page.heightPt * pin.y * zoom * DP_PER_POINT).dp - TARGET_MARGIN).roundToPx() }
+                                        listState.scrollToItem(pin.pageIndex, offset.coerceAtLeast(0))
+                                        highlightedPinId = pin.id
+                                    }
+                                }
+                            },
+                            onEditPin = { editingPin = it },
+                            onDeletePin = { pin -> persistPins(pins.filterNot { it.id == pin.id }) }
                         )
                     }
                 }
@@ -346,6 +446,37 @@ fun PdfViewer(
             onOpenEntity = onOpenEntity,
             onRequestCreateEntity = onCreateEntity,
             onClose = { editing = null }
+        )
+    }
+    pinDialogDraft?.let { (pageIdx, px, py) ->
+        PdfPinDialog(
+            pageIndex = pageIdx,
+            x = px,
+            y = py,
+            entities = entities,
+            onDismiss = { pinDialogDraft = null },
+            onSave = { newPin ->
+                pinDialogDraft = null
+                persistPins(pins + newPin)
+            }
+        )
+    }
+    editingPin?.let { pin ->
+        PdfPinDialog(
+            pageIndex = pin.pageIndex,
+            x = pin.x,
+            y = pin.y,
+            existing = pin,
+            entities = entities,
+            onDismiss = { editingPin = null },
+            onSave = { updated ->
+                editingPin = null
+                persistPins(pins.map { if (it.id == updated.id) updated else it })
+            },
+            onDelete = {
+                editingPin = null
+                persistPins(pins.filterNot { it.id == pin.id })
+            }
         )
     }
     when (dialog) {
@@ -392,7 +523,16 @@ private fun PdfPages(
     onOpenEntity: (Entity) -> Unit,
     onRemoveLink: (fieldName: String, link: PdfFieldEntityLink) -> Unit,
     onRecreateDeletedLink: (fieldName: String, link: PdfFieldEntityLink) -> Unit,
-    onRequestCreateEntity: ((initialName: String, onCreated: (entityId: String, name: String) -> Unit) -> Unit)?
+    onRequestCreateEntity: ((initialName: String, onCreated: (entityId: String, name: String) -> Unit) -> Unit)?,
+    pins: List<PdfPin>,
+    showPins: Boolean,
+    isPlacingPin: Boolean,
+    highlightedPinId: String?,
+    onPlacePinAt: (pageIndex: Int, x: Float, y: Float) -> Unit,
+    onClickPin: (PdfPin) -> Unit,
+    onEditPin: (PdfPin) -> Unit,
+    onDeletePin: (PdfPin) -> Unit,
+    onMovePin: (pinId: String, x: Float, y: Float) -> Unit
 ) {
     val dpPerPoint: Dp = (zoom * DP_PER_POINT).dp
 
@@ -439,7 +579,16 @@ private fun PdfPages(
                         onOpenEntity = onOpenEntity,
                         onRemoveLink = onRemoveLink,
                         onRecreateDeletedLink = onRecreateDeletedLink,
-                        onRequestCreateEntity = onRequestCreateEntity
+                        onRequestCreateEntity = onRequestCreateEntity,
+                        pins = pins.filter { it.pageIndex == index },
+                        showPins = showPins,
+                        isPlacingPin = isPlacingPin,
+                        highlightedPinId = highlightedPinId,
+                        onPlacePinAt = onPlacePinAt,
+                        onClickPin = onClickPin,
+                        onEditPin = onEditPin,
+                        onDeletePin = onDeletePin,
+                        onMovePin = onMovePin
                     )
                 }
             }

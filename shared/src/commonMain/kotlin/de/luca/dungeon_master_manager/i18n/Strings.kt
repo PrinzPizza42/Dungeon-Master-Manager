@@ -757,4 +757,18 @@ interface PdfStrings {
     fun deletedLinkHoverHint(label: String): String
     val recreateEntity: String
     val linkEntityToolbar: String
+    val addPin: String
+    val addPinHere: String
+    val pinPlaceHint: String
+    val showPins: String
+    val hidePins: String
+    val pinsSection: String
+    val newPinTitle: String
+    val editPinTitle: String
+    val pinNoteLabel: String
+    val pinTitleLabel: String
+    val editPin: String
+    val deletePin: String
+    val pinNotSaved: String
+    val pinNoLink: String
 }

@@ -3,14 +3,20 @@ package de.luca.dungeon_master_manager.ui.pdf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -24,15 +30,18 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.PdfField
 import de.luca.dungeon_master_manager.data.PdfFieldEntityLink
 import de.luca.dungeon_master_manager.data.PdfFieldKind
 import de.luca.dungeon_master_manager.data.PdfPage
 import de.luca.dungeon_master_manager.data.PdfPageEntityHit
+import de.luca.dungeon_master_manager.data.PdfPin
 import de.luca.dungeon_master_manager.data.PdfWidget
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.EntityHoverCard
@@ -76,7 +85,16 @@ internal fun PdfPageView(
     onOpenEntity: (Entity) -> Unit = {},
     onRemoveLink: (fieldName: String, link: PdfFieldEntityLink) -> Unit = { _, _ -> },
     onRecreateDeletedLink: (fieldName: String, link: PdfFieldEntityLink) -> Unit = { _, _ -> },
-    onRequestCreateEntity: ((initialName: String, onCreated: (entityId: String, name: String) -> Unit) -> Unit)? = null
+    onRequestCreateEntity: ((initialName: String, onCreated: (entityId: String, name: String) -> Unit) -> Unit)? = null,
+    pins: List<PdfPin> = emptyList(),
+    showPins: Boolean = true,
+    isPlacingPin: Boolean = false,
+    highlightedPinId: String? = null,
+    onPlacePinAt: (pageIndex: Int, x: Float, y: Float) -> Unit = { _, _, _ -> },
+    onClickPin: (PdfPin) -> Unit = {},
+    onEditPin: (PdfPin) -> Unit = {},
+    onDeletePin: (PdfPin) -> Unit = {},
+    onMovePin: (pinId: String, x: Float, y: Float) -> Unit = { _, _, _ -> }
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -127,6 +145,8 @@ internal fun PdfPageView(
     var contextMenuHit by remember { mutableStateOf<PdfPageEntityHit?>(null) }
     var contextMenuWidgetIndex by remember { mutableStateOf<Int?>(null) }
     var showLinkContextMenu by remember { mutableStateOf(false) }
+    var pageMenuCoords by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    var showPagePinMenu by remember { mutableStateOf(false) }
 
     // AWT listener keeps the hand cursor responsive when holding Ctrl/Cmd before moving the mouse
     DisposableEffect(Unit) {
@@ -172,6 +192,10 @@ internal fun PdfPageView(
     }
 
     fun click(position: Offset, width: Int, height: Int) {
+        if (isPlacingPin && width > 0 && height > 0) {
+            onPlacePinAt(pageIndex, (position.x / width).coerceIn(0.02f, 0.98f), (position.y / height).coerceIn(0.02f, 0.98f))
+            return
+        }
         if (isCtrlDown) {
             val hit = linkHitAt(position, width, height)
             val ent = hit?.let { entitiesById[it.entityId] }
@@ -227,6 +251,11 @@ internal fun PdfPageView(
                     initialLinks = currentLinksByField[field.name].orEmpty()
                 )
             )
+            return
+        }
+        if (!isAlreadyOpen && field == null && width > 0 && height > 0) {
+            pageMenuCoords = (position.x / width).coerceIn(0.02f, 0.98f) to (position.y / height).coerceIn(0.02f, 0.98f)
+            showPagePinMenu = true
         }
     }
 
@@ -378,6 +407,125 @@ internal fun PdfPageView(
                             )
                         }
                     )
+                }
+            }
+        }
+
+        // Context menu for right-clicking a blank page area to place a pin
+        DropdownMenu(
+            expanded = showPagePinMenu,
+            onDismissRequest = { showPagePinMenu = false }
+        ) {
+            val coords = pageMenuCoords
+            if (coords != null) {
+                DropdownMenuItem(
+                    text = { Text(strings.pdf.addPinHere, color = GrimoireColors.GoldPrimary) },
+                    onClick = {
+                        showPagePinMenu = false
+                        onPlacePinAt(pageIndex, coords.first, coords.second)
+                    }
+                )
+            }
+        }
+
+        // Render page pins
+        if (showPins && pins.isNotEmpty()) {
+            val pageW = with(density) { pageSize.width.toPx() }
+            val pageH = with(density) { pageSize.height.toPx() }
+            val badgeSize = 26.dp
+            val badgeHalfPx = with(density) { (badgeSize / 2).toPx() }
+            for (pin in pins) {
+                key(pin.id) {
+                    var dragOffset by remember(pin.id, pin.x, pin.y) { mutableStateOf(Offset.Zero) }
+                    var showPinMenu by remember(pin.id) { mutableStateOf(false) }
+                    val ent = pin.entityId?.let { entitiesById[it] }
+                    val isDeleted = pin.entityId != null && ent == null
+                    val badgeColor = when {
+                        isDeleted -> GrimoireColors.CrimsonError
+                        ent != null -> parseEntityColor(ent.color)
+                        pin.colorULong != null -> parseEntityColor(pin.colorULong)
+                        else -> GrimoireColors.GoldPrimary
+                    }
+                    val isHighlighted = pin.id == highlightedPinId
+                    val px = (pin.x * pageW - badgeHalfPx + dragOffset.x).roundToInt()
+                    val py = (pin.y * pageH - badgeHalfPx + dragOffset.y).roundToInt()
+                    val labelText = when {
+                        pin.fightId != null -> "⚔"
+                        ent != null -> ent.name.trim().take(1).uppercase().ifBlank { "?" }
+                        isDeleted -> "!"
+                        else -> "\uD83D\uDCCC"
+                    }
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(px, py) }
+                            .size(badgeSize)
+                            .clip(CircleShape)
+                            .background(GrimoireColors.SurfaceCard.copy(alpha = 0.94f))
+                            .border(
+                                width = if (isHighlighted) 3.dp else 2.dp,
+                                color = if (isHighlighted) GrimoireColors.GoldPrimary else badgeColor,
+                                shape = CircleShape
+                            )
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .pointerInput(pin.id) {
+                                detectDragGestures(
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        dragOffset += amount
+                                    },
+                                    onDragEnd = {
+                                        val newX = ((pin.x * pageW + dragOffset.x) / pageW).coerceIn(0.02f, 0.98f)
+                                        val newY = ((pin.y * pageH + dragOffset.y) / pageH).coerceIn(0.02f, 0.98f)
+                                        dragOffset = Offset.Zero
+                                        onMovePin(pin.id, newX, newY)
+                                    },
+                                    onDragCancel = { dragOffset = Offset.Zero }
+                                )
+                            }
+                            .onPointerEvent(PointerEventType.Press) { event ->
+                                if (event.button == PointerButton.Secondary) {
+                                    showPinMenu = true
+                                    event.changes.forEach { it.consume() }
+                                }
+                            }
+                            .clickable { onClickPin(pin) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = labelText,
+                            color = badgeColor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        DropdownMenu(
+                            expanded = showPinMenu,
+                            onDismissRequest = { showPinMenu = false }
+                        ) {
+                            if (ent != null) {
+                                DropdownMenuItem(
+                                    text = { Text(ent.name, color = GrimoireColors.ParchmentLight) },
+                                    onClick = {
+                                        showPinMenu = false
+                                        onOpenEntity(ent)
+                                    }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text(strings.pdf.editPin, color = GrimoireColors.GoldPrimary) },
+                                onClick = {
+                                    showPinMenu = false
+                                    onEditPin(pin)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(strings.pdf.deletePin, color = GrimoireColors.CrimsonError) },
+                                onClick = {
+                                    showPinMenu = false
+                                    onDeletePin(pin)
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }

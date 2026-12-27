@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.data.PdfFieldEntityLink
 import de.luca.dungeon_master_manager.data.PdfLayout
 import de.luca.dungeon_master_manager.data.PdfPageEntityHit
+import de.luca.dungeon_master_manager.data.PdfPin
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
@@ -50,7 +51,11 @@ internal fun PdfLinksSidebar(
     onRecreateDeletedLink: (fieldName: String, link: PdfFieldEntityLink) -> Unit,
     onUpdateRenamedLinks: () -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pins: List<PdfPin> = emptyList(),
+    onJumpToPin: (PdfPin) -> Unit = {},
+    onEditPin: (PdfPin) -> Unit = {},
+    onDeletePin: (PdfPin) -> Unit = {}
 ) {
     val entitiesById = remember(entities) { entities.associateBy { it.id } }
 
@@ -123,7 +128,7 @@ internal fun PdfLinksSidebar(
             }
         }
 
-        if (entries.isEmpty() && (!autoHighlightEntities || staticHits.isEmpty())) {
+        if (entries.isEmpty() && pins.isEmpty() && (!autoHighlightEntities || staticHits.isEmpty())) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -214,6 +219,76 @@ internal fun PdfLinksSidebar(
                                         modifier = Modifier.size(14.dp)
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+
+                if (pins.isNotEmpty()) {
+                    item(key = "section-pins") {
+                        SectionHeader(strings.pdf.pinsSection)
+                    }
+                    items(
+                        items = pins.sortedWith(compareBy({ it.pageIndex }, { it.y })),
+                        key = { "pin::${it.id}" }
+                    ) { pin ->
+                        val ent = pin.entityId?.let { entitiesById[it] }
+                        val isDeleted = pin.entityId != null && ent == null
+                        val dotColor = when {
+                            isDeleted -> GrimoireColors.CrimsonError
+                            ent != null -> parseEntityColor(ent.color)
+                            pin.colorULong != null -> parseEntityColor(pin.colorULong)
+                            else -> GrimoireColors.GoldPrimary
+                        }
+                        val displayTitle = pin.title.ifBlank { ent?.name ?: pin.note.ifBlank { strings.pdf.pinsSection } }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onJumpToPin(pin) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(dotColor)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = displayTitle,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (isDeleted) GrimoireColors.CrimsonError else GrimoireColors.ParchmentLight,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "S. ${pin.pageIndex + 1}" + if (pin.note.isNotBlank()) " · ${pin.note.take(28)}" else "",
+                                    fontSize = 10.sp,
+                                    color = GrimoireColors.ParchmentMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (ent != null) {
+                                IconButton(onClick = { onOpenEntity(ent) }, modifier = Modifier.size(24.dp)) {
+                                    Icon(
+                                        imageVector = Icons.Default.OpenInNew,
+                                        contentDescription = ent.name,
+                                        tint = GrimoireColors.GoldPrimary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                            IconButton(onClick = { onDeletePin(pin) }, modifier = Modifier.size(24.dp)) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = strings.pdf.deletePin,
+                                    tint = GrimoireColors.CrimsonError,
+                                    modifier = Modifier.size(14.dp)
+                                )
                             }
                         }
                     }
