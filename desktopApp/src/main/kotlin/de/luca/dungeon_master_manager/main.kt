@@ -12,6 +12,7 @@ import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EntityInbox
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
 import de.luca.dungeon_master_manager.data.FollowWindowState
+import de.luca.dungeon_master_manager.data.SpellPopoutRequest
 import de.luca.dungeon_master_manager.data.sendReinforcements
 import de.luca.dungeon_master_manager.data.startFight
 import de.luca.dungeon_master_manager.data.withSheetValues
@@ -31,6 +32,11 @@ private data class OpenEntityPopoutWindow(
     val focusTrigger: Int = 0
 )
 
+private data class OpenSpellPopoutWindow(
+    val request: SpellPopoutRequest,
+    val focusTrigger: Int = 0
+)
+
 fun main() {
     if (System.getProperty("skiko.renderApi") == null) {
         System.setProperty("skiko.renderApi", "OPENGL")
@@ -41,6 +47,7 @@ fun main() {
 
     application {
     val openEntityWindows = remember { mutableStateListOf<OpenEntityPopoutWindow>() }
+    val openSpellWindows = remember { mutableStateListOf<OpenSpellPopoutWindow>() }
     var fighterRequest by remember { mutableStateOf<FighterRequest?>(null) }
     var fighterFocusTrigger by remember { mutableIntStateOf(0) }
     var preparedFightsRequest by remember { mutableStateOf<FighterRequest?>(null) }
@@ -56,6 +63,16 @@ fun main() {
             openEntityWindows[existingIndex] = existing.copy(focusTrigger = existing.focusTrigger + 1)
         } else {
             openEntityWindows.add(OpenEntityPopoutWindow(request))
+        }
+    }
+
+    val handleOpenSpellPopout: (SpellPopoutRequest) -> Unit = { request ->
+        val existingIndex = openSpellWindows.indexOfFirst { it.request == request }
+        if (existingIndex != -1) {
+            val existing = openSpellWindows[existingIndex]
+            openSpellWindows[existingIndex] = existing.copy(focusTrigger = existing.focusTrigger + 1)
+        } else {
+            openSpellWindows.add(OpenSpellPopoutWindow(request))
         }
     }
 
@@ -110,7 +127,8 @@ fun main() {
                 windowState = mainWindowState,
                 onCloseRequest = exitGuard::requestExit,
                 onTitleChange = { mainWindowTitle = it },
-                onOpenEntityPopout = handleOpenEntityPopout
+                onOpenEntityPopout = handleOpenEntityPopout,
+                onOpenSpellPopout = handleOpenSpellPopout
             )
         }
         ExitDialog(exitGuard, window)
@@ -154,6 +172,46 @@ fun main() {
                                 de.luca.dungeon_master_manager.data.GlobalFileOpener.openFile(file)
                                 mainWindowState.isMinimized = false
                             }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    for (entry in openSpellWindows) {
+        key(entry.request) {
+            val spellState = rememberWindowState(width = 620.dp, height = 560.dp)
+            val campaignName = if (entry.request.projectPath.isNotBlank()) {
+                File(entry.request.projectPath).name
+            } else strings.common.global
+            val spellTitle = strings.spells.windowTitle(entry.request.spellName, campaignName)
+
+            Window(
+                onCloseRequest = { openSpellWindows.removeAll { it.request == entry.request } },
+                title = spellTitle,
+                state = spellState,
+                undecorated = true,
+                icon = appIcon,
+            ) {
+                LaunchedEffect(window) {
+                    AppIconManager.applyToWindow(window)
+                }
+
+                GrimoireTheme {
+                    GrimoireWindowFrame(
+                        window = window,
+                        windowState = spellState,
+                        focusTrigger = entry.focusTrigger,
+                        minWidth = 380.dp,
+                        minHeight = 300.dp
+                    ) {
+                        de.luca.dungeon_master_manager.ui.compendium.SpellPopoutScreen(
+                            request = entry.request,
+                            window = window,
+                            windowState = spellState,
+                            title = spellTitle,
+                            onClose = { openSpellWindows.removeAll { it.request == entry.request } },
                         )
                     }
                 }

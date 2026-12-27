@@ -45,6 +45,7 @@ import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.CreatableFileType
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
+import de.luca.dungeon_master_manager.data.SpellPopoutRequest
 import de.luca.dungeon_master_manager.data.FightMarker
 import de.luca.dungeon_master_manager.data.FightRequest
 import de.luca.dungeon_master_manager.data.FinishedFights
@@ -97,6 +98,7 @@ fun ProjectEditorScreen(
     applicationScope: androidx.compose.ui.window.ApplicationScope?,
     onBackToLauncher: () -> Unit,
     onOpenEntityPopout: (EntityPopoutRequest) -> Unit,
+    onOpenSpellPopout: (SpellPopoutRequest) -> Unit = {},
     window: Window? = null,
     windowState: androidx.compose.ui.window.WindowState? = null,
     onCloseRequest: () -> Unit = {},
@@ -205,12 +207,16 @@ fun ProjectEditorScreen(
     val openEntitiesShortcut = settings.shortcuts[KeybindingAction.OPEN_ENTITIES]
         ?: KeybindingRegistry.defaultShortcuts()[KeybindingAction.OPEN_ENTITIES]
         ?: "Ctrl+E"
+    val openSpellsShortcut = settings.shortcuts[KeybindingAction.OPEN_SPELLS]
+        ?: KeybindingRegistry.defaultShortcuts()[KeybindingAction.OPEN_SPELLS]
+        ?: "Alt+S"
     val newFileShortcut = settings.shortcuts[KeybindingAction.NEW_FILE]
         ?: KeybindingRegistry.defaultShortcuts()[KeybindingAction.NEW_FILE]
         ?: "Ctrl+N"
 
     var triggerNewFileDialog by remember { mutableStateOf(0) }
     var showEntityDialog by remember { mutableStateOf(false) }
+    var showSpellDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var fightRequest by remember { mutableStateOf<FightRequest?>(null) }
     var pendingPdfCreateEntity by remember { mutableStateOf<Pair<String, (String, String) -> Unit>?>(null) }
@@ -225,6 +231,7 @@ fun ProjectEditorScreen(
             prevTabShortcut,
             openSettingsShortcut,
             openEntitiesShortcut,
+            openSpellsShortcut,
             newFileShortcut,
             openTabs,
             activeTabPath
@@ -268,6 +275,10 @@ fun ProjectEditorScreen(
                     }
                     if (KeybindingRegistry.matchesAwtEvent(awtEvent, openEntitiesShortcut)) {
                         showEntityDialog = true
+                        return@KeyEventDispatcher true
+                    }
+                    if (KeybindingRegistry.matchesAwtEvent(awtEvent, openSpellsShortcut)) {
+                        showSpellDialog = true
                         return@KeyEventDispatcher true
                     }
                     if (KeybindingRegistry.matchesAwtEvent(awtEvent, newFileShortcut)) {
@@ -354,6 +365,10 @@ fun ProjectEditorScreen(
                         showEntityDialog = true
                         return@onPreviewKeyEvent true
                     }
+                    if (KeybindingRegistry.matchesShortcut(event, openSpellsShortcut)) {
+                        showSpellDialog = true
+                        return@onPreviewKeyEvent true
+                    }
                     if (KeybindingRegistry.matchesShortcut(event, newFileShortcut)) {
                         triggerNewFileDialog++
                         return@onPreviewKeyEvent true
@@ -427,6 +442,7 @@ fun ProjectEditorScreen(
                             openWithSystem(File(viewModel.project.path))
                         },
                         onManageEntities = { showEntityDialog = true },
+                        onManageSpells = { showSpellDialog = true },
                         onStartFight = { fightRequest = FightRequest() },
                         onToggleCollapse = { toggleExplorer() },
                         onOpenSearch = { viewModel.openFileSearch() },
@@ -623,6 +639,24 @@ fun ProjectEditorScreen(
             onDismiss = { showEntityDialog = false },
             projectPath = viewModel.project.path,
             onOpenEntityPopout = onOpenEntityPopout
+        )
+    }
+
+    if (showSpellDialog) {
+        de.luca.dungeon_master_manager.ui.compendium.SpellManagerDialog(
+            projectPath = viewModel.project.path,
+            isGlobalOnly = false,
+            onDismiss = { showSpellDialog = false },
+            onOpenSpellPopout = { entry ->
+                onOpenSpellPopout(
+                    SpellPopoutRequest(
+                        spellId = entry.spell.id,
+                        spellName = entry.spell.name,
+                        isGlobal = entry.isGlobal,
+                        projectPath = viewModel.project.path,
+                    )
+                )
+            },
         )
     }
 
@@ -990,6 +1024,7 @@ private fun EditorSidebar(
     onDragTransferCompleted: (String) -> Unit = {},
     onOpenNativeExplorer: () -> Unit,
     onManageEntities: () -> Unit,
+    onManageSpells: () -> Unit,
     onStartFight: () -> Unit,
     onToggleCollapse: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
@@ -1316,9 +1351,14 @@ private fun EditorSidebar(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SidebarButton("❖ ${strings.entities.entities}", onManageEntities, Modifier.weight(1f))
-                    SidebarButton("⚔ ${strings.fight.start}", onStartFight, Modifier.weight(1f))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SidebarButton("✦ ${strings.spells.spells}", onManageSpells, Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SidebarButton("❖ ${strings.entities.entities}", onManageEntities, Modifier.weight(1f))
+                        SidebarButton("⚔ ${strings.fight.start}", onStartFight, Modifier.weight(1f))
+                    }
                 }
             }
         }

@@ -40,6 +40,7 @@ import java.util.*
 fun ProjectLauncherScreen(
     onProjectSelected: (ProjectInfo) -> Unit,
     onOpenEntityPopout: (de.luca.dungeon_master_manager.data.EntityPopoutRequest) -> Unit = {},
+    onOpenSpellPopout: (de.luca.dungeon_master_manager.data.SpellPopoutRequest) -> Unit = {},
     viewModel: ProjectLauncherViewModel = viewModel { ProjectLauncherViewModel() },
 ) {
     val projects by viewModel.projects.collectAsState()
@@ -50,6 +51,7 @@ fun ProjectLauncherScreen(
     
     val entityViewModel = rememberEntityViewModel(projectPath = null)
     var showGlobalEntityDialog by remember { mutableStateOf(false) }
+    var showGlobalSpellDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
 
     val appSettings by AppSettingsRepository.settings.collectAsState()
@@ -187,6 +189,7 @@ fun ProjectLauncherScreen(
                             onProjectSelected = onProjectSelected,
                             onDeleteProject = { projectToDelete = it },
                             onOpenGlobalEntities = { showGlobalEntityDialog = true },
+                            onOpenGlobalSpells = { showGlobalSpellDialog = true },
                             onOpenSettings = { showSettingsDialog = true },
                             onCreateProject = { showCreateDialog = true }
                         )
@@ -227,6 +230,7 @@ fun ProjectLauncherScreen(
                     onProjectSelected = onProjectSelected,
                     onDeleteProject = { projectToDelete = it },
                     onOpenGlobalEntities = { showGlobalEntityDialog = true },
+                    onOpenGlobalSpells = { showGlobalSpellDialog = true },
                     onOpenSettings = { showSettingsDialog = true },
                     onCreateProject = { showCreateDialog = true }
                 )
@@ -292,6 +296,24 @@ fun ProjectLauncherScreen(
             isGlobalOnly = true,
             projectPath = null,
             onOpenEntityPopout = onOpenEntityPopout
+        )
+    }
+
+    if (showGlobalSpellDialog) {
+        de.luca.dungeon_master_manager.ui.compendium.SpellManagerDialog(
+            projectPath = null,
+            isGlobalOnly = true,
+            onDismiss = { showGlobalSpellDialog = false },
+            onOpenSpellPopout = { entry ->
+                onOpenSpellPopout(
+                    de.luca.dungeon_master_manager.data.SpellPopoutRequest(
+                        spellId = entry.spell.id,
+                        spellName = entry.spell.name,
+                        isGlobal = true,
+                        projectPath = "",
+                    )
+                )
+            },
         )
     }
 }
@@ -439,6 +461,7 @@ private fun LauncherFolioContent(
     onProjectSelected: (ProjectInfo) -> Unit,
     onDeleteProject: (ProjectInfo) -> Unit,
     onOpenGlobalEntities: () -> Unit,
+    onOpenGlobalSpells: () -> Unit,
     onOpenSettings: () -> Unit,
     onCreateProject: () -> Unit,
     modifier: Modifier = Modifier
@@ -475,6 +498,18 @@ private fun LauncherFolioContent(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                OutlinedButton(
+                    onClick = onOpenGlobalSpells,
+                    border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = GrimoireColors.GoldPrimary
+                    ),
+                    shape = RoundedCornerShape(6.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Text(strings.spells.globalSpells, maxLines = 1, softWrap = false)
+                }
+
                 OutlinedButton(
                     onClick = onOpenGlobalEntities,
                     border = BorderStroke(1.dp, GrimoireColors.BorderBronze),

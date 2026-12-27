@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
 import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.ProjectInfo
+import de.luca.dungeon_master_manager.data.SpellPopoutRequest
 import de.luca.dungeon_master_manager.ui.ProjectEditorScreen
 import de.luca.dungeon_master_manager.ui.ProjectLauncherScreen
 import de.luca.dungeon_master_manager.ui.components.GrimoireTitleBar
@@ -38,7 +39,8 @@ fun App(
     windowState: androidx.compose.ui.window.WindowState? = null,
     onCloseRequest: () -> Unit = {},
     onTitleChange: (String) -> Unit = {},
-    onOpenEntityPopout: (EntityPopoutRequest) -> Unit = {}
+    onOpenEntityPopout: (EntityPopoutRequest) -> Unit = {},
+    onOpenSpellPopout: (SpellPopoutRequest) -> Unit = {},
 ) {
     var currentScreen by remember { mutableStateOf<Screen>(Screen.Launcher) }
 
@@ -95,7 +97,8 @@ fun App(
                             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 ProjectLauncherScreen(
                                     onProjectSelected = { currentScreen = Screen.Editor(it) },
-                                    onOpenEntityPopout = onOpenEntityPopout
+                                    onOpenEntityPopout = onOpenEntityPopout,
+                                    onOpenSpellPopout = onOpenSpellPopout,
                                 )
                             }
                         }
@@ -113,6 +116,7 @@ fun App(
                                 onTitleChange = onTitleChange,
                                 onBackToLauncher = { currentScreen = Screen.Launcher },
                                 onOpenEntityPopout = onOpenEntityPopout,
+                                onOpenSpellPopout = onOpenSpellPopout,
                             )
                         }
                     }
