@@ -188,4 +188,95 @@ class DamageSystemTest {
         val decoded = DamageProfile.decodeOrEmpty(encoded)
         assertEquals(original, decoded)
     }
+
+    @Test
+    fun parserHandlesGermanAndEnglishSingleWeapons() {
+        val hieb = DamageParser.parse("1W6 Hieb").getOrThrow()
+        assertEquals(1, hieb.components.size)
+        assertEquals(listOf(DiceTerm(1, 6)), hieb.components[0].dice)
+        assertEquals(DamageType.SLASHING, hieb.components[0].type)
+
+        val stich = DamageParser.parse("1W4 Stich").getOrThrow()
+        assertEquals(DamageType.PIERCING, stich.components[0].type)
+        assertEquals(listOf(DiceTerm(1, 4)), stich.components[0].dice)
+
+        val wucht = DamageParser.parse("1W8 Wucht").getOrThrow()
+        assertEquals(DamageType.BLUDGEONING, wucht.components[0].type)
+        assertEquals(listOf(DiceTerm(1, 8)), wucht.components[0].dice)
+    }
+
+    @Test
+    fun parserHandlesCombinedExpressionsAndConditions() {
+        val combined = DamageParser.parse("1W8 + 1 Hieb + 2W6 Feuer").getOrThrow()
+        assertEquals(2, combined.components.size)
+        assertEquals(DamageType.SLASHING, combined.components[0].type)
+        assertEquals(listOf(DiceTerm(1, 8)), combined.components[0].dice)
+        assertEquals(1, combined.components[0].flatBonus)
+        assertEquals(DamageType.FIRE, combined.components[1].type)
+        assertEquals(listOf(DiceTerm(2, 6)), combined.components[1].dice)
+
+        val eng = DamageParser.parse("2d6 fire + 1d4 cold (against fiends)").getOrThrow()
+        assertEquals(2, eng.components.size)
+        assertEquals(DamageType.FIRE, eng.components[0].type)
+        assertEquals(DamageType.COLD, eng.components[1].type)
+        assertEquals("against fiends", eng.components[1].condition)
+
+        val lower = DamageParser.parse("8w6 feuer").getOrThrow()
+        assertEquals(listOf(DiceTerm(8, 6)), lower.components[0].dice)
+        assertEquals(DamageType.FIRE, lower.components[0].type)
+
+        val heal = DamageParser.parse("1W4+1 Heilung").getOrThrow()
+        assertEquals(DamageType.HEALING, heal.components[0].type)
+        assertEquals(listOf(DiceTerm(1, 4)), heal.components[0].dice)
+        assertEquals(1, heal.components[0].flatBonus)
+    }
+
+    @Test
+    fun parserHandlesFlatOnlyMixedDiceAndNegativeBonus() {
+        val flat = DamageParser.parse("+3 Gift").getOrThrow()
+        assertEquals(1, flat.components.size)
+        assertTrue(flat.components[0].dice.isEmpty())
+        assertEquals(3, flat.components[0].flatBonus)
+        assertEquals(DamageType.POISON, flat.components[0].type)
+
+        val mixed = DamageParser.parse("1W6 + 1W4 Stich").getOrThrow()
+        assertEquals(1, mixed.components.size)
+        assertEquals(listOf(DiceTerm(1, 6), DiceTerm(1, 4)), mixed.components[0].dice)
+        assertEquals(DamageType.PIERCING, mixed.components[0].type)
+
+        val negative = DamageParser.parse("1W4 - 1 Stich").getOrThrow()
+        assertEquals(listOf(DiceTerm(1, 4)), negative.components[0].dice)
+        assertEquals(-1, negative.components[0].flatBonus)
+        val formattedNeg = DamageParser.formatComponent(
+            negative.components[0],
+            dieLetter = "W",
+            typeLabel = { _, _ -> "Stich" },
+        )
+        assertEquals("1W4 - 1 Stich", formattedNeg)
+    }
+
+    @Test
+    fun parserRejectsGarbageInput() {
+        assertTrue(DamageParser.parse("abc xyz").isFailure)
+        assertTrue(DamageParser.parse("1W8 unknown").isFailure)
+        assertTrue(DamageParser.parse("1W8 +").isFailure)
+    }
+
+    @Test
+    fun formatAndParseRoundTrip() {
+        val original = DamageProfile(
+            listOf(
+                DamageComponent(dice = listOf(DiceTerm(1, 8)), flatBonus = 2, type = DamageType.SLASHING),
+                DamageComponent(dice = listOf(DiceTerm(2, 6)), type = DamageType.FIRE),
+                DamageComponent(dice = listOf(DiceTerm(1, 4)), flatBonus = -1, type = DamageType.COLD, condition = "against fiends"),
+            )
+        )
+        val formatted = DamageParser.format(
+            original,
+            dieLetter = "d",
+            typeLabel = { type, _ -> type.name.lowercase() },
+        )
+        val reparsed = DamageParser.parse(formatted).getOrThrow()
+        assertEquals(original.normalize(), reparsed)
+    }
 }
