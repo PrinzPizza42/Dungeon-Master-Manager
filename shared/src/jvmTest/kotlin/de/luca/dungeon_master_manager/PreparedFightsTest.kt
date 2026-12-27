@@ -134,6 +134,7 @@ class PreparedFightsTest {
             waitForText("Cave Fight")
             assertFalse(isShown("Forest Fight"))
 
+            frames(12)
             click("CampTwo")
             waitForText("EmptyCamp")
             click("EmptyCamp")

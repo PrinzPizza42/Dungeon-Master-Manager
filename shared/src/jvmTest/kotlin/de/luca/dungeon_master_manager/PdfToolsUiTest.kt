@@ -67,7 +67,7 @@ class PdfToolsUiTest {
     fun quickButtonsAreHiddenForOtherPdfs() {
         TestPdf.writeSheet(sheet)
         UiDriver.run(700, 200, { SheetBar(sheet) }) {
-            frames(60)
+            frames(8)
             assertTrue(labels.isEmpty())
         }
     }
@@ -123,7 +123,7 @@ class PdfToolsUiTest {
         UiDriver.run(900, 700, { PdfViewer(sheet.path, "sheet.pdf", target = target, onTargetShown = { target = null }) }) {
             waitForText("Ganze Seite")
             target = PdfTarget("/another.pdf", 1, null)
-            frames(30)
+            frames(6)
             assertNotNull(target)
             target = PdfTarget(sheet.path, 1, "Rotated")
             waitFor("showing the target") { target == null }
@@ -170,9 +170,12 @@ class PdfToolsUiTest {
                     onInsertLinkToActiveEditor = { _, _, _ -> }, onOpenPdf = { opened = it }
                 )
             }) {
+                // Wait for FileSearchOverlay's 50ms auto-focus LaunchedEffect
+                kotlinx.coroutines.delay(80)
+                frames(4)
                 type("Amulett")
                 waitForText("Notiz 'Amulett.md' erstellen")
-                frames(60)
+                frames(6)
                 // The text gets into the index only now
                 PdfForm.update(file, mapOf("Notes" to "Amulett von Tante Gerda"))
                 PdfTextIndex.prepare(file)

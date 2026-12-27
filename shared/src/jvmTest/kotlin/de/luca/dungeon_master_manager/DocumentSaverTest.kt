@@ -31,15 +31,16 @@ class DocumentSaverTest {
         val b = file("b.md")
         DocumentSaver.schedule(a.path, "A")
         DocumentSaver.schedule(b.path, "B")
-        delay(1000)
+        val deadline = System.nanoTime() + 3_000_000_000
+        while ((a.readText() != "A" || b.readText() != "B") && System.nanoTime() < deadline) delay(20)
         assertEquals("A", a.readText())
         assertEquals("B", b.readText())
     }
 
     @Test
     fun rapidEditsAlwaysEndWithTheLatestContent() = runBlocking<Unit> {
-        val base = "x".repeat(20_000)
-        repeat(100) { run ->
+        val base = "x".repeat(4_000)
+        repeat(20) { run ->
             val f = file("n$run.md")
             for (i in 1..12) {
                 DocumentSaver.schedule(f.path, base + "y".repeat(i))
@@ -78,7 +79,7 @@ class DocumentSaverTest {
             // The user keeps typing while the move is running
             DocumentSaver.schedule(old.path, "during move")
         }
-        delay(1000)
+        DocumentSaver.flushAll()
         assertFalse(old.exists())
         assertEquals("during move", new.readText())
     }

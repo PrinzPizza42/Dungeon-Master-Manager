@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import java.io.File
 
 /** Uses a screen like a person: finds things by their label, clicks and types. */
@@ -27,9 +28,9 @@ import java.io.File
 class UiDriver(private val scene: ImageComposeScene) {
     private val keySource = object : java.awt.Component() {}
 
-    suspend fun frames(count: Int = 12) = repeat(count) {
+    suspend fun frames(count: Int = 9) = repeat(count) {
         scene.render(System.nanoTime())
-        delay(16)
+        delay(10)
     }
 
     private fun nodes(): List<SemanticsNode> {
@@ -50,7 +51,8 @@ class UiDriver(private val scene: ImageComposeScene) {
         val deadline = System.nanoTime() + 10_000_000_000
         while (!condition()) {
             check(System.nanoTime() < deadline) { "$what did not happen, shown: $labels" }
-            frames(4)
+            frames(2)
+            delay(5)
         }
     }
 
@@ -70,26 +72,30 @@ class UiDriver(private val scene: ImageComposeScene) {
     }
 
     suspend fun drag(from: Offset, to: Offset, whileHeld: suspend () -> Unit = {}, dropAt: (() -> Offset)? = null) {
+        suspend fun dragFrames(count: Int) = repeat(count) {
+            scene.render(System.nanoTime())
+            delay(16)
+        }
         val pressed = PointerButtons(isPrimaryPressed = true)
         scene.sendPointerEvent(PointerEventType.Move, from, buttons = PointerButtons())
-        frames(2)
+        dragFrames(2)
         scene.sendPointerEvent(PointerEventType.Press, from, buttons = pressed, button = PointerButton.Primary)
-        frames(2)
+        dragFrames(2)
         val steps = 5
         for (i in 1..steps) {
             val t = i.toFloat() / steps
             val pos = Offset(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t)
             scene.sendPointerEvent(PointerEventType.Move, pos, buttons = pressed)
-            frames(2)
+            dragFrames(2)
         }
         whileHeld()
         val finalPos = dropAt?.invoke() ?: to
         if (finalPos != to) {
             scene.sendPointerEvent(PointerEventType.Move, finalPos, buttons = pressed)
-            frames(2)
+            dragFrames(2)
         }
         scene.sendPointerEvent(PointerEventType.Release, finalPos, buttons = PointerButtons(), button = PointerButton.Primary)
-        frames()
+        dragFrames(12)
     }
 
     suspend fun clickAt(position: Offset) {

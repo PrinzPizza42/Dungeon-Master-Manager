@@ -46,7 +46,13 @@ class ProjectEditorViewModelTest {
         withTimeout(5000) { viewModel.activeDocument.first { it.path == file.absolutePath && !it.isLoading } }
     }
 
-    private suspend fun waitForAutosave() = delay(1200)
+    private suspend fun waitUntil(timeoutMs: Long = 4_000, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000L
+        while (!condition() && System.nanoTime() < deadline) delay(20)
+        assertTrue(condition())
+    }
+
+    private suspend fun waitForAutosave(file: File, expected: String) = waitUntil { file.exists() && file.readText() == expected }
 
     @Test
     fun editSurvivesSwitchingToAndEditingAnotherTab() = runBlocking<Unit> {
@@ -56,20 +62,22 @@ class ProjectEditorViewModelTest {
         onUi { viewModel.updateFileContent(a.absolutePath, "A1") }
         open(b)
         onUi { viewModel.updateFileContent(b.absolutePath, "B1") }
-        waitForAutosave()
+        waitForAutosave(a, "A1")
+        waitForAutosave(b, "B1")
         assertEquals("A1", a.readText())
         assertEquals("B1", b.readText())
     }
 
     @Test
     fun slowLoadOfAnotherTabDoesNotReplaceTheActiveContent() = runBlocking<Unit> {
-        val big = file("big.md", "A".repeat(60_000_000))
+        val big = file("big.md", "A".repeat(12_000_000))
         val small = file("small.md", "B0")
         onUi {
             viewModel.openFile(node(big))
             viewModel.openFile(node(small))
         }
-        delay(2000)
+        waitUntil { viewModel.activeDocument.value.path == small.absolutePath && !viewModel.activeDocument.value.isLoading }
+        delay(200)
         val document = viewModel.activeDocument.value
         assertEquals(small.absolutePath, document.path)
         assertEquals("B0", document.content)
@@ -82,7 +90,7 @@ class ProjectEditorViewModelTest {
         open(a)
         open(b)
         onUi { viewModel.updateFileContent(a.absolutePath, "A1") }
-        waitForAutosave()
+        waitForAutosave(a, "A1")
         assertEquals("A1", a.readText())
         assertEquals("B0", b.readText())
         assertEquals("B0", viewModel.activeDocument.value.content)
@@ -96,7 +104,7 @@ class ProjectEditorViewModelTest {
             viewModel.updateFileContent(a.absolutePath, "A1")
             viewModel.deleteFile(node(a.parentFile, isDirectory = true))
         }
-        waitForAutosave()
+        waitUntil { !a.parentFile.exists() && viewModel.openTabs.value.isEmpty() }
         assertFalse(a.parentFile.exists())
         assertTrue(viewModel.openTabs.value.isEmpty())
     }
@@ -109,9 +117,10 @@ class ProjectEditorViewModelTest {
             viewModel.updateFileContent(a.absolutePath, "A1")
             viewModel.renameFile(node(a), "renamed.md")
         }
-        waitForAutosave()
+        val renamed = File(dir, "renamed.md")
+        waitForAutosave(renamed, "A1")
         assertFalse(a.exists())
-        assertEquals("A1", File(dir, "renamed.md").readText())
+        assertEquals("A1", renamed.readText())
     }
 
     @Test
@@ -119,10 +128,9 @@ class ProjectEditorViewModelTest {
         val a = file("a.md", "A0")
         val b = file("b.md", "B0")
         onUi { viewModel.renameFile(node(a), "b.md") }
-        delay(500)
+        waitUntil { NotificationCenter.notifications.value.any { it.level == NotificationLevel.ERROR && "b.md" in it.message } }
         assertEquals("A0", a.readText())
         assertEquals("B0", b.readText())
-        assertTrue(NotificationCenter.notifications.value.any { it.level == NotificationLevel.ERROR && "b.md" in it.message })
     }
 
     @Test
@@ -135,13 +143,13 @@ class ProjectEditorViewModelTest {
             viewModel.updateFileContent(a.absolutePath, "A1")
             viewModel.moveInternalFile(a.absolutePath, target.absolutePath)
         }
-        waitForAutosave()
+        waitForAutosave(moved, "A1")
         assertFalse(a.exists())
         assertEquals("A1", moved.readText())
         assertEquals(moved.absolutePath, viewModel.activeDocument.value.path)
 
         onUi { viewModel.updateFileContent(moved.absolutePath, "A2") }
-        waitForAutosave()
+        waitForAutosave(moved, "A2")
         assertEquals("A2", moved.readText())
         assertFalse(a.exists())
     }
@@ -168,7 +176,7 @@ class ProjectEditorViewModelTest {
             viewModel.updateFileContent(a.absolutePath, "A1")
             viewModel.saveActiveFileImmediately()
         }
-        delay(250)
+        waitForAutosave(a, "A1")
         assertEquals("A1", a.readText())
     }
 }

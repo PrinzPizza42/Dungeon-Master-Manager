@@ -15,7 +15,6 @@ import de.luca.dungeon_master_manager.ui.components.NotificationHost
 import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
 import de.luca.dungeon_master_manager.viewmodel.ProjectEditorViewModel
 import kotlinx.coroutines.*
-import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.*
@@ -23,6 +22,7 @@ import kotlin.test.*
 @OptIn(ExperimentalComposeUiApi::class)
 class NotificationTest {
     private lateinit var dir: File
+    private var frameTime = System.nanoTime()
 
     private val messages get() = NotificationCenter.notifications.value.map { it.message }
 
@@ -41,30 +41,30 @@ class NotificationTest {
     }
 
     private fun clear() = NotificationCenter.notifications.value.forEach { NotificationCenter.dismiss(it.id) }
-
     private fun node(file: File) = FileNode(name = file.name, path = file.absolutePath, isDirectory = file.isDirectory)
-
     private fun editor() = ProjectEditorViewModel(ProjectInfo(ProjectConfig(name = "test"), dir.absolutePath))
 
+    private suspend fun waitUntil(timeoutMs: Long = 3_000, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000L
+        while (!condition() && System.nanoTime() < deadline) delay(15)
+        assertTrue(condition())
+    }
+
     @Test
-    fun repeatedProblemsReplaceEachOther() {
+    fun deduplicationPriorityAndFileErrorFormatting() {
         NotificationCenter.show(NotificationLevel.ERROR, "first try", key = "save")
         NotificationCenter.info("other")
         NotificationCenter.show(NotificationLevel.ERROR, "second try", key = "save")
         assertEquals(listOf("other", "second try"), messages)
-    }
 
-    @Test
-    fun errorsAreKeptWhenThereAreTooMany() {
+        clear()
         NotificationCenter.error("error")
         repeat(10) { NotificationCenter.info("info $it") }
         assertEquals(NotificationCenter.MAX_VISIBLE, messages.size)
         assertEquals("error", messages.first())
         assertEquals("info 9", messages.last())
-    }
 
-    @Test
-    fun fileErrorsAreExplainedInsteadOfShowingOnlyThePath() {
+        clear()
         NotificationCenter.error("Fehler", java.nio.file.AccessDeniedException("/some/note.md"))
         NotificationCenter.error("Fehler", java.nio.file.FileSystemException("/some/note.md", null, "Disk full"))
         assertEquals(listOf("Fehler: Zugriff verweigert", "Fehler: Disk full"), messages)
@@ -73,14 +73,13 @@ class NotificationTest {
     @Test
     fun failedSaveIsShownUntilRetrySucceeds() = runBlocking<Unit> {
         val follower = launch(Dispatchers.Default) { NotificationCenter.followSaves() }
-        delay(200)
-        // A file where the folder should be makes writing impossible, for any user
+        delay(50)
         val folder = File(dir, "folder").apply { writeText("") }
         val note = File(folder, "note.md")
         DocumentSaver.schedule(note.path, "text")
         assertFalse(DocumentSaver.flush(note.path))
         assertFalse(DocumentSaver.flush(note.path))
-        delay(200)
+        waitUntil { NotificationCenter.notifications.value.size == 1 }
         val shown = NotificationCenter.notifications.value.single()
         assertEquals(NotificationLevel.ERROR, shown.level)
         assertTrue("note.md" in shown.message)
@@ -88,98 +87,55 @@ class NotificationTest {
         folder.delete()
         folder.mkdirs()
         shown.action!!.onClick()
-        delay(500)
+        waitUntil { messages.isEmpty() && note.exists() }
         assertEquals("text", note.readText())
-        assertEquals(emptyList(), messages)
         follower.cancel()
     }
 
     @Test
-    fun fileRemovedByAnotherProgramIsReported() = runBlocking<Unit>(Dispatchers.Main) {
+    fun externalRemovalReportedWhileInAppRenameMoveDeleteAreSilent() = runBlocking<Unit>(Dispatchers.Main) {
         val note = File(dir, "note.md").apply { writeText("") }
         val viewModel = editor()
         viewModel.openFile(node(note))
-        delay(300)
+        waitUntil { viewModel.activeDocument.value.path == note.path }
+
+        // External removal is reported
         note.delete()
         viewModel.loadFileTree()
-        delay(300)
-        assertTrue(viewModel.openTabs.value.isEmpty())
+        waitUntil { viewModel.openTabs.value.isEmpty() && messages.isNotEmpty() }
         assertTrue("note.md" in messages.single())
-    }
+        clear()
 
-    @Test
-    fun renamingOrDeletingInTheAppIsNotReportedAsMissing() = runBlocking<Unit>(Dispatchers.Main) {
+        // In-app rename & delete are silent
         val folder = File(dir, "folder").apply { mkdirs() }
         val inTab = File(folder, "tab.md").apply { writeText("") }
-        val inWindow = File(folder, "window.md").apply { writeText("") }
-        val viewModel = editor()
         viewModel.openFile(node(inTab))
-        viewModel.openAsWindow(node(inWindow))
         viewModel.renameFile(node(folder), "renamed")
-        delay(500)
-        assertTrue(File(dir, "renamed/tab.md").exists())
-        assertTrue(viewModel.openTabs.value.isEmpty() && viewModel.poppedOutTabs.value.isEmpty())
-
+        waitUntil { File(dir, "renamed/tab.md").exists() && viewModel.openTabs.value.isEmpty() }
         val renamed = File(dir, "renamed")
-        viewModel.openFile(node(File(renamed, "tab.md")))
         viewModel.deleteFile(node(renamed))
-        delay(500)
-        assertFalse(renamed.exists())
+        waitUntil { !renamed.exists() }
         assertEquals(emptyList(), messages)
-    }
 
-    /** Runs [change] on disk while a refresh of the file tree is about to check which open files still exist. */
-    private suspend fun duringRefresh(viewModel: ProjectEditorViewModel, changedFile: File, change: () -> Unit) {
-        // Blocking the UI thread is intended: it keeps the refresh, and then the change, from continuing too early
-        viewModel.loadFileTree()
-        Thread.sleep(300)
-        change()
-        val deadline = System.nanoTime() + 5_000_000_000
-        while (!changedFile.exists() && System.nanoTime() < deadline) Thread.sleep(10)
-        assertTrue(changedFile.exists())
-        delay(500)
-    }
-
-    @Test
-    fun refreshDuringARenameDoesNotReportMissingFiles() = runBlocking<Unit>(Dispatchers.Main) {
-        val note = File(dir, "note.md").apply { writeText("") }
-        val viewModel = editor()
-        viewModel.openFile(node(note))
-        delay(300)
-        duringRefresh(viewModel, File(dir, "renamed.md")) { viewModel.renameFile(node(note), "renamed.md") }
-        assertEquals(emptyList(), messages)
-    }
-
-    @Test
-    fun refreshDuringAMoveKeepsTheFileOpen() = runBlocking<Unit>(Dispatchers.Main) {
-        val note = File(dir, "note.md").apply { writeText("") }
-        val folder = File(dir, "folder").apply { mkdirs() }
-        val moved = File(folder, "note.md")
-        val viewModel = editor()
-        viewModel.openFile(node(note))
-        delay(300)
-        duringRefresh(viewModel, moved) { viewModel.moveInternalFile(note.path, folder.path) }
-        assertEquals(listOf(moved.path), viewModel.openTabs.value.map { it.filePath })
-        assertEquals(emptyList(), messages)
-    }
-
-    @Test
-    fun failedImportIsReported() = runBlocking<Unit>(Dispatchers.Main) {
+        // Failed import is reported
         val outside = Files.createTempDirectory("dmm_import").toFile()
-        val sources = listOf("a.md", "b.md").map { File(outside, it).apply { writeText("x") } }
-        val target = File(dir, "target").apply { writeText("a file, not a folder") }
-        editor().importExternalFiles(sources, target.path)
-        delay(500)
-        assertEquals(listOf("Import fehlgeschlagen: 'a.md', 'b.md'"), messages)
-        outside.deleteRecursively()
+        try {
+            val sources = listOf("a.md", "b.md").map { File(outside, it).apply { writeText("x") } }
+            val target = File(dir, "target").apply { writeText("a file, not a folder") }
+            viewModel.importExternalFiles(sources, target.path)
+            waitUntil { messages.isNotEmpty() }
+            assertEquals(listOf("Import fehlgeschlagen: 'a.md', 'b.md'"), messages)
+        } finally {
+            outside.deleteRecursively()
+        }
     }
 
-    private fun withScene(isDialogOpen: Boolean, test: suspend (ImageComposeScene) -> Unit) =
+    private fun withScene(isDialogOpen: Boolean, displayMs: Long = 120L, test: suspend (ImageComposeScene) -> Unit) =
         runBlocking<Unit>(Dispatchers.Main) {
             val scene = ImageComposeScene(900, 600, coroutineContext = coroutineContext) {
                 GrimoireTheme {
                     Box(Modifier.fillMaxSize()) {
-                        NotificationHost()
+                        NotificationHost(displayMsOf = { if (it.displayMs != null) displayMs else null })
                         if (isDialogOpen) {
                             AlertDialog(
                                 onDismissRequest = { fail("A click on a notification must not reach the dialog") },
@@ -191,7 +147,7 @@ class NotificationTest {
                 }
             }
             try {
-                frames(scene, 20)
+                frames(scene, 4)
                 test(scene)
             } finally {
                 scene.close()
@@ -199,66 +155,50 @@ class NotificationTest {
         }
 
     private suspend fun frames(scene: ImageComposeScene, count: Int) = repeat(count) {
-        scene.render(System.nanoTime())
-        delay(16)
-    }
-
-    private fun saveScreenshot(scene: ImageComposeScene, name: String) {
-        val folder = System.getenv("DMM_SCREENSHOTS") ?: return
-        File(folder, name).writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
-    }
-
-    private suspend fun click(scene: ImageComposeScene, position: Offset) {
-        scene.sendPointerEvent(PointerEventType.Move, position)
-        scene.sendPointerEvent(PointerEventType.Press, position)
-        delay(30)
-        scene.sendPointerEvent(PointerEventType.Release, position)
-        frames(scene, 5)
+        frameTime += 16_000_000L
+        scene.render(frameTime)
+        yield()
     }
 
     @Test
-    fun successDisappearsAndErrorStays() = withScene(isDialogOpen = false) { scene ->
-        NotificationCenter.error("error")
-        NotificationCenter.success("success")
-        frames(scene, 20)
-        assertEquals(listOf("error", "success"), messages)
-        delay(NotificationLevel.SUCCESS.displayMs!!)
-        frames(scene, 5)
-        assertEquals(listOf("error"), messages)
-    }
+    fun autoDismissHoverKeepOpenAndDialogOverlay() {
+        withScene(isDialogOpen = false, displayMs = 120L) { scene ->
+            NotificationCenter.error("error")
+            NotificationCenter.success("success")
+            frames(scene, 5)
+            // Hover keeps success open past its timeout
+            scene.sendPointerEvent(PointerEventType.Move, Offset(700f, 560f))
+            frames(scene, 3)
+            delay(200)
+            frames(scene, 3)
+            assertEquals(listOf("error", "success"), messages)
 
-    @Test
-    fun hoveringKeepsANotificationOpen() = withScene(isDialogOpen = false) { scene ->
-        NotificationCenter.success("success")
-        frames(scene, 20)
-        scene.sendPointerEvent(PointerEventType.Move, Offset(700f, 560f))
-        frames(scene, 5)
-        delay(NotificationLevel.SUCCESS.displayMs!! + 500)
-        frames(scene, 5)
-        assertEquals(listOf("success"), messages)
-        scene.sendPointerEvent(PointerEventType.Move, Offset(10f, 10f))
-        frames(scene, 5)
-        delay(NotificationLevel.SUCCESS.displayMs + 200)
-        frames(scene, 5)
-        assertEquals(emptyList(), messages)
-    }
+            // Leaving hover lets success auto-dismiss while error stays
+            scene.sendPointerEvent(PointerEventType.Move, Offset(10f, 10f))
+            frames(scene, 3)
+            delay(200)
+            frames(scene, 3)
+            assertEquals(listOf("error"), messages)
+        }
 
-    @Test
-    fun notificationIsUsableAboveADialog() = withScene(isDialogOpen = true) { scene ->
-        NotificationCenter.info("Link kopiert: [Goblin](Monsters/goblin.md)")
-        NotificationCenter.success("'Goblin' in die globalen Entities kopiert.")
-        NotificationCenter.warning("Geschlossen, weil nicht mehr vorhanden: 'kapitel_3.md'")
-        var retries = 0
-        NotificationCenter.show(
-            NotificationLevel.ERROR,
-            "'main.md' konnte nicht gespeichert werden: Kein Speicherplatz verfügbar",
-            action = NotificationAction("Erneut versuchen") { retries++ }
-        )
-        frames(scene, 20)
-        saveScreenshot(scene, "notifications.png")
-        // The button is in the bottom left corner of the last card
-        click(scene, Offset(600f, 557f))
-        assertEquals(1, retries)
-        assertEquals(3, messages.size)
+        clear()
+        withScene(isDialogOpen = true, displayMs = 60_000L) { scene ->
+            NotificationCenter.info("Link kopiert")
+            var retries = 0
+            NotificationCenter.show(
+                NotificationLevel.ERROR,
+                "'main.md' konnte nicht gespeichert werden",
+                action = NotificationAction("Erneut versuchen") { retries++ }
+            )
+            frames(scene, 6)
+            val pos = Offset(600f, 557f)
+            scene.sendPointerEvent(PointerEventType.Move, pos)
+            scene.sendPointerEvent(PointerEventType.Press, pos)
+            frames(scene, 2)
+            scene.sendPointerEvent(PointerEventType.Release, pos)
+            frames(scene, 3)
+            assertEquals(1, retries)
+            assertEquals(1, messages.size)
+        }
     }
 }

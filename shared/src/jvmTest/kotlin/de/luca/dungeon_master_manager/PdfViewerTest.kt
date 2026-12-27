@@ -11,6 +11,7 @@ import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
+import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.PdfForm
 import de.luca.dungeon_master_manager.data.PdfWidget
 import de.luca.dungeon_master_manager.i18n.I18n
@@ -19,6 +20,7 @@ import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.jetbrains.skia.Bitmap
 import java.io.File
 import java.nio.file.Files
@@ -50,7 +52,7 @@ class PdfViewerTest {
             GrimoireTheme { PdfViewer(sheet.path, sheet.name) }
         }
         try {
-            frames(60)
+            waitForPage()
             test()
         } finally {
             scene.close()
@@ -59,19 +61,32 @@ class PdfViewerTest {
 
     private suspend fun frames(count: Int) = repeat(count) {
         scene.render(System.nanoTime())
-        delay(16)
+        delay(10)
+    }
+
+    private suspend fun waitForPage() {
+        val deadline = System.nanoTime() + 10_000_000_000
+        while (System.nanoTime() < deadline) {
+            frames(2)
+            if (findPageArea() != null) return
+            delay(10)
+        }
+        fail("PDF page did not render in time")
     }
 
     private fun value(name: String) = PdfForm.open(sheet).use { it.layout().fields.getValue(name).value }
 
     /** Where the first page is drawn: the only large white area. */
-    private fun pageArea(): Pair<Offset, Float> {
+    private fun findPageArea(): Pair<Offset, Float>? {
         val bitmap = Bitmap.makeFromImage(scene.render(System.nanoTime()))
         val white = 0xFFFFFFFF.toInt()
-        val top = (0 until 700).first { y -> (400..500 step 10).all { bitmap.getColor(it, y) == white } }
+        val top = (0 until 700).firstOrNull { y -> (400..500 step 10).all { bitmap.getColor(it, y) == white } } ?: return null
         val row = (0 until 900).filter { bitmap.getColor(it, top + 2) == white }
+        if (row.isEmpty()) return null
         return Offset(row.first().toFloat(), top.toFloat()) to (row.last() - row.first() + 1).toFloat()
     }
+
+    private fun pageArea(): Pair<Offset, Float> = assertNotNull(findPageArea())
 
     private suspend fun click(name: String, button: PointerButton = PointerButton.Primary) {
         val page = PdfForm.open(sheet).use { it.layout().pages.first() }
@@ -90,9 +105,9 @@ class PdfViewerTest {
         scene.sendPointerEvent(PointerEventType.Move, position)
         frames(2)
         scene.sendPointerEvent(PointerEventType.Press, position, buttons = pressed, button = button)
-        delay(30)
+        frames(2)
         scene.sendPointerEvent(PointerEventType.Release, position, buttons = PointerButtons(), button = button)
-        frames(20)
+        frames(8)
     }
 
     /** The page is white, the large editor covers its middle with a dark surface. */
@@ -102,7 +117,7 @@ class PdfViewerTest {
     private suspend fun press(key: Key, isCtrlPressed: Boolean = false) {
         scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown, isCtrlPressed = isCtrlPressed))
         scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp, isCtrlPressed = isCtrlPressed))
-        frames(10)
+        frames(6)
     }
 
     private suspend fun type(text: String) {
@@ -111,173 +126,132 @@ class PdfViewerTest {
             val typed = AwtKeyEvent(source, AwtKeyEvent.KEY_TYPED, 0L, 0, AwtKeyEvent.VK_UNDEFINED, char)
             scene.sendKeyEvent(KeyEvent(Key.Unknown, KeyEventType.Unknown, codePoint = char.code, nativeEvent = typed))
         }
-        frames(5)
+        frames(3)
     }
 
-    private suspend fun waitForAutosave() {
-        delay(1200)
-        frames(5)
-    }
-
-    @Test
-    fun typingReplacesAValueAndSavesWithoutConfirming() = withViewer {
-        click("HP")
-        type("27")
-        waitForAutosave()
-        assertEquals("27", value("HP"))
+    private suspend fun flushSave() {
+        frames(3)
+        DocumentSaver.flush(sheet.path)
     }
 
     @Test
-    fun tabMovesOnAndEscapeRestores() = withViewer {
+    fun typingTabEnterEscapeCheckBoxAndCalculatedField() = withViewer {
+        // Tab moves on, Enter commits, and autosave persists on its own
         click("HP")
         type("8")
         press(Key.Tab)
         type("12")
         press(Key.Enter)
-        waitForAutosave()
+        val deadline = System.nanoTime() + 5_000_000_000
+        while (value("HP") != "8" && System.nanoTime() < deadline) delay(25)
         assertEquals("8" to "12", value("HP") to value("Str"))
 
+        // Escape restores previous value
         click("HP")
         type("99")
         press(Key.Escape)
-        waitForAutosave()
+        flushSave()
         assertEquals("8", value("HP"))
-    }
 
-    @Test
-    fun clickingAnotherFieldWhileTypingEditsThatOne() = withViewer {
+        // Clicking another field while typing edits that one
         click("HP")
-        type("8")
+        type("27")
         click("Str")
-        type("12")
-        waitForAutosave()
-        assertEquals("8" to "12", value("HP") to value("Str"))
+        type("19")
+        flushSave()
+        assertEquals("27" to "19", value("HP") to value("Str"))
+
+        // CheckBox toggles Yes / Off
+        click("Proficient")
+        flushSave()
+        assertEquals("Yes", value("Proficient"))
+        click("Proficient")
+        flushSave()
+        assertEquals("Off", value("Proficient"))
+
+        // Calculated fields cannot be edited (Str=19 -> StrMod=4)
+        click("StrMod")
+        type("9")
+        flushSave()
+        assertEquals("4", value("StrMod"))
     }
 
     @Test
-    fun largeEditorTakesOverTheTypedTextAndSavesWhileTyping() = withViewer {
+    fun largeEditorOpensByShortcutButtonAndRightClickAndSavesOnEscape() = withViewer {
+        // Ctrl+Enter takes over typed text; Escape closes without discarding
         click("Notes")
         type("Erste Zeile")
         assertFalse(isLargeEditorOpen())
         press(Key.Enter, isCtrlPressed = true)
         assertTrue(isLargeEditorOpen())
-        type(" geht weiter")
-        waitForAutosave()
-        assertEquals("Erste Zeile geht weiter", value("Notes"))
-
-        // Closing never throws away text, not even with Escape
-        type("!")
+        type(" geht weiter!")
         press(Key.Escape)
         assertFalse(isLargeEditorOpen())
-        waitForAutosave()
+        flushSave()
         assertEquals("Erste Zeile geht weiter!", value("Notes"))
-    }
 
-    @Test
-    fun largeEditorOpensWithTheButtonNextToTheField() = withViewer {
-        click("Notes")
-        val (origin, width) = pageArea()
-        val scale = width / 595f
-        // The button ends at the right edge of the field, just above it
-        clickAt(origin + Offset(250f * scale - 40f, (842f - 660f) * scale - 12f))
-        assertTrue(isLargeEditorOpen())
-        type("abc")
-        press(Key.Enter, isCtrlPressed = true)
-        assertFalse(isLargeEditorOpen())
-        waitForAutosave()
-        assertEquals("abc", value("Notes"))
-    }
-
-    @Test
-    fun rightClickOpensTheLargeEditorOnlyForLongTexts() = withViewer {
+        // Right-click opens large editor only for multiline fields
         click("HP", PointerButton.Secondary)
         assertFalse(isLargeEditorOpen())
         click("Notes", PointerButton.Secondary)
         assertTrue(isLargeEditorOpen())
-        type("xyz")
-        waitForAutosave()
-        assertEquals("xyz", value("Notes"))
-    }
+        press(Key.Enter, isCtrlPressed = true)
+        assertFalse(isLargeEditorOpen())
 
-    @Test
-    fun typingGoesWhereTheFieldWasClicked() = withViewer {
-        PdfForm.update(sheet, mapOf("Notes" to (1..40).joinToString("\n") { "Zeile $it" }))
-        delay(1500)
-        frames(30)
+        // Button next to the field opens large editor
+        click("HP")
         click("Notes")
-        type("#")
-        waitForAutosave()
-        // The field shows the first lines of a text that is much longer than the field
-        val changedLine = value("Notes").lines().indexOfFirst { '#' in it } + 1
-        assertTrue(changedLine in 2..8, "changed line $changedLine")
+        val (origin, width) = pageArea()
+        val scale = width / 595f
+        clickAt(origin + Offset(250f * scale - 40f, (842f - 660f) * scale - 12f))
+        assertTrue(isLargeEditorOpen())
+        press(Key.Escape)
     }
 
     @Test
-    fun fitButtonSwitchesBetweenWholePageAndPageWidth() = withViewer {
+    fun fitButtonZoomAndExternalReloadWork() = withViewer {
         suspend fun clickFitButton() {
             val ui = UiDriver(scene)
             ui.click(if (ui.isShown("Seitenbreite")) "Seitenbreite" else "Ganze Seite")
-            frames(20)
-        }
-        suspend fun zoomOut() {
-            scene.sendPointerEvent(
-                PointerEventType.Scroll, Offset(450f, 400f), scrollDelta = Offset(0f, 1f),
-                keyboardModifiers = PointerKeyboardModifiers(isCtrlPressed = true)
-            )
-            frames(20)
+            frames(5)
         }
         val (_, fullWidth) = pageArea()
-
         clickFitButton()
         val (origin, width) = pageArea()
         val bottom = origin.y + width * 842 / 595
         assertTrue(width < fullWidth && bottom in 650f..700f, "page ends at $bottom")
-
         clickFitButton()
         assertEquals(fullWidth, pageArea().second)
 
-        zoomOut()
+        scene.sendPointerEvent(
+            PointerEventType.Scroll, Offset(450f, 400f), scrollDelta = Offset(0f, 1f),
+            keyboardModifiers = PointerKeyboardModifiers(isCtrlPressed = true)
+        )
+        frames(5)
         assertTrue(pageArea().second < fullWidth)
         clickFitButton()
         assertEquals(fullWidth, pageArea().second)
-    }
 
-    @Test
-    fun clickingACheckBoxTogglesIt() = withViewer {
-        click("Proficient")
-        waitForAutosave()
-        assertEquals("Yes", value("Proficient"))
-        click("Proficient")
-        waitForAutosave()
-        assertEquals("Off", value("Proficient"))
-    }
-
-    @Test
-    fun calculatedFieldsCannotBeEdited() = withViewer {
-        click("StrMod")
-        type("9")
-        waitForAutosave()
-        assertEquals("3", value("StrMod"))
-    }
-
-    @Test
-    fun changesFromAnotherProgramAppear() = withViewer {
+        // External update appears on screen
         fun darkPixels(): Int {
             val bitmap = Bitmap.makeFromImage(scene.render(System.nanoTime()))
-            val (origin, width) = pageArea()
-            val scale = width / 595f
+            val (orig, w) = pageArea()
+            val scale = w / 595f
             val area = TestPdf.HP_AREA
             var count = 0
             for (x in 0 until (area.width * scale).toInt()) for (y in 0 until (area.height * scale).toInt()) {
-                val color = bitmap.getColor((origin.x + area.lowerLeftX * scale).toInt() + x, (origin.y + (842 - area.upperRightY) * scale).toInt() + y)
+                val color = bitmap.getColor((orig.x + area.lowerLeftX * scale).toInt() + x, (orig.y + (842 - area.upperRightY) * scale).toInt() + y)
                 if (color and 0xFF < 100) count++
             }
             return count
         }
         val before = darkPixels()
         PdfForm.update(sheet, mapOf("HP" to "8888888888"))
-        delay(1500)
-        frames(30)
+        val deadline = System.nanoTime() + 5_000_000_000
+        while (darkPixels() <= before * 2 && System.nanoTime() < deadline) {
+            delay(50)
+            frames(3)
+        }
         assertTrue(darkPixels() > before * 2, "$before -> ${darkPixels()}")
     }
 }

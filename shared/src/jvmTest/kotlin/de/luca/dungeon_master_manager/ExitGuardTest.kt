@@ -13,7 +13,7 @@ import de.luca.dungeon_master_manager.ui.components.ExitGuard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import org.jetbrains.skia.EncodedImageFormat
+import kotlinx.coroutines.yield
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.*
@@ -25,6 +25,7 @@ class ExitGuardTest {
     private lateinit var guard: ExitGuard
     private lateinit var scene: ImageComposeScene
     private var exits = 0
+    private var frameTime = System.nanoTime()
 
     @BeforeTest
     fun setUp() {
@@ -41,7 +42,6 @@ class ExitGuardTest {
         dir.deleteRecursively()
     }
 
-    /** The saver is shared by all tests, and some leave edits of deleted folders behind. */
     private fun forgetPendingEdits() = runBlocking { DocumentSaver.replaceOnDisk(System.getProperty("java.io.tmpdir")) {} }
 
     private fun withDialog(test: suspend () -> Unit) = runBlocking<Unit>(Dispatchers.Main) {
@@ -50,27 +50,36 @@ class ExitGuardTest {
             Box(Modifier.fillMaxSize()) { ExitDialog(guard) }
         }
         try {
-            frames()
+            frames(4)
             test()
         } finally {
             scene.close()
         }
     }
 
-    private suspend fun frames() = repeat(25) {
-        scene.render(System.nanoTime())
-        delay(16)
+    private suspend fun frames(count: Int = 4) = repeat(count) {
+        frameTime += 16_000_000L
+        scene.render(frameTime)
+        delay(4)
+    }
+
+    private suspend fun waitUntil(condition: () -> Boolean) {
+        val deadline = System.nanoTime() + 5_000_000_000
+        while (!condition() && System.nanoTime() < deadline) {
+            frames(2)
+            delay(5)
+        }
+        assertTrue(condition())
     }
 
     private suspend fun click(position: Offset) {
         scene.sendPointerEvent(PointerEventType.Move, position)
         scene.sendPointerEvent(PointerEventType.Press, position)
-        frames()
+        frames(2)
         scene.sendPointerEvent(PointerEventType.Release, position)
-        frames()
+        frames(3)
     }
 
-    /** A file where the folder should be makes saving impossible, for any user. */
     private fun blockSaving() {
         note.parentFile.deleteRecursively()
         note.parentFile.writeText("")
@@ -82,61 +91,49 @@ class ExitGuardTest {
     }
 
     @Test
-    fun closesAtOnceWhenEverythingCanBeSaved() = withDialog {
+    fun closesAtOnceWhenCleanAndHandlesCancelRetryAndCloseAnywayWhenBlocked() = withDialog {
+        // Clean exit flushes and calls onExit once even on duplicate request
         DocumentSaver.schedule(note.path, "text")
         guard.requestExit()
         guard.requestExit()
-        frames()
-        assertEquals(1, exits)
+        waitUntil { exits == 1 }
         assertEquals("text", note.readText())
-    }
 
-    @Test
-    fun staysOpenUntilRetrySucceeds() = withDialog {
+        // Blocked save opens dialog: Cancel keeps edit, Retry succeeds once unblocked, Close anyway exits
+        exits = 0
         blockSaving()
-        DocumentSaver.schedule(note.path, "text")
+        DocumentSaver.schedule(note.path, "updated")
         guard.requestExit()
-        frames()
-        System.getenv("DMM_SCREENSHOTS")?.let {
-            File(it, "exit.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
-        }
+        waitUntil { guard.unsaved.size == 1 }
         assertEquals(0, exits)
-        assertEquals(note.path, guard.unsaved.single().path)
 
-        click(RETRY)
+        val ui = UiDriver(scene)
+        ui.click("Abbrechen")
+        waitUntil { guard.unsaved.isEmpty() }
         assertEquals(0, exits)
-        assertEquals(1, guard.unsaved.size)
+        assertEquals("updated", DocumentSaver.read(note.path))
+
+        guard.requestExit()
+        waitUntil { guard.unsaved.size == 1 }
+        ui.click("Erneut versuchen")
+        frames(4)
+        assertEquals(0, exits)
 
         allowSaving()
-        click(RETRY)
-        assertEquals(1, exits)
-        assertEquals("text", note.readText())
-    }
+        ui.click("Erneut versuchen")
+        waitUntil { exits == 1 && note.exists() }
+        assertEquals("updated", note.readText())
 
-    @Test
-    fun cancelKeepsTheAppAndTheEdit() = withDialog {
+        exits = 0
         blockSaving()
-        DocumentSaver.schedule(note.path, "text")
+        DocumentSaver.schedule(note.path, "discardable")
         guard.requestExit()
-        frames()
-        click(CANCEL)
-        assertEquals(0, exits)
-        assertTrue(guard.unsaved.isEmpty())
-        assertEquals("text", DocumentSaver.read(note.path))
-    }
-
-    @Test
-    fun userCanCloseAnyway() = withDialog {
-        blockSaving()
-        DocumentSaver.schedule(note.path, "text")
-        guard.requestExit()
-        frames()
-        click(CLOSE_ANYWAY)
-        assertEquals(1, exits)
+        waitUntil { guard.unsaved.size == 1 }
+        ui.click("Trotzdem schließen")
+        waitUntil { exits == 1 }
     }
 
     private companion object {
-        // Centers of the buttons in a 900 x 600 window
         val CANCEL = Offset(303f, 373f)
         val RETRY = Offset(440f, 373f)
         val CLOSE_ANYWAY = Offset(618f, 373f)

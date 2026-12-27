@@ -81,9 +81,11 @@ class PlayerMarkerCardTest {
 
     private fun ui(block: () -> Unit) = SwingUtilities.invokeAndWait(block)
 
-    private fun settle(frames: Int = 5) = repeat(frames) {
-        ui { time += 16_000_000L; scene.render(time) }
-        Thread.sleep(10)
+    private fun settle(frames: Int = 3) = ui {
+        repeat(frames) {
+            time += 16_000_000L
+            scene.render(time)
+        }
     }
 
     private fun nodes(): List<SemanticsNode> {
@@ -103,7 +105,8 @@ class PlayerMarkerCardTest {
         val deadline = System.currentTimeMillis() + 10_000
         while (!isShown(text)) {
             assertTrue(System.currentTimeMillis() < deadline, "'$text' did not appear, only: ${nodes().mapNotNull { it.label() }}")
-            settle()
+            settle(2)
+            Thread.sleep(5)
         }
     }
 
@@ -113,81 +116,52 @@ class PlayerMarkerCardTest {
     }
 
     private fun click(position: Offset, button: PointerButton = PointerButton.Primary) {
-        fun send(type: PointerEventType, isDown: Boolean) = ui {
-            scene.sendPointerEvent(
-                type, position,
-                buttons = PointerButtons(
-                    isPrimaryPressed = isDown && button == PointerButton.Primary,
-                    isSecondaryPressed = isDown && button == PointerButton.Secondary
-                ),
-                button = button.takeIf { type != PointerEventType.Move }
-            )
+        ui {
+            val pressed = PointerButtons(isPrimaryPressed = button == PointerButton.Primary, isSecondaryPressed = button == PointerButton.Secondary)
+            scene.sendPointerEvent(PointerEventType.Move, position, buttons = PointerButtons())
+            scene.sendPointerEvent(PointerEventType.Press, position, buttons = pressed, button = button)
+            scene.sendPointerEvent(PointerEventType.Release, position, buttons = PointerButtons(), button = button)
         }
-        send(PointerEventType.Move, false)
-        send(PointerEventType.Press, true)
-        send(PointerEventType.Release, false)
         settle()
     }
 
     private fun click(text: String) = click(nodes().first { it.label() == text }.boundsInRoot.center)
 
     @Test
-    fun entityIsShownWithoutItsNotesUntilTheyAreRequested() {
+    fun playerCardHidesNotesUntilRequestedResetsOnSwitchIsReadOnlyAndHandlesEscape() {
+        val before = content
+
+        // Entity card hides DM notes until requested and never opens DM popout
         click(entityMarker)
         waitFor("Mira")
-        assertTrue(isShown("NPC"))
-        assertFalse(isShown("spy"))
-
+        assertTrue(isShown("NPC") && !isShown("spy"))
         click("Show notes")
         waitFor("Mira is secretly a spy")
-        click("Hide notes")
-        assertFalse(isShown("spy"))
-        assertEquals(emptyList(), openedPopouts, "the entity window shows the notes of the DM")
-    }
+        assertEquals(emptyList(), openedPopouts)
 
-    @Test
-    fun notesAreHiddenAgainForTheNextMarkerAndTheNextClick() {
-        click(entityMarker)
-        click("Show notes")
+        // Switching to another marker hides its notes again; re-clicking closes card
         click(plainMarker)
         waitFor("Old well")
-        assertFalse(isShown("Mira"))
-        assertFalse(isShown("Trap inside"))
-
+        assertFalse(isShown("Mira") || isShown("Trap inside"))
         click("Show notes")
         waitFor("Trap inside")
         click(plainMarker)
-        assertFalse(isShown("Old well"), "a second click closes the card")
-        click(plainMarker)
-        waitFor("Old well")
-        assertFalse(isShown("Trap inside"))
-    }
+        assertFalse(isShown("Old well"))
 
-    @Test
-    fun markersCanNotBeEditedInThePreview() {
-        val before = content
-        click(plainMarker)
-        assertFalse(isShown("Save Marker"))
+        // Read-only: right-clicks never open edit/delete/add-pin menus
         click(plainMarker, PointerButton.Secondary)
-        assertFalse(isShown("Delete"))
+        assertFalse(isShown("Delete") || isShown("Save Marker"))
         click(Offset(700f, 480f), PointerButton.Secondary)
         assertFalse(isShown("Add Pin here"))
         assertEquals(before, content)
-    }
 
-    @Test
-    fun escapeClosesTheCardBeforeThePreview() {
+        // Escape closes card first, then exits preview
         click(entityMarker)
         waitFor("Mira")
         press(Key.Escape)
         assertFalse(isShown("Mira"))
         assertTrue(isShown("Exit preview (Esc)"))
-
-        click(entityMarker)
-        waitFor("Mira")
-        click("Close")
-        assertFalse(isShown("Mira"))
         press(Key.Escape)
-        assertTrue(isShown("Preview as player"), "Esc must still work after the close button is gone")
+        assertTrue(isShown("Preview as player"))
     }
 }

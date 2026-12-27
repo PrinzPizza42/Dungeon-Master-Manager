@@ -49,7 +49,7 @@ private val hosts = mutableStateListOf<Any>()
  * Every window has a host, but only the one that was focused last shows them.
  */
 @Composable
-fun NotificationHost() {
+fun NotificationHost(displayMsOf: (NotificationLevel) -> Long? = { it.displayMs }) {
     val host = remember { Any() }
     val isWindowFocused = LocalWindowInfo.current.isWindowFocused
     DisposableEffect(host) {
@@ -72,7 +72,7 @@ fun NotificationHost() {
         key(notification.id) {
             // Leaves time to read and to reach the buttons
             LaunchedEffect(isHovered) {
-                val displayMs = notification.level.displayMs
+                val displayMs = displayMsOf(notification.level)
                 if (displayMs != null && !isHovered) {
                     delay(displayMs)
                     NotificationCenter.dismiss(notification.id)

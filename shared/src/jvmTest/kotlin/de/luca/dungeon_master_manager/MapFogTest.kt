@@ -108,7 +108,7 @@ class MapFogTest {
         }
         try {
             // Resources load asynchronously
-            repeat(20) { scene.render(it * 16_000_000L); Thread.sleep(20) }
+            repeat(6) { scene.render(it * 16_000_000L); Thread.sleep(10) }
             return Bitmap.makeFromImage(scene.render(400_000_000L))
         } finally {
             scene.close()
@@ -250,9 +250,8 @@ class MapFogTest {
             MapViewer(project.path, content, { content = it }, {})
         }
         var time = 0L
-        fun settle() = repeat(5) {
-            ui { time += 16_000_000L; scene.render(time) }
-            Thread.sleep(10)
+        fun settle() = ui {
+            repeat(3) { time += 16_000_000L; scene.render(time) }
         }
         fun press(key: Key, isShift: Boolean = false) {
             ui { scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown, isCtrlPressed = true, isShiftPressed = isShift)) }
