@@ -86,11 +86,18 @@ class EntityViewModel(private val projectPath: String?, private val viewModel: P
     }
 
     fun addEntity(isGlobal: Boolean, name: String, type: String, color: String?, notesFilePath: String?, imageFilePath: String? = null, combat: CombatValues? = null) {
+        addEntityReturningId(isGlobal, name, type, color, notesFilePath, imageFilePath, combat)
+    }
+
+    /** Generates the entity ID up front, schedules insertion in the background, and returns the ID immediately. */
+    fun addEntityReturningId(isGlobal: Boolean, name: String, type: String, color: String?, notesFilePath: String?, imageFilePath: String? = null, combat: CombatValues? = null): String {
+        val id = UUID.randomUUID().toString()
         launchWrite(strings.entities.notCreated(name)) {
             val db = if (isGlobal) DatabaseHelper.globalDatabase else DatabaseHelper.getProjectDatabase(projectPath!!)
-            db.entityQueries.insertEntity(UUID.randomUUID().toString(), name, type, color, notesFilePath, imageFilePath, null, combat?.maxHp, combat?.armorClass)
+            db.entityQueries.insertEntity(id, name, type, color, notesFilePath, imageFilePath, null, combat?.maxHp, combat?.armorClass)
             viewModel?.loadEntityColors()
         }
+        return id
     }
 
     /** Keeps the values for fights if [combat] is null. */

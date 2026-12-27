@@ -107,39 +107,14 @@ fun ContentArea(
                 ) { _ ->
                     when {
                         FileExtensions.isMarkdown(activeTab.extension) -> key(activeTab.filePath) {
-                            val encounters = remember(projectPath) {
-                                if (projectPath.isNotBlank()) PreparedEncounters.of(projectPath) else null
-                            }
-                            val finished = remember(projectPath) {
-                                if (projectPath.isNotBlank()) FinishedFights.of(projectPath) else null
-                            }
-                            LaunchedEffect(encounters) { encounters?.load() }
-                            LaunchedEffect(finished) { finished?.load() }
-
-                            val encounterList = encounters?.all.orEmpty()
-                            val finishedMap = finished?.all.orEmpty()
-                            val fightLinks = remember(encounterList, finishedMap) {
-                                val encounterIds = encounterList.mapTo(HashSet()) { it.id }
-                                val activeLinks = encounterList.map { it.toLinkEntity() to it.id }
-                                val deletedFinishedLinks = finishedMap.values
-                                    .filter { it.encounterId !in encounterIds }
-                                    .sortedBy { it.name.lowercase() }
-                                    .map { it.toLinkEntity() to it.encounterId }
-                                activeLinks + deletedFinishedLinks
-                            }
-                            val editorEntities = remember(entities, fightLinks) {
-                                entities + fightLinks.map { it.first }
-                            }
-                            val fightIdByLinkName = remember(fightLinks) {
-                                fightLinks.associate { (entity, fightId) -> entity.name to fightId }
-                            }
+                            val linkable = de.luca.dungeon_master_manager.ui.components.rememberLinkableEntities(projectPath, entities)
 
                             MarkdownEditor(
                                 content = fileContent ?: "",
                                 onContentChange = onContentChange,
                                 modifier = Modifier.fillMaxSize(),
                                 onOpenEntityPopout = { name ->
-                                    val fightId = fightIdByLinkName[name]
+                                    val fightId = linkable.fightIdByName[name]
                                     if (fightId != null) {
                                         onOpenFight(FightRequest(fightId))
                                     } else {
@@ -148,7 +123,7 @@ fun ContentArea(
                                 },
                                 onOpenImageInTab = onOpenImageInTab,
                                 projectPath = projectPath,
-                                entities = editorEntities,
+                                entities = linkable.all,
                                 onSave = onSave
                             )
                         }

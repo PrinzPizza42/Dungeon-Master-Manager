@@ -730,10 +730,11 @@ fun CreateEntityDialog(
     isGlobal: Boolean,
     viewModel: EntityViewModel,
     initialEntity: Entity? = null,
+    initialName: String = "",
     onDismiss: () -> Unit,
     onCreate: (name: String, type: String, color: String, notesPath: String, imagePath: String?, combat: CombatValues) -> Unit
 ) {
-    var name by remember { mutableStateOf(initialEntity?.name ?: "") }
+    var name by remember { mutableStateOf(initialEntity?.name ?: initialName) }
     var type by remember { mutableStateOf(initialEntity?.type ?: "NPC") }
     var color by remember { mutableStateOf(initialEntity?.color ?: Color.Red.value.toString()) }
     var notesPath by remember { mutableStateOf(initialEntity?.notesFilePath ?: "") }
