@@ -1,5 +1,8 @@
 package de.luca.dungeon_master_manager.data
 
+import de.luca.dungeon_master_manager.data.compendium.ItemRecord
+import de.luca.dungeon_master_manager.data.compendium.SpellRecord
+import de.luca.dungeon_master_manager.data.compendium.toRecord
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.map.NoteTextSegment
 import de.luca.dungeon_master_manager.ui.map.parseNoteTextSegments
@@ -16,6 +19,8 @@ enum class SearchItemType {
     MAP_MARKER,
     MAP_NOTE,
     PDF_TEXT,
+    SPELL,
+    ITEM,
     COMMAND,
     CREATE_NOTE
 }
@@ -39,6 +44,8 @@ data class SearchResultItem(
     val entityId: String? = null,
     val entityType: String? = null,
     val entityColor: String? = null,
+    val spellId: String? = null,
+    val itemId: String? = null,
     val markerId: String? = null,
     val noteId: String? = null,
     val mapX: Float? = null,
@@ -101,6 +108,8 @@ class UniversalSearchService(
     private var cachedProjectFiles: List<CachedFile>? = null
     private var cachedGlobalFiles: List<CachedFile>? = null
     private var cachedEntities: List<Pair<Entity, SearchScope>>? = null
+    private var cachedSpells: List<Pair<SpellRecord, SearchScope>>? = null
+    private var cachedItems: List<Pair<ItemRecord, SearchScope>>? = null
     private var lastCacheTime: Long = 0L
 
     private val cacheTtlMs = 4000L // 4 seconds TTL
@@ -115,6 +124,8 @@ class UniversalSearchService(
         cachedProjectFiles = null
         cachedGlobalFiles = null
         cachedEntities = null
+        cachedSpells = null
+        cachedItems = null
         lastCacheTime = 0L
     }
 
@@ -161,6 +172,22 @@ class UniversalSearchService(
             }
         } catch (_: Exception) {}
         cachedEntities = entityList
+
+        // 4. Index SQLite Spells & Items
+        val spellList = mutableListOf<Pair<SpellRecord, SearchScope>>()
+        val itemList = mutableListOf<Pair<ItemRecord, SearchScope>>()
+        try {
+            val globalDb = DatabaseHelper.globalDatabase
+            globalDb.spellQueries.selectAll().executeAsList().forEach { spellList.add(it.toRecord() to SearchScope.GLOBAL) }
+            globalDb.itemQueries.selectAll().executeAsList().forEach { itemList.add(it.toRecord() to SearchScope.GLOBAL) }
+        } catch (_: Exception) {}
+        try {
+            val projDb = DatabaseHelper.getProjectDatabase(projectPath)
+            projDb.spellQueries.selectAll().executeAsList().forEach { spellList.add(it.toRecord() to SearchScope.PROJECT) }
+            projDb.itemQueries.selectAll().executeAsList().forEach { itemList.add(it.toRecord() to SearchScope.PROJECT) }
+        } catch (_: Exception) {}
+        cachedSpells = spellList
+        cachedItems = itemList
 
         if (projectPath.isNotBlank()) {
             PreparedEncounters.of(projectPath).load()
@@ -322,6 +349,14 @@ class UniversalSearchService(
                     cleanQuery = queryAfter,
                     typeFilter = SearchItemType.ENTITY
                 )
+                "s", "spell", "zauber" -> return ParsedPrefix(
+                    cleanQuery = queryAfter,
+                    typeFilter = SearchItemType.SPELL
+                )
+                "i", "item" -> return ParsedPrefix(
+                    cleanQuery = queryAfter,
+                    typeFilter = SearchItemType.ITEM
+                )
                 "p", "proj", "project" -> return ParsedPrefix(
                     cleanQuery = queryAfter,
                     scopeFilter = SearchScope.PROJECT
@@ -354,6 +389,8 @@ class UniversalSearchService(
         val projectFiles = cachedProjectFiles ?: emptyList()
         val globalFiles = cachedGlobalFiles ?: emptyList()
         val entities = cachedEntities ?: emptyList()
+        val spells = cachedSpells ?: emptyList()
+        val items = cachedItems ?: emptyList()
 
         // 2. Empty query: Recent / Active files
         if (parsed.cleanQuery.isEmpty() && parsed.typeFilter == null && parsed.extensionFilter == null) {
@@ -610,6 +647,64 @@ class UniversalSearchService(
             }
         }
 
+        // 5b. Search Spells
+        if (parsed.typeFilter == null || parsed.typeFilter == SearchItemType.SPELL) {
+            for ((spell, scope) in spells) {
+                if (activeScopeFilter != null && scope != activeScopeFilter) continue
+                val match = if (query.isEmpty() && parsed.typeFilter == SearchItemType.SPELL) {
+                    FuzzyMatchResult(100.0, emptyList())
+                } else {
+                    FuzzyMatcher.match(query, spell.name)
+                }
+                if (match != null) {
+                    val scopeLabel = if (scope == SearchScope.PROJECT) strings.common.project else strings.common.global
+                    val sub = "$scopeLabel › ${strings.spells.levelLabel(spell.level)} · ${strings.spells.schoolName(spell.school)}"
+                    results.add(
+                        SearchResultItem(
+                            id = "spell::${scope.name}::${spell.id}",
+                            type = SearchItemType.SPELL,
+                            title = spell.name,
+                            subtitle = sub,
+                            scope = scope,
+                            spellId = spell.id,
+                            matchedIndices = match.matchedIndices,
+                            previewSnippet = spell.description.take(220).ifBlank { null },
+                            score = match.score * 1.02,
+                        )
+                    )
+                }
+            }
+        }
+
+        // 5c. Search Items
+        if (parsed.typeFilter == null || parsed.typeFilter == SearchItemType.ITEM) {
+            for ((item, scope) in items) {
+                if (activeScopeFilter != null && scope != activeScopeFilter) continue
+                val match = if (query.isEmpty() && parsed.typeFilter == SearchItemType.ITEM) {
+                    FuzzyMatchResult(100.0, emptyList())
+                } else {
+                    FuzzyMatcher.match(query, item.name)
+                }
+                if (match != null) {
+                    val scopeLabel = if (scope == SearchScope.PROJECT) strings.common.project else strings.common.global
+                    val sub = "$scopeLabel › ${strings.items.categoryName(item.category)} · ${strings.items.rarityName(item.rarity)}"
+                    results.add(
+                        SearchResultItem(
+                            id = "item::${scope.name}::${item.id}",
+                            type = SearchItemType.ITEM,
+                            title = item.name,
+                            subtitle = sub,
+                            scope = scope,
+                            itemId = item.id,
+                            matchedIndices = match.matchedIndices,
+                            previewSnippet = item.description.take(220).ifBlank { null },
+                            score = match.score * 1.02,
+                        )
+                    )
+                }
+            }
+        }
+
         // 5. Sort by score descending
         val sorted = results.sortedByDescending { it.score }
 
@@ -713,6 +808,8 @@ class UniversalSearchService(
             "cmd_new_map" to strings.finder.commandNewMap,
             "cmd_start_fight" to strings.finder.commandStartFight,
             "cmd_open_explorer" to strings.finder.commandFileManager,
+            "cmd_open_spells" to strings.finder.commandOpenSpells,
+            "cmd_open_items" to strings.finder.commandOpenItems,
             "cmd_open_settings" to strings.finder.commandSettings,
             "cmd_toggle_battery" to strings.finder.commandBatterySaver
         )

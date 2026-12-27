@@ -67,6 +67,8 @@ fun FileSearchOverlay(
     onOpenMapMarker: (mapFilePath: String, markerId: String) -> Unit = { _, _ -> },
     onOpenMapNote: (mapFilePath: String, noteId: String, x: Float, y: Float) -> Unit = { _, _, _, _ -> },
     onOpenPdf: (PdfTarget) -> Unit = {},
+    onOpenSpell: (SpellPopoutRequest) -> Unit = {},
+    onOpenItem: (ItemPopoutRequest) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
@@ -176,6 +178,30 @@ fun FileSearchOverlay(
                     onOpenPdf(it)
                     onClose()
                 }
+            }
+            SearchItemType.SPELL -> {
+                val id = item.spellId ?: return
+                onOpenSpell(
+                    SpellPopoutRequest(
+                        spellId = id,
+                        spellName = item.title,
+                        isGlobal = item.scope == SearchScope.GLOBAL,
+                        projectPath = "",
+                    )
+                )
+                onClose()
+            }
+            SearchItemType.ITEM -> {
+                val id = item.itemId ?: return
+                onOpenItem(
+                    ItemPopoutRequest(
+                        itemId = id,
+                        itemName = item.title,
+                        isGlobal = item.scope == SearchScope.GLOBAL,
+                        projectPath = "",
+                    )
+                )
+                onClose()
             }
         }
     }
@@ -544,6 +570,8 @@ fun FileSearchOverlay(
                             SearchItemType.MAP_NOTE -> strings.finder.zoomToNote
                             SearchItemType.HEADING -> strings.finder.jumpToHeading
                             SearchItemType.PDF_TEXT -> strings.finder.openAtPlace
+                            SearchItemType.SPELL -> strings.finder.openSpell
+                            SearchItemType.ITEM -> strings.finder.openItem
                             else -> strings.finder.openInTab
                         }
                         ActionBadgeButton(
@@ -906,6 +934,8 @@ private fun SearchItemLeadingIcon(
                 SearchItemType.MAP_MARKER -> "📍"
                 SearchItemType.MAP_NOTE -> "🗒️"
                 SearchItemType.PDF_TEXT -> "📕"
+                SearchItemType.SPELL -> "✦"
+                SearchItemType.ITEM -> "🛡"
                 SearchItemType.ENTITY -> "👤"
                 SearchItemType.FILE -> {
                     when {

@@ -522,6 +522,8 @@ interface SearchStrings {
     val noResults: String
     val createNote: String
     val openEntity: String
+    val openSpell: String
+    val openItem: String
     val execute: String
     val zoomToMarker: String
     val jumpToHeading: String
@@ -563,6 +565,8 @@ interface SearchStrings {
     val commandFileManager: LabeledText
     val commandSettings: LabeledText
     val commandBatterySaver: LabeledText
+    val commandOpenSpells: LabeledText
+    val commandOpenItems: LabeledText
 }
 
 interface FightStrings {

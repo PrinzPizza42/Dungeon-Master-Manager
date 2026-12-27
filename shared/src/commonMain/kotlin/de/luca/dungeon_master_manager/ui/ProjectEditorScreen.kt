@@ -619,6 +619,12 @@ fun ProjectEditorScreen(
                     viewModel.openMapAtNote(mapPath, noteId, x, y)
                 },
                 onOpenPdf = { viewModel.openPdfAt(it) },
+                onOpenSpell = { req ->
+                    onOpenSpellPopout(req.copy(projectPath = viewModel.project.path))
+                },
+                onOpenItem = { req ->
+                    onOpenItemPopout(req.copy(projectPath = viewModel.project.path))
+                },
                 onPopOutFile = { node -> viewModel.openAsWindow(node) },
                 onExecuteCommand = { cmdId ->
                     when (cmdId) {
@@ -628,6 +634,8 @@ fun ProjectEditorScreen(
                             openWithSystem(File(viewModel.project.path))
                         }
                         "cmd_start_fight" -> fightRequest = FightRequest()
+                        "cmd_open_spells" -> showSpellDialog = true
+                        "cmd_open_items" -> showItemDialog = true
                         "cmd_open_settings" -> { showSettingsDialog = true }
                         "cmd_toggle_battery" -> {
                             coroutineScope.launch {

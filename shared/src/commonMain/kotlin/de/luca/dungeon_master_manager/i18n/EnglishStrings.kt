@@ -501,6 +501,8 @@ object EnglishStrings : Strings {
         override val noResults = "No results found"
         override val createNote = "Create note"
         override val openEntity = "Open entity"
+        override val openSpell = "Open spell"
+        override val openItem = "Open item"
         override val execute = "Execute"
         override val zoomToMarker = "Zoom to marker"
         override val jumpToHeading = "Jump to heading"
@@ -542,6 +544,8 @@ object EnglishStrings : Strings {
         override val commandFileManager = LabeledText("Show project in file manager", "Opens OS file explorer")
         override val commandSettings = LabeledText("Open settings", "Opens Grimoire settings window")
         override val commandBatterySaver = LabeledText("Toggle Battery Saver / Performance mode", "Toggles animations and atmospheric effects")
+        override val commandOpenSpells = LabeledText("Open Spells", "Opens the Spell Compendium")
+        override val commandOpenItems = LabeledText("Open Items", "Opens the Item Compendium")
     }
 
     override val fight = object : FightStrings {

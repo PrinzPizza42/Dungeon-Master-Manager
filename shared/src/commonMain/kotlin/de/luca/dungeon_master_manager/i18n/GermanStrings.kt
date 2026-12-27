@@ -513,6 +513,8 @@ object GermanStrings : Strings {
         override val noResults = "Keine Treffer gefunden"
         override val createNote = "Notiz erstellen"
         override val openEntity = "Entity öffnen"
+        override val openSpell = "Zauber öffnen"
+        override val openItem = "Item öffnen"
         override val execute = "Ausführen"
         override val zoomToMarker = "Zum Marker springen"
         override val jumpToHeading = "Zur Überschrift"
@@ -554,6 +556,8 @@ object GermanStrings : Strings {
         override val commandFileManager = LabeledText("Projekt im Dateimanager anzeigen", "Öffnet den Dateimanager des Systems")
         override val commandSettings = LabeledText("Einstellungen öffnen", "Öffnet die Einstellungen der App")
         override val commandBatterySaver = LabeledText("Energiespar- / Leistungsmodus umschalten", "Schaltet Animationen und Atmosphäre-Effekte um")
+        override val commandOpenSpells = LabeledText("Zauber öffnen", "Öffnet das Zauber-Kompendium")
+        override val commandOpenItems = LabeledText("Items öffnen", "Öffnet das Item-Kompendium")
     }
 
     override val fight = object : FightStrings {
