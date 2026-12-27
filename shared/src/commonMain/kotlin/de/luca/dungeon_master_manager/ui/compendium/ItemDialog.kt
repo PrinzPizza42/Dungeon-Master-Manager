@@ -944,7 +944,7 @@ fun ItemDetailCard(
                 DetailActionButton(strings.common.openAsWindow, onPopout)
             }
             if (onCreateEntity != null) {
-                DetailActionButton("+ Entity", onCreateEntity)
+                DetailActionButton(cs.createAsEntity, onCreateEntity)
             }
             TextButton(onClick = onDelete) {
                 Text(strings.common.delete, color = GrimoireColors.CrimsonError, fontSize = 12.sp)

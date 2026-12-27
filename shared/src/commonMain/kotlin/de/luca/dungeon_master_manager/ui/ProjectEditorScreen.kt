@@ -699,6 +699,17 @@ fun ProjectEditorScreen(
                     )
                 )
             },
+            onCreateEntityFromItem = { entry ->
+                coroutineScope.launch {
+                    de.luca.dungeon_master_manager.data.compendium.createEntityFromItem(
+                        item = entry.item,
+                        projectPath = viewModel.project.path,
+                        entityViewModel = entityViewModel,
+                        strings = strings,
+                    )
+                    viewModel.loadFileTree()
+                }
+            },
         )
     }
 
