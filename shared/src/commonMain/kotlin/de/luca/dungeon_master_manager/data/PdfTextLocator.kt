@@ -303,27 +303,57 @@ private fun findSpanRects(
     fieldValue: String,
     link: PdfFieldEntityLink
 ): List<PdfTextRect> {
-    // Compare whitespace-collapsed positions when appearance stream strips newlines
-    val targetText = if (link.start in 0..fieldValue.length && link.end in link.start..fieldValue.length) {
-        fieldValue.substring(link.start, link.end)
-    } else {
-        link.label
-    }
+    if (link.start < 0 || link.end <= link.start || link.end > fieldValue.length) return emptyList()
+    val targetText = fieldValue.substring(link.start, link.end)
     if (targetText.isEmpty()) return emptyList()
 
-    val exactIndex = if (
-        link.start in 0 until extractedText.length &&
-        extractedText.startsWith(targetText, link.start)
-    ) {
-        link.start
-    } else {
-        extractedText.indexOf(targetText)
+    // Map exact character offsets via non-whitespace glyph indices so newlines and
+    // wrapped-line space stripping in PDF appearance streams never shift links onto
+    // earlier prefix matches like "Test" inside "Test2" or "TestPC".
+    val targetNonWsCount = targetText.count { !it.isWhitespace() }
+    if (targetNonWsCount > 0) {
+        val nonWsBefore = (0 until link.start).count { !fieldValue[it].isWhitespace() }
+        val nonWsIndices = mutableListOf<Int>()
+        for (i in extractedText.indices) {
+            if (!extractedText[i].isWhitespace()) nonWsIndices.add(i)
+        }
+        if (nonWsBefore + targetNonWsCount <= nonWsIndices.size) {
+            val firstIdx = nonWsIndices[nonWsBefore]
+            val lastIdx = nonWsIndices[nonWsBefore + targetNonWsCount - 1]
+            val extractedNonWs = nonWsIndices.subList(nonWsBefore, nonWsBefore + targetNonWsCount)
+                .joinToString("") { extractedText[it].toString() }
+            val expectedNonWs = targetText.filterNot { it.isWhitespace() }
+            if (extractedNonWs == expectedNonWs) {
+                val rawRects = glyphRects.subList(firstIdx, (lastIdx + 1).coerceAtMost(glyphRects.size)).filterNotNull()
+                return groupRectsByLine(rawRects)
+            }
+        }
     }
 
+    // Fallback when appearance stream text differs from fieldValue: match exact offset first,
+    // otherwise require whole-word boundaries so "Test" never matches inside "Test2" or "TestPC".
+    val exactIndex = when {
+        link.start in 0 until extractedText.length && extractedText.startsWith(targetText, link.start) -> link.start
+        else -> findWholeWordIndex(extractedText, targetText)
+    }
     if (exactIndex < 0) return emptyList()
     val end = (exactIndex + targetText.length).coerceAtMost(glyphRects.size)
     val rawRects = glyphRects.subList(exactIndex, end).filterNotNull()
     return groupRectsByLine(rawRects)
+}
+
+private fun findWholeWordIndex(text: String, target: String): Int {
+    var searchFrom = 0
+    while (searchFrom <= text.length - target.length) {
+        val idx = text.indexOf(target, searchFrom)
+        if (idx < 0) return -1
+        val end = idx + target.length
+        val leftOk = idx == 0 || !text[idx - 1].isLetterOrDigit()
+        val rightOk = end == text.length || !text[end].isLetterOrDigit()
+        if (leftOk && rightOk) return idx
+        searchFrom = idx + 1
+    }
+    return -1
 }
 
 private fun groupRectsByLine(rects: List<PdfTextRect>): List<PdfTextRect> {

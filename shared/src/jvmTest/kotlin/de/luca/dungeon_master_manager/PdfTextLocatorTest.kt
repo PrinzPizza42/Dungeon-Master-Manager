@@ -85,4 +85,42 @@ class PdfTextLocatorTest {
             assertTrue(hits.all { it.isAutomatic && it.rects.isNotEmpty() })
         }
     }
+
+    @Test
+    fun multilineFieldDistinguishesPrefixOverlappingLinks() {
+        val file = temp.newFile("prefix.pdf")
+        TestPdf.writeSheet(file)
+
+        val text = "Intro line\nBonus action Test2\nTestPC Test Test Place"
+        fun linkFor(occurrence: String, id: String, startFrom: Int = 0): PdfFieldEntityLink {
+            val idx = text.indexOf(occurrence, startFrom)
+            return PdfFieldEntityLink(idx, idx + occurrence.length, id, occurrence)
+        }
+
+        val test2 = linkFor("Test2", "e-test2")
+        val testPc = linkFor("TestPC", "e-testpc")
+        val testExact = linkFor("Test ", "e-test", testPc.end).let { it.copy(end = it.end - 1, label = "Test") }
+        val testPlace = linkFor("Test Place", "e-testplace")
+
+        PdfForm.update(
+            file,
+            values = mapOf("Notes" to text),
+            links = mapOf("Notes" to listOf(test2, testPc, testExact, testPlace))
+        )
+
+        PdfForm.open(file).use { form ->
+            val hits = form.layout().pages[0].linkHits.associateBy { it.entityId }
+            val rTest2 = hits.getValue("e-test2").rects.single()
+            val rTestPc = hits.getValue("e-testpc").rects.single()
+            val rTest = hits.getValue("e-test").rects.single()
+            val rTestPlace = hits.getValue("e-testplace").rects.single()
+
+            // Test must sit strictly to the right of TestPC on the same line, never on Test2
+            assertTrue(rTest.left > rTestPc.right, "Expected Test (${rTest.left}) right of TestPC (${rTestPc.right})")
+            assertTrue(rTest.right < rTestPlace.left, "Expected Test (${rTest.right}) left of Test Place (${rTestPlace.left})")
+            assertTrue(!rTest.overlaps(rTest2), "Expected Test not to overlap Test2")
+            assertTrue(!rTest.overlaps(rTestPc), "Expected Test not to overlap TestPC")
+            assertTrue(!rTest.overlaps(rTestPlace), "Expected Test not to overlap Test Place")
+        }
+    }
 }
