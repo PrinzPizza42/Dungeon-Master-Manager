@@ -5,6 +5,7 @@ import de.luca.dungeon_master_manager.data.DatabaseHelper
 import de.luca.dungeon_master_manager.i18n.I18n
 import de.luca.dungeon_master_manager.ui.compendium.SpellManagerDialog
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -17,12 +18,20 @@ class SpellMenuTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
+    private lateinit var previousLanguage: String
+
     @Before
     fun setUp() {
+        previousLanguage = I18n.language.code
         I18n.use("de")
         runBlocking {
             AppSettingsRepository.setSpellViewMode(AppSettingsRepository.COMPENDIUM_VIEW_SPLIT)
         }
+    }
+
+    @After
+    fun tearDown() {
+        I18n.use(previousLanguage)
     }
 
     @Test

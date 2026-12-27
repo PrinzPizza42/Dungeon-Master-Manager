@@ -21,6 +21,7 @@ class CompendiumSearchIntegrationTest {
 
     @Test
     fun universalSearchFindsSpellsItemsAndCommands() = runBlocking {
+        val prevLang = I18n.language.code
         I18n.use("de")
         val projectDir = tempFolder.newFolder("search-compendium-proj")
         try {
@@ -43,6 +44,7 @@ class CompendiumSearchIntegrationTest {
             val cmdResults = service.search("> Zauber")
             assertTrue(cmdResults.any { it.type == SearchItemType.COMMAND && it.commandActionId == "cmd_open_spells" })
         } finally {
+            I18n.use(prevLang)
             DatabaseHelper.closeProjectDatabase(projectDir.absolutePath)
         }
     }

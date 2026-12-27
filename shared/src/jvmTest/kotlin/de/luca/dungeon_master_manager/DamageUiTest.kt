@@ -12,6 +12,7 @@ import de.luca.dungeon_master_manager.i18n.I18n
 import de.luca.dungeon_master_manager.ui.compendium.DamagePills
 import de.luca.dungeon_master_manager.ui.compendium.DamageProfileEditor
 import org.junit.Assert.assertEquals
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -19,9 +20,17 @@ import kotlin.random.Random
 
 class DamageUiTest {
 
+    private lateinit var previousLanguage: String
+
     @Before
     fun setUp() {
+        previousLanguage = I18n.language.code
         I18n.use("en")
+    }
+
+    @After
+    fun tearDown() {
+        I18n.use(previousLanguage)
     }
 
     @Test
