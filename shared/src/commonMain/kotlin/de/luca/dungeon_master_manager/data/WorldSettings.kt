@@ -1,11 +1,17 @@
 package de.luca.dungeon_master_manager.data
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import de.luca.dungeon_master_manager.data.compendium.CurrencyAmount
 import de.luca.dungeon_master_manager.data.compendium.DamageType
 import de.luca.dungeon_master_manager.data.compendium.ItemCategory
+import de.luca.dungeon_master_manager.data.compendium.ItemCost
 import de.luca.dungeon_master_manager.data.compendium.ItemRarity
 import de.luca.dungeon_master_manager.data.compendium.SpellSchool
 import kotlinx.serialization.Serializable
+import java.text.NumberFormat
+import java.util.Locale
+import kotlin.math.floor
+import kotlin.math.round
 
 @Serializable
 data class DamageTypeDef(
@@ -94,6 +100,8 @@ data class WorldSettings(
     val itemCategories: List<ItemCategoryDef> = WorldPresets.defaultDndItemCategories(),
     val itemRarities: List<ItemRarityDef> = WorldPresets.defaultDndItemRarities(),
     val currencies: List<CurrencyDef> = WorldPresets.defaultDndCurrencies(),
+    val defaultCurrencyId: String? = null,
+    val normalizeCurrencyDisplay: Boolean = false,
     val weaponProperties: List<String> = WorldPresets.defaultDndWeaponProperties(),
     val entityTypes: List<EntityTypeDef> = WorldPresets.defaultDndEntityTypes(),
 ) {
@@ -102,6 +110,77 @@ data class WorldSettings(
 
     fun currencyLabel(currencyId: String): String =
         currencies.firstOrNull { it.id.equals(currencyId, ignoreCase = true) }?.shortLabel ?: currencyId
+
+    fun resolvedDefaultCurrencyId(): String {
+        defaultCurrencyId?.let { id ->
+            currencies.firstOrNull { it.id.equals(id, ignoreCase = true) }?.let { return it.id }
+        }
+        currencies.firstOrNull { it.id.equals("GP", ignoreCase = true) }?.let { return it.id }
+        return currencies.firstOrNull()?.id ?: "GP"
+    }
+
+    fun convertCurrency(amount: Double, fromId: String, toId: String): Double {
+        val fromMult = currencyMultiplier(fromId).coerceAtLeast(0.0001)
+        val toMult = currencyMultiplier(toId).coerceAtLeast(0.0001)
+        return amount * fromMult / toMult
+    }
+
+    fun formatConversionChain(locale: Locale = Locale.GERMAN): String {
+        val sorted = currencies
+            .filter { it.baseUnitMultiplier > 0.0 }
+            .sortedByDescending { it.baseUnitMultiplier }
+        if (sorted.isEmpty()) return ""
+        val nf = NumberFormat.getNumberInstance(locale).apply {
+            isGroupingUsed = true
+            minimumFractionDigits = 0
+            maximumFractionDigits = 2
+        }
+        val topMult = sorted.first().baseUnitMultiplier
+        return sorted.joinToString(" = ") { cur ->
+            val ratio = topMult / cur.baseUnitMultiplier.coerceAtLeast(0.0001)
+            val rounded = round(ratio * 100.0) / 100.0
+            val numStr = if (rounded % 1.0 == 0.0) nf.format(rounded.toLong()) else nf.format(rounded)
+            "$numStr ${cur.shortLabel}"
+        }
+    }
+
+    fun normalizeCost(cost: ItemCost): ItemCost {
+        if (cost.isEmpty || currencies.isEmpty()) return cost
+        val sorted = currencies
+            .filter { it.baseUnitMultiplier > 0.0 }
+            .sortedByDescending { it.baseUnitMultiplier }
+        if (sorted.isEmpty()) return cost
+
+        var remaining = cost.totalBaseUnits(::currencyMultiplier)
+        if (remaining <= 0.0) return cost
+
+        val result = mutableListOf<CurrencyAmount>()
+        for (i in sorted.indices) {
+            val cur = sorted[i]
+            val mult = cur.baseUnitMultiplier.coerceAtLeast(0.0001)
+            val isSmallest = i == sorted.lastIndex
+            if (!isSmallest) {
+                val whole = floor((remaining / mult) + 1e-9).toLong()
+                if (whole > 0L) {
+                    result.add(CurrencyAmount(whole.toDouble(), cur.id))
+                    remaining -= whole * mult
+                }
+            } else {
+                val units = remaining / mult
+                if (units > 1e-6) {
+                    val value = if (cur.allowDecimals) {
+                        round(units * 100.0) / 100.0
+                    } else {
+                        round(units)
+                    }
+                    if (value > 0.0) {
+                        result.add(CurrencyAmount(value, cur.id))
+                    }
+                }
+            }
+        }
+        return if (result.isEmpty()) cost else ItemCost(result)
+    }
 
     fun activeDamageTypes(): List<DamageTypeDef> = damageTypes.filter { it.enabled }
     fun activeSchools(): List<SpellSchoolDef> = spellSystem.schools.filter { it.enabled }
@@ -264,5 +343,34 @@ object WorldPresets {
         "D&D 5e" to ::dnd5e,
         "Cyberpunk / Sci-Fi" to ::cyberpunk,
         "Eigenes / Custom" to ::customBlank,
+    )
+}
+
+object CurrencyPresets {
+    val DND_5E: List<CurrencyDef> = WorldPresets.defaultDndCurrencies()
+
+    val DECIMAL_FANTASY: List<CurrencyDef> = listOf(
+        CurrencyDef("CP", "Kupfer", "KM", baseUnitMultiplier = 1.0),
+        CurrencyDef("SP", "Silber", "SM", baseUnitMultiplier = 100.0),
+        CurrencyDef("GP", "Gold", "GM", baseUnitMultiplier = 10000.0),
+        CurrencyDef("PP", "Platin", "PM", baseUnitMultiplier = 1000000.0),
+    )
+
+    val DSA: List<CurrencyDef> = listOf(
+        CurrencyDef("KR", "Kreuzer", "K", baseUnitMultiplier = 1.0),
+        CurrencyDef("HL", "Heller", "H", baseUnitMultiplier = 10.0),
+        CurrencyDef("ST", "Silbertaler", "S", baseUnitMultiplier = 100.0),
+        CurrencyDef("DU", "Dukaten", "D", baseUnitMultiplier = 1000.0),
+    )
+
+    val SINGLE_EURODOLLAR: List<CurrencyDef> = listOf(
+        CurrencyDef("EDDIE", "Eurodollar", "€$", baseUnitMultiplier = 1.0, allowDecimals = true),
+    )
+
+    val ALL: List<Pair<String, List<CurrencyDef>>> = listOf(
+        "D&D 5e (KM/SM/EM/GM/PM)" to DND_5E,
+        "Dezimal-Fantasy (100:1)" to DECIMAL_FANTASY,
+        "DSA (Dukaten/Silber/Heller/Kreuzer)" to DSA,
+        "Einzelwährung (€$ / Credits)" to SINGLE_EURODOLLAR,
     )
 }

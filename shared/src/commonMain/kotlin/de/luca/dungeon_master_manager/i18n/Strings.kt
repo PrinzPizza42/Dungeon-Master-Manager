@@ -47,6 +47,7 @@ interface WorldStrings {
     val preset: String
     val saveAsPreset: String
     val tabGeneral: String
+    val tabCurrencies: String
     val tabDamageTypes: String
     val tabSpells: String
     val tabItems: String
@@ -61,7 +62,27 @@ interface WorldStrings {
     val addNameHint: String
     val spellMenuLabel: String
     val currencies: String
+    val currencyPresets: String
+    val currencyName: String
+    val currencyShort: String
+    val currencyBase: String
+    val currencyDefault: String
+    val currencyAllowDecimals: String
+    val currencyModeRelative: String
+    val currencyModeDirect: String
+    val currencyFactor: String
+    val addCurrency: String
+    val conversionChain: String
+    val conversionCalculator: String
+    val autoNormalizeCosts: String
+    val autoNormalizeCostsHint: String
     val itemCategories: String
+    val itemRarities: String
+    val weaponProperties: String
+    val zeroLevelLabel: String
+    val defaultClasses: String
+    val hasWeaponStats: String
+    val hasArmorStats: String
 }
 
 interface CommonStrings {

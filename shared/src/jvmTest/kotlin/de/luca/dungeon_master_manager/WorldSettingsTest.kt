@@ -87,4 +87,34 @@ class WorldSettingsTest {
         val deepBlue = de.luca.dungeon_master_manager.ui.theme.CampaignAccentPalette.fromColor(parseHexColor("#1A1A40")!!)
         assertEquals(androidx.compose.ui.graphics.Color.White, deepBlue.onPrimary)
     }
+
+    @Test
+    fun currencyConversionChainAndNormalizationWork() {
+        val dnd = WorldPresets.dnd5e()
+        assertEquals("GP", dnd.resolvedDefaultCurrencyId())
+        assertEquals(100.0, dnd.convertCurrency(1.0, "GP", "CP"), 0.0001)
+        assertEquals(10.0, dnd.convertCurrency(1.0, "GP", "SP"), 0.0001)
+        assertEquals(0.1, dnd.convertCurrency(1.0, "GP", "PP"), 0.0001)
+
+        val chainDe = dnd.formatConversionChain(java.util.Locale.GERMAN)
+        assertTrue("Expected 1 PM in chain: $chainDe", chainDe.startsWith("1 PM = 10 GM"))
+        assertTrue("Expected 1.000 KM in chain: $chainDe", chainDe.endsWith("1.000 KM"))
+
+        val cost150Cp = de.luca.dungeon_master_manager.data.compendium.ItemCost(
+            listOf(de.luca.dungeon_master_manager.data.compendium.CurrencyAmount(150.0, "CP"))
+        )
+        val normalized = dnd.normalizeCost(cost150Cp)
+        assertEquals(2, normalized.entries.size)
+        assertEquals("GP", normalized.entries[0].currencyId)
+        assertEquals(1.0, normalized.entries[0].amount, 0.0001)
+        assertEquals("EP", normalized.entries[1].currencyId)
+        assertEquals(1.0, normalized.entries[1].amount, 0.0001)
+
+        // Backward-compatible JSON without defaultCurrencyId / normalizeCurrencyDisplay
+        val oldJson = """{"presetId":"dnd5e","weightUnit":"lb","distanceUnit":"m"}"""
+        val loaded = json.decodeFromString<WorldSettings>(oldJson)
+        assertEquals(null, loaded.defaultCurrencyId)
+        assertEquals(false, loaded.normalizeCurrencyDisplay)
+        assertEquals("GP", loaded.resolvedDefaultCurrencyId())
+    }
 }

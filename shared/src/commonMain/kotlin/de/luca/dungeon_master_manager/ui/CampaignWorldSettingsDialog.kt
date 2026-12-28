@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
 
 private enum class WorldSettingsTab {
     GENERAL,
+    CURRENCIES,
     DAMAGE_TYPES,
     SPELLS,
     ITEMS,
@@ -167,6 +168,7 @@ fun CampaignWorldSettingsDialog(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
                         WorldSettingsTab.GENERAL to ws.tabGeneral,
+                        WorldSettingsTab.CURRENCIES to ws.tabCurrencies,
                         WorldSettingsTab.DAMAGE_TYPES to ws.tabDamageTypes,
                         WorldSettingsTab.SPELLS to ws.tabSpells,
                         WorldSettingsTab.ITEMS to ws.tabItems,
@@ -278,6 +280,14 @@ fun CampaignWorldSettingsDialog(
                                         Text(label, color = GrimoireColors.ParchmentLight, fontSize = 13.sp)
                                     }
                                 }
+                            }
+
+                            WorldSettingsTab.CURRENCIES -> {
+                                CurrenciesAndUnitsTab(
+                                    draft = draft,
+                                    onDraftChange = { draft = it },
+                                    fieldColors = fieldColors,
+                                )
                             }
 
                             WorldSettingsTab.DAMAGE_TYPES -> {
@@ -446,21 +456,6 @@ fun CampaignWorldSettingsDialog(
                             }
 
                             WorldSettingsTab.ITEMS -> {
-                                Text(ws.currencies, color = LocalCampaignAccent.current.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                draft.currencies.forEachIndexed { idx, cur ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(GrimoireColors.SurfaceCard, RoundedCornerShape(6.dp))
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Text("${cur.name} (${cur.shortLabel})", color = GrimoireColors.ParchmentLight, modifier = Modifier.weight(1f))
-                                        Text("×${cur.baseUnitMultiplier}", color = GrimoireColors.ParchmentDim, fontSize = 11.sp)
-                                    }
-                                }
-                                GrimoireDivider()
                                 Text(ws.itemCategories, color = LocalCampaignAccent.current.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 draft.itemCategories.forEachIndexed { idx, cat ->
                                     Row(
@@ -610,6 +605,499 @@ private fun WorldTabChip(label: String, selected: Boolean, onClick: () -> Unit) 
             color = if (selected) accent.onContainer else GrimoireColors.ParchmentMuted,
             fontSize = 12.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CurrenciesAndUnitsTab(
+    draft: WorldSettings,
+    onDraftChange: (WorldSettings) -> Unit,
+    fieldColors: TextFieldColors,
+) {
+    val ws = strings.world
+    val accent = LocalCampaignAccent.current
+    var relativeMode by remember { mutableStateOf(true) }
+    var presetMenuOpen by remember { mutableStateOf(false) }
+
+    // Header row: presets + conversion input mode toggle
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(ws.currencies, color = accent.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Spacer(Modifier.weight(1f))
+
+        WorldTabChip(ws.currencyModeRelative, relativeMode) { relativeMode = true }
+        WorldTabChip(ws.currencyModeDirect, !relativeMode) { relativeMode = false }
+
+        Box {
+            OutlinedButton(
+                onClick = { presetMenuOpen = true },
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = GrimoireColors.ParchmentLight,
+                    disabledContentColor = GrimoireColors.ParchmentDim,
+                ),
+                border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text("${ws.currencyPresets} ▾", color = GrimoireColors.ParchmentLight, fontSize = 12.sp)
+            }
+            DropdownMenu(
+                expanded = presetMenuOpen,
+                onDismissRequest = { presetMenuOpen = false },
+                modifier = Modifier.background(GrimoireColors.SurfaceCard),
+            ) {
+                CurrencyPresets.ALL.forEach { (label, list) ->
+                    DropdownMenuItem(
+                        text = { Text(label, color = GrimoireColors.ParchmentLight) },
+                        onClick = {
+                            onDraftChange(
+                                draft.copy(
+                                    currencies = list,
+                                    defaultCurrencyId = list.firstOrNull { it.id == "GP" }?.id ?: list.firstOrNull()?.id,
+                                )
+                            )
+                            presetMenuOpen = false
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    val resolvedDefaultId = draft.resolvedDefaultCurrencyId()
+    val baseId = draft.currencies.minByOrNull { kotlin.math.abs(it.baseUnitMultiplier - 1.0) }?.id
+
+    // Editable currency list
+    draft.currencies.forEachIndexed { idx, cur ->
+        val isBase = cur.id == baseId
+        val isDefault = cur.id.equals(resolvedDefaultId, ignoreCase = true)
+        val prevCur = if (idx > 0) draft.currencies[idx - 1] else null
+
+        val displayedFactor = remember(cur.baseUnitMultiplier, prevCur?.baseUnitMultiplier, relativeMode) {
+            val raw = if (relativeMode && prevCur != null) {
+                cur.baseUnitMultiplier / prevCur.baseUnitMultiplier.coerceAtLeast(0.0001)
+            } else {
+                cur.baseUnitMultiplier
+            }
+            if (raw % 1.0 == 0.0) raw.toLong().toString() else "%.4f".format(java.util.Locale.US, raw).trimEnd('0').trimEnd('.')
+        }
+        var factorText by remember(cur.id, relativeMode, displayedFactor) { mutableStateOf(displayedFactor) }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(GrimoireColors.SurfaceCard, RoundedCornerShape(6.dp))
+                .border(1.dp, if (isDefault) accent.border else GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(6.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                // Reorder up/down
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    Text(
+                        text = "↑",
+                        color = if (idx > 0) GrimoireColors.ParchmentMuted else GrimoireColors.ParchmentDim.copy(alpha = 0.4f),
+                        fontSize = 11.sp,
+                        modifier = Modifier
+                            .clickable(enabled = idx > 0) {
+                                val next = draft.currencies.toMutableList()
+                                val item = next.removeAt(idx)
+                                next.add(idx - 1, item)
+                                onDraftChange(draft.copy(currencies = next))
+                            }
+                            .padding(horizontal = 4.dp),
+                    )
+                    Text(
+                        text = "↓",
+                        color = if (idx < draft.currencies.lastIndex) GrimoireColors.ParchmentMuted else GrimoireColors.ParchmentDim.copy(alpha = 0.4f),
+                        fontSize = 11.sp,
+                        modifier = Modifier
+                            .clickable(enabled = idx < draft.currencies.lastIndex) {
+                                val next = draft.currencies.toMutableList()
+                                val item = next.removeAt(idx)
+                                next.add(idx + 1, item)
+                                onDraftChange(draft.copy(currencies = next))
+                            }
+                            .padding(horizontal = 4.dp),
+                    )
+                }
+
+                // Base (1x) radio
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable {
+                        val factor = cur.baseUnitMultiplier.coerceAtLeast(0.0001)
+                        val normalized = draft.currencies.map { c ->
+                            c.copy(baseUnitMultiplier = (c.baseUnitMultiplier / factor).coerceAtLeast(0.0001))
+                        }
+                        onDraftChange(draft.copy(currencies = normalized))
+                    },
+                ) {
+                    RadioButton(
+                        selected = isBase,
+                        onClick = {
+                            val factor = cur.baseUnitMultiplier.coerceAtLeast(0.0001)
+                            val normalized = draft.currencies.map { c ->
+                                c.copy(baseUnitMultiplier = (c.baseUnitMultiplier / factor).coerceAtLeast(0.0001))
+                            }
+                            onDraftChange(draft.copy(currencies = normalized))
+                        },
+                        colors = RadioButtonDefaults.colors(
+                            selectedColor = accent.primary,
+                            unselectedColor = GrimoireColors.BorderBronze,
+                        ),
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(ws.currencyBase, color = if (isBase) accent.bright else GrimoireColors.ParchmentDim, fontSize = 10.sp)
+                }
+
+                // Name
+                OutlinedTextField(
+                    value = cur.name,
+                    onValueChange = { v ->
+                        val next = draft.currencies.toMutableList()
+                        next[idx] = cur.copy(name = v)
+                        onDraftChange(draft.copy(currencies = next))
+                    },
+                    label = { Text(ws.currencyName, fontSize = 10.sp) },
+                    singleLine = true,
+                    colors = fieldColors,
+                    modifier = Modifier.weight(1.2f),
+                )
+
+                // Short label
+                OutlinedTextField(
+                    value = cur.shortLabel,
+                    onValueChange = { v ->
+                        val next = draft.currencies.toMutableList()
+                        next[idx] = cur.copy(shortLabel = v.take(6))
+                        onDraftChange(draft.copy(currencies = next))
+                    },
+                    label = { Text(ws.currencyShort, fontSize = 10.sp) },
+                    singleLine = true,
+                    colors = fieldColors,
+                    modifier = Modifier.width(86.dp),
+                )
+
+                // Conversion factor
+                if (relativeMode && prevCur != null) {
+                    Text("1 ${cur.shortLabel} =", color = GrimoireColors.ParchmentMuted, fontSize = 11.sp)
+                    OutlinedTextField(
+                        value = factorText,
+                        onValueChange = { raw ->
+                            factorText = raw
+                            val parsed = raw.replace(',', '.').toDoubleOrNull()
+                            if (parsed != null && parsed >= 0.0001) {
+                                val next = draft.currencies.toMutableList()
+                                next[idx] = cur.copy(
+                                    baseUnitMultiplier = (prevCur.baseUnitMultiplier * parsed).coerceAtLeast(0.0001)
+                                )
+                                onDraftChange(draft.copy(currencies = next))
+                            }
+                        },
+                        singleLine = true,
+                        colors = fieldColors,
+                        modifier = Modifier.width(82.dp),
+                    )
+                    Text(prevCur.shortLabel, color = GrimoireColors.ParchmentMuted, fontSize = 11.sp)
+                } else {
+                    OutlinedTextField(
+                        value = factorText,
+                        onValueChange = { raw ->
+                            factorText = raw
+                            val parsed = raw.replace(',', '.').toDoubleOrNull()
+                            if (parsed != null && parsed >= 0.0001) {
+                                val next = draft.currencies.toMutableList()
+                                next[idx] = cur.copy(baseUnitMultiplier = parsed)
+                                onDraftChange(draft.copy(currencies = next))
+                            }
+                        },
+                        label = { Text("×", fontSize = 10.sp) },
+                        singleLine = true,
+                        colors = fieldColors,
+                        modifier = Modifier.width(92.dp),
+                    )
+                }
+
+                // Default currency star
+                TextButton(
+                    onClick = { onDraftChange(draft.copy(defaultCurrencyId = cur.id)) },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = if (isDefault) accent.bright else GrimoireColors.ParchmentDim,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = if (isDefault) "★" else "☆",
+                        color = if (isDefault) accent.bright else GrimoireColors.ParchmentDim,
+                        fontSize = 15.sp,
+                    )
+                }
+
+                // Delete (guarded >= 1)
+                TextButton(
+                    enabled = draft.currencies.size > 1,
+                    onClick = {
+                        val next = draft.currencies.toMutableList().also { it.removeAt(idx) }
+                        val nextDefault = if (draft.defaultCurrencyId == cur.id) next.firstOrNull()?.id else draft.defaultCurrencyId
+                        onDraftChange(draft.copy(currencies = next, defaultCurrencyId = nextDefault))
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = GrimoireColors.CrimsonError,
+                        disabledContentColor = GrimoireColors.ParchmentDim.copy(alpha = 0.4f),
+                    ),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        "×",
+                        color = if (draft.currencies.size > 1) GrimoireColors.CrimsonError else GrimoireColors.ParchmentDim.copy(alpha = 0.4f),
+                    )
+                }
+            }
+
+            // Secondary compact row: decimals toggle + default badge
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(start = 26.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable {
+                        val next = draft.currencies.toMutableList()
+                        next[idx] = cur.copy(allowDecimals = !cur.allowDecimals)
+                        onDraftChange(draft.copy(currencies = next))
+                    },
+                ) {
+                    Checkbox(
+                        checked = cur.allowDecimals,
+                        onCheckedChange = { checked ->
+                            val next = draft.currencies.toMutableList()
+                            next[idx] = cur.copy(allowDecimals = checked)
+                            onDraftChange(draft.copy(currencies = next))
+                        },
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = accent.primary,
+                            uncheckedColor = GrimoireColors.BorderBronze,
+                            checkmarkColor = accent.onPrimary,
+                        ),
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(ws.currencyAllowDecimals, color = GrimoireColors.ParchmentMuted, fontSize = 11.sp)
+                }
+                if (isDefault) {
+                    Text("★ ${ws.currencyDefault}", color = accent.bright, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+
+    // Add new currency row
+    var newCurName by remember { mutableStateOf("") }
+    var newCurShort by remember { mutableStateOf("") }
+    var newCurFactor by remember { mutableStateOf("10") }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        OutlinedTextField(
+            value = newCurName,
+            onValueChange = { newCurName = it },
+            label = { Text(ws.currencyName) },
+            singleLine = true,
+            colors = fieldColors,
+            modifier = Modifier.weight(1f),
+        )
+        OutlinedTextField(
+            value = newCurShort,
+            onValueChange = { newCurShort = it.take(6) },
+            label = { Text(ws.currencyShort) },
+            singleLine = true,
+            colors = fieldColors,
+            modifier = Modifier.width(90.dp),
+        )
+        OutlinedTextField(
+            value = newCurFactor,
+            onValueChange = { newCurFactor = it },
+            label = { Text(ws.currencyFactor) },
+            singleLine = true,
+            colors = fieldColors,
+            modifier = Modifier.width(96.dp),
+        )
+        val canAdd = newCurName.isNotBlank() && newCurShort.isNotBlank()
+        Button(
+            enabled = canAdd,
+            onClick = {
+                val idBase = newCurShort.trim().uppercase().replace(Regex("[^A-Z0-9_]"), "_").ifBlank { "CUR" }
+                val uniqueId = if (draft.currencies.none { it.id.equals(idBase, ignoreCase = true) }) {
+                    idBase
+                } else {
+                    "${idBase}_${draft.currencies.size + 1}"
+                }
+                val factor = newCurFactor.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0001) ?: 1.0
+                onDraftChange(
+                    draft.copy(
+                        currencies = draft.currencies + CurrencyDef(
+                            id = uniqueId,
+                            name = newCurName.trim(),
+                            shortLabel = newCurShort.trim(),
+                            baseUnitMultiplier = factor,
+                            allowDecimals = true,
+                        )
+                    )
+                )
+                newCurName = ""
+                newCurShort = ""
+                newCurFactor = "10"
+            },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = accent.primary,
+                contentColor = accent.onPrimary,
+                disabledContainerColor = GrimoireColors.SurfaceActive,
+                disabledContentColor = GrimoireColors.ParchmentDim,
+            ),
+        ) {
+            Text("+ ${ws.addCurrency}", color = if (canAdd) accent.onPrimary else GrimoireColors.ParchmentDim, fontSize = 12.sp)
+        }
+    }
+
+    // Live Conversion Chain + Interactive Test Converter
+    GrimoireDivider()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(GrimoireColors.SurfaceLow, RoundedCornerShape(6.dp))
+            .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(6.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(ws.conversionChain, color = accent.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+        Text(
+            text = draft.formatConversionChain(strings.locale),
+            color = GrimoireColors.ParchmentLight,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+        )
+
+        var calcAmountText by remember { mutableStateOf("10") }
+        var calcFromId by remember(draft.currencies) {
+            mutableStateOf(draft.resolvedDefaultCurrencyId())
+        }
+        var calcMenuOpen by remember { mutableStateOf(false) }
+
+        Text(ws.conversionCalculator, color = GrimoireColors.ParchmentMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(
+                value = calcAmountText,
+                onValueChange = { calcAmountText = it },
+                singleLine = true,
+                colors = fieldColors,
+                modifier = Modifier.width(96.dp),
+            )
+            Box {
+                OutlinedButton(
+                    onClick = { calcMenuOpen = true },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = GrimoireColors.ParchmentLight),
+                    border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
+                ) {
+                    val curObj = draft.currencies.firstOrNull { it.id == calcFromId } ?: draft.currencies.firstOrNull()
+                    Text("${curObj?.name ?: calcFromId} (${curObj?.shortLabel ?: calcFromId}) ▾", color = GrimoireColors.ParchmentLight, fontSize = 12.sp)
+                }
+                DropdownMenu(
+                    expanded = calcMenuOpen,
+                    onDismissRequest = { calcMenuOpen = false },
+                    modifier = Modifier.background(GrimoireColors.SurfaceCard),
+                ) {
+                    draft.currencies.forEach { cur ->
+                        DropdownMenuItem(
+                            text = { Text("${cur.name} (${cur.shortLabel})", color = GrimoireColors.ParchmentLight) },
+                            onClick = {
+                                calcFromId = cur.id
+                                calcMenuOpen = false
+                            },
+                        )
+                    }
+                }
+            }
+            Text("→", color = accent.bright, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            val calcAmount = calcAmountText.replace(',', '.').toDoubleOrNull() ?: 0.0
+            val nf = remember(strings.locale) {
+                java.text.NumberFormat.getNumberInstance(strings.locale).apply {
+                    isGroupingUsed = true
+                    minimumFractionDigits = 0
+                    maximumFractionDigits = 2
+                }
+            }
+            val convertedPreview = draft.currencies
+                .filter { it.id != calcFromId }
+                .joinToString("  ·  ") { target ->
+                    val converted = draft.convertCurrency(calcAmount, calcFromId, target.id)
+                    "${nf.format(converted)} ${target.shortLabel}"
+                }
+            Text(
+                text = convertedPreview.ifBlank { "—" },
+                color = GrimoireColors.ParchmentLight,
+                fontSize = 12.sp,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+
+    // Auto-normalize cost display toggle
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.clickable {
+            onDraftChange(draft.copy(normalizeCurrencyDisplay = !draft.normalizeCurrencyDisplay))
+        },
+    ) {
+        Checkbox(
+            checked = draft.normalizeCurrencyDisplay,
+            onCheckedChange = { onDraftChange(draft.copy(normalizeCurrencyDisplay = it)) },
+            colors = CheckboxDefaults.colors(
+                checkedColor = accent.primary,
+                uncheckedColor = GrimoireColors.BorderBronze,
+                checkmarkColor = accent.onPrimary,
+            ),
+        )
+        Column {
+            Text(ws.autoNormalizeCosts, color = GrimoireColors.ParchmentLight, fontSize = 13.sp)
+            Text(ws.autoNormalizeCostsHint, color = GrimoireColors.ParchmentDim, fontSize = 11.sp)
+        }
+    }
+
+    // Weight & Distance units
+    GrimoireDivider()
+    Text(ws.units, color = accent.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(
+            value = draft.weightUnit,
+            onValueChange = { onDraftChange(draft.copy(weightUnit = it)) },
+            label = { Text(ws.weightUnit) },
+            singleLine = true,
+            colors = fieldColors,
+            modifier = Modifier.width(120.dp),
+        )
+        OutlinedTextField(
+            value = draft.distanceUnit,
+            onValueChange = { onDraftChange(draft.copy(distanceUnit = it)) },
+            label = { Text(ws.distanceUnit) },
+            singleLine = true,
+            colors = fieldColors,
+            modifier = Modifier.width(120.dp),
         )
     }
 }
