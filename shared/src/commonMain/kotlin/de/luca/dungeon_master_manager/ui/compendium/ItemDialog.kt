@@ -155,6 +155,7 @@ fun ItemManagerDialog(
         searchFocus.requestFocus()
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     de.luca.dungeon_master_manager.ui.components.GrimoireModalOverlay(
         onDismissRequest = onDismiss,
         zIndex = 10f,
@@ -1217,6 +1218,7 @@ fun ItemManagerDialog(
             onDismiss = { showImportDialog = false },
         )
     }
+    } // end ItemManagerDialog root Box
 }
 
 @Composable

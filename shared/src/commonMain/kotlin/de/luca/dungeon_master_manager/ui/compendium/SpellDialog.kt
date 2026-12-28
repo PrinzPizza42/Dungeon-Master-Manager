@@ -153,6 +153,7 @@ fun SpellManagerDialog(
         searchFocus.requestFocus()
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     de.luca.dungeon_master_manager.ui.components.GrimoireModalOverlay(
         onDismissRequest = onDismiss,
         zIndex = 10f,
@@ -1176,6 +1177,7 @@ fun SpellManagerDialog(
             onDismiss = { showImportDialog = false },
         )
     }
+    } // end SpellManagerDialog root Box
 }
 
 @Composable

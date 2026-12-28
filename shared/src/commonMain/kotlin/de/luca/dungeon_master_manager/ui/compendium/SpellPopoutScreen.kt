@@ -80,6 +80,7 @@ fun SpellPopoutScreen(
                 val popoutScrollState = rememberScrollState()
                 val smoothScroll = rememberSmoothScrollEnabled()
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    Box(modifier = Modifier.fillMaxSize()) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -110,7 +111,7 @@ fun SpellPopoutScreen(
                         adapter = rememberScrollbarAdapter(popoutScrollState),
                         modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp, horizontal = 2.dp),
                     )
-                }
+                    }
 
                 if (showEditDialog) {
                     SpellEditorDialog(
@@ -183,6 +184,7 @@ fun SpellPopoutScreen(
                         },
                     )
                 }
+                } // end overlay Box below titlebar
             }
         }
     }

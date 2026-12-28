@@ -1,5 +1,9 @@
 package de.luca.dungeon_master_manager
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.dp
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.DatabaseHelper
 import de.luca.dungeon_master_manager.i18n.I18n
@@ -83,6 +87,55 @@ class ItemMenuTest {
                 waitForText("Beil")
                 click("Split")
                 waitForText("Beil")
+            }
+        } finally {
+            DatabaseHelper.closeProjectDatabase(projectDir.absolutePath)
+        }
+    }
+
+    @Test
+    fun exportFromRightClickAndSplitDetailIsVisibleAboveItemDialog() {
+        val projectDir = tempFolder.newFolder("item-export-repro")
+        try {
+            UiDriver.run(
+                width = 1280,
+                height = 820,
+                content = {
+                    androidx.compose.foundation.layout.Column(
+                        modifier = androidx.compose.ui.Modifier.fillMaxSize()
+                    ) {
+                        androidx.compose.foundation.layout.Box(
+                            modifier = androidx.compose.ui.Modifier
+                                .fillMaxWidth()
+                                .height(38.dp)
+                        )
+                        androidx.compose.foundation.layout.Box(
+                            modifier = androidx.compose.ui.Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        ) {
+                            ItemManagerDialog(
+                                projectPath = projectDir.absolutePath,
+                                isGlobalOnly = false,
+                                onDismiss = {},
+                            )
+                        }
+                    }
+                },
+            ) {
+                waitForText("Beil")
+
+                // 1. Export from Split detail view
+                click("Exportieren")
+                waitForText("Spieler-Export")
+                click("Schließen")
+
+                // 2. Export from right-click context menu on item row
+                val rowCenter = centerOf("Beil")
+                rightClickAt(rowCenter)
+                waitForText("Exportieren…")
+                click("Exportieren…")
+                waitForText("Spieler-Export")
             }
         } finally {
             DatabaseHelper.closeProjectDatabase(projectDir.absolutePath)
