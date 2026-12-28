@@ -998,6 +998,7 @@ fun ItemManagerDialog(
             initialItem = null,
             initialIsGlobal = isGlobalOnly,
             allowScopeChange = !isGlobalOnly && projectPath != null,
+            projectPath = projectPath,
             onSave = { record, toGlobal ->
                 val newId = itemVm.addItem(toGlobal, record)
                 selectedKey = "$toGlobal:$newId"
@@ -1012,6 +1013,7 @@ fun ItemManagerDialog(
             initialItem = entry.item,
             initialIsGlobal = entry.isGlobal,
             allowScopeChange = false,
+            projectPath = projectPath,
             onSave = { updated, _ ->
                 itemVm.updateItem(entry.isGlobal, updated)
                 editingEntry = null

@@ -927,6 +927,13 @@ interface CompendiumStrings {
     val compareSelected: String
     val compareTitle: String
     val addCurrency: String
+    val selectImage: String
+    val pasteImage: String
+    val removeImage: String
+    val noClipboardImage: String
+    val includeImages: String
+    val unidentifiedMode: String
+    val hasImageOnly: String
 }
 
 interface SpellStrings {

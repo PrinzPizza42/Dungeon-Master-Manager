@@ -967,6 +967,13 @@ object GermanStrings : Strings {
         override val compareSelected = "Vergleichen (2)"
         override val compareTitle = "Vergleich"
         override val addCurrency = "+ Währung"
+        override val selectImage = "Bild wählen…"
+        override val pasteImage = "Aus Zwischenablage"
+        override val removeImage = "Bild entfernen"
+        override val noClipboardImage = "Kein Bild in der Zwischenablage gefunden."
+        override val includeImages = "Bilder einbetten"
+        override val unidentifiedMode = "Unidentifiziert-Modus (Magie verbergen)"
+        override val hasImageOnly = "Mit Bild"
     }
 
     override val spells = object : SpellStrings {

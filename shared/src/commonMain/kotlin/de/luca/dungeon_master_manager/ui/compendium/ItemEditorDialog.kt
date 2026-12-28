@@ -34,6 +34,7 @@ fun ItemEditorDialog(
     initialItem: ItemRecord?,
     initialIsGlobal: Boolean,
     allowScopeChange: Boolean,
+    projectPath: String? = null,
     onSave: (ItemRecord, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -62,6 +63,7 @@ fun ItemEditorDialog(
     var description by remember { mutableStateOf(initialItem?.description.orEmpty()) }
     var dmNotes by remember { mutableStateOf(initialItem?.dmNotes.orEmpty()) }
     var source by remember { mutableStateOf(initialItem?.source.orEmpty()) }
+    var imageFilePath by remember { mutableStateOf(initialItem?.imageFilePath) }
     var saveToGlobal by remember { mutableStateOf(initialIsGlobal) }
 
     // Modular Weapon block
@@ -140,6 +142,15 @@ fun ItemEditorDialog(
                             ExportTabChip(cs.global, saveToGlobal) { saveToGlobal = true }
                         }
                     }
+
+                    CompendiumImagePicker(
+                        imageFilePath = imageFilePath,
+                        kind = CompendiumImageKind.ITEM,
+                        isGlobal = saveToGlobal,
+                        projectPath = projectPath,
+                        baseName = name.ifBlank { "item" },
+                        onImageChanged = { imageFilePath = it },
+                    )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
@@ -608,6 +619,10 @@ fun ItemEditorDialog(
                                 source = source.trim().ifBlank { null },
                                 isFavorite = initialItem?.isFavorite ?: false,
                                 lastViewedAt = initialItem?.lastViewedAt ?: 0L,
+                                categoryId = initialItem?.categoryId ?: category.name,
+                                rarityId = initialItem?.rarityId ?: rarity.name,
+                                systemPack = initialItem?.systemPack ?: "dnd5e",
+                                imageFilePath = imageFilePath,
                             )
                             onSave(record, saveToGlobal)
                         },

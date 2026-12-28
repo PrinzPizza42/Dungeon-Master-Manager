@@ -955,6 +955,13 @@ object EnglishStrings : Strings {
         override val compareSelected = "Compare (2)"
         override val compareTitle = "Comparison"
         override val addCurrency = "+ Add currency"
+        override val selectImage = "Select image…"
+        override val pasteImage = "Paste from clipboard"
+        override val removeImage = "Remove image"
+        override val noClipboardImage = "No image found in clipboard."
+        override val includeImages = "Include images"
+        override val unidentifiedMode = "Unidentified mode (hide magic properties)"
+        override val hasImageOnly = "Has image"
     }
 
     override val spells = object : SpellStrings {

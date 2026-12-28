@@ -1010,6 +1010,7 @@ fun SpellManagerDialog(
             initialSpell = null,
             initialIsGlobal = isGlobalOnly,
             allowScopeChange = !isGlobalOnly && projectPath != null,
+            projectPath = projectPath,
             onSave = { record, toGlobal ->
                 val newId = spellVm.addSpell(toGlobal, record)
                 selectedKey = "$toGlobal:$newId"
@@ -1024,6 +1025,7 @@ fun SpellManagerDialog(
             initialSpell = entry.spell,
             initialIsGlobal = entry.isGlobal,
             allowScopeChange = false,
+            projectPath = projectPath,
             onSave = { updated, _ ->
                 spellVm.updateSpell(entry.isGlobal, updated)
                 editingEntry = null

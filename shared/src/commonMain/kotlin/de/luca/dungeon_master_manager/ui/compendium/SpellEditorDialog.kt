@@ -32,6 +32,7 @@ fun SpellEditorDialog(
     initialSpell: SpellRecord?,
     initialIsGlobal: Boolean,
     allowScopeChange: Boolean,
+    projectPath: String? = null,
     onSave: (SpellRecord, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -58,6 +59,7 @@ fun SpellEditorDialog(
     var description by remember { mutableStateOf(initialSpell?.description.orEmpty()) }
     var higherLevels by remember { mutableStateOf(initialSpell?.higherLevels.orEmpty()) }
     var source by remember { mutableStateOf(initialSpell?.source.orEmpty()) }
+    var imageFilePath by remember { mutableStateOf(initialSpell?.imageFilePath) }
     var saveToGlobal by remember { mutableStateOf(initialIsGlobal) }
 
     var levelExpanded by remember { mutableStateOf(false) }
@@ -119,6 +121,15 @@ fun SpellEditorDialog(
                             ExportTabChip(cs.global, saveToGlobal) { saveToGlobal = true }
                         }
                     }
+
+                    CompendiumImagePicker(
+                        imageFilePath = imageFilePath,
+                        kind = CompendiumImageKind.SPELL,
+                        isGlobal = saveToGlobal,
+                        projectPath = projectPath,
+                        baseName = name.ifBlank { "spell" },
+                        onImageChanged = { imageFilePath = it },
+                    )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
@@ -362,6 +373,9 @@ fun SpellEditorDialog(
                                 source = source.trim().ifBlank { null },
                                 isFavorite = initialSpell?.isFavorite ?: false,
                                 lastViewedAt = initialSpell?.lastViewedAt ?: 0L,
+                                schoolId = initialSpell?.schoolId ?: school.name,
+                                systemPack = initialSpell?.systemPack ?: "dnd5e",
+                                imageFilePath = imageFilePath,
                             )
                             onSave(record, saveToGlobal)
                         },
