@@ -125,6 +125,7 @@ fun ItemManagerDialog(
     var exportEntries by remember { mutableStateOf<List<ItemEntry>?>(null) }
     var detailPopupEntry by remember { mutableStateOf<ItemEntry?>(null) }
     var showImportDialog by remember { mutableStateOf(false) }
+    var comparePair by remember { mutableStateOf<Pair<ItemEntry, ItemEntry>?>(null) }
 
     val anySubDialogOpen = showCreateEditor || editingEntry != null || pendingDelete != null || exportEntries != null || detailPopupEntry != null || showImportDialog
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -229,6 +230,21 @@ fun ItemManagerDialog(
                     ExportTabChip(if (isMultiSelect) cs.doneSelecting else cs.selectMode, isMultiSelect) {
                         isMultiSelect = !isMultiSelect
                         if (!isMultiSelect) multiSelectedKeys = emptySet()
+                    }
+                    if (isMultiSelect && multiSelectedKeys.size == 2) {
+                        OutlinedButton(
+                            onClick = {
+                                val selected = allEntries.filter { "${it.isGlobal}:${it.item.id}" in multiSelectedKeys }
+                                if (selected.size == 2) comparePair = selected[0] to selected[1]
+                            },
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = GrimoireColors.GoldBright,
+                                disabledContentColor = GrimoireColors.ParchmentDim,
+                            ),
+                            border = BorderStroke(1.dp, GrimoireColors.GoldPrimary),
+                        ) {
+                            Text(cs.compareSelected, color = GrimoireColors.GoldBright, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                     if (isMultiSelect && multiSelectedKeys.isNotEmpty()) {
                         Button(
@@ -1126,6 +1142,10 @@ fun ItemManagerDialog(
                 }
             },
         )
+    }
+
+    comparePair?.let { (left, right) ->
+        ItemCompareDialog(left = left, right = right, onDismiss = { comparePair = null })
     }
 
     if (showSavePresetDialog) {
