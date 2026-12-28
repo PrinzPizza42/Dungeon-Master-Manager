@@ -49,6 +49,8 @@ data class SpellRecord(
     val source: String? = null,
     val isFavorite: Boolean = false,
     val lastViewedAt: Long = 0L,
+    val schoolId: String = school.name,
+    val systemPack: String = "dnd5e",
 ) {
     fun componentsSummary(): String = buildList {
         if (componentV) add("V")
@@ -110,6 +112,8 @@ fun Spell.toRecord(): SpellRecord = SpellRecord(
     source = source,
     isFavorite = isFavorite != 0L,
     lastViewedAt = lastViewedAt,
+    schoolId = school,
+    systemPack = systemPack,
 )
 
 fun AppDatabase.insertSpellRecord(record: SpellRecord) {
@@ -117,7 +121,7 @@ fun AppDatabase.insertSpellRecord(record: SpellRecord) {
         id = record.id,
         name = record.name,
         level = record.level.toLong(),
-        school = record.school.name,
+        school = record.schoolId.ifBlank { record.school.name },
         castingTime = record.castingTime,
         spellRange = record.range,
         componentV = if (record.componentV) 1L else 0L,
@@ -136,6 +140,7 @@ fun AppDatabase.insertSpellRecord(record: SpellRecord) {
         source = record.source,
         isFavorite = if (record.isFavorite) 1L else 0L,
         lastViewedAt = record.lastViewedAt,
+        systemPack = record.systemPack.ifBlank { "dnd5e" },
     )
 }
 
@@ -143,7 +148,7 @@ fun AppDatabase.updateSpellRecord(record: SpellRecord) {
     spellQueries.updateSpell(
         name = record.name,
         level = record.level.toLong(),
-        school = record.school.name,
+        school = record.schoolId.ifBlank { record.school.name },
         castingTime = record.castingTime,
         spellRange = record.range,
         componentV = if (record.componentV) 1L else 0L,
@@ -160,6 +165,7 @@ fun AppDatabase.updateSpellRecord(record: SpellRecord) {
         description = record.description,
         higherLevels = record.higherLevels,
         source = record.source,
+        systemPack = record.systemPack.ifBlank { "dnd5e" },
         id = record.id,
     )
 }

@@ -189,6 +189,9 @@ data class ItemRecord(
     val source: String? = null,
     val isFavorite: Boolean = false,
     val lastViewedAt: Long = 0L,
+    val categoryId: String = category.name,
+    val rarityId: String = rarity.name,
+    val systemPack: String = "dnd5e",
 )
 
 data class ItemEntry(
@@ -264,6 +267,9 @@ fun Item.toRecord(): ItemRecord = ItemRecord(
     source = source,
     isFavorite = isFavorite != 0L,
     lastViewedAt = lastViewedAt,
+    categoryId = category,
+    rarityId = rarity,
+    systemPack = systemPack,
 )
 
 fun AppDatabase.insertItemRecord(record: ItemRecord) {
@@ -271,9 +277,9 @@ fun AppDatabase.insertItemRecord(record: ItemRecord) {
     itemQueries.insertItem(
         id = record.id,
         name = record.name,
-        category = record.category.name,
+        category = record.categoryId.ifBlank { record.category.name },
         subCategory = record.subCategory,
-        rarity = record.rarity.name,
+        rarity = record.rarityId.ifBlank { record.rarity.name },
         isMagical = if (record.isMagical) 1L else 0L,
         requiresAttunement = if (record.requiresAttunement) 1L else 0L,
         attunementRequirement = record.attunementRequirement,
@@ -289,6 +295,7 @@ fun AppDatabase.insertItemRecord(record: ItemRecord) {
         isFavorite = if (record.isFavorite) 1L else 0L,
         lastViewedAt = record.lastViewedAt,
         costJson = encodeItemCost(record.cost),
+        systemPack = record.systemPack.ifBlank { "dnd5e" },
     )
 }
 
@@ -296,9 +303,9 @@ fun AppDatabase.updateItemRecord(record: ItemRecord) {
     val (legacyAmount, legacyCurrency) = record.cost?.toLegacyColumns() ?: (null to null)
     itemQueries.updateItem(
         name = record.name,
-        category = record.category.name,
+        category = record.categoryId.ifBlank { record.category.name },
         subCategory = record.subCategory,
-        rarity = record.rarity.name,
+        rarity = record.rarityId.ifBlank { record.rarity.name },
         isMagical = if (record.isMagical) 1L else 0L,
         requiresAttunement = if (record.requiresAttunement) 1L else 0L,
         attunementRequirement = record.attunementRequirement,
@@ -312,6 +319,7 @@ fun AppDatabase.updateItemRecord(record: ItemRecord) {
         dmNotes = record.dmNotes,
         source = record.source,
         costJson = encodeItemCost(record.cost),
+        systemPack = record.systemPack.ifBlank { "dnd5e" },
         id = record.id,
     )
 }

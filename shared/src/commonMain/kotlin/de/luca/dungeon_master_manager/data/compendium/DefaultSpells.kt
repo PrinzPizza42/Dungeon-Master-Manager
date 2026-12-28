@@ -254,4 +254,92 @@ object DefaultSpells {
         markerFile.parentFile?.mkdirs()
         markerFile.writeTextAtomically("seeded\n")
     }
+
+    const val CYBERPUNK_SEED_MARKER_NAME = ".cyberpunk-spells-seeded"
+
+    val cyberpunkExamples: List<SpellRecord> = listOf(
+        SpellRecord(
+            id = "seed-cp-spell-short-circuit",
+            name = "Kurzschluss",
+            level = 1,
+            school = SpellSchool.EVOCATION,
+            schoolId = "COMBAT",
+            castingTime = "1 Aktion",
+            range = "20 m",
+            duration = "Unmittelbar",
+            classes = listOf("Netrunner"),
+            tags = listOf("EMP", "Quickhack", "Cyberpunk"),
+            damageProfile = DamageProfile(
+                listOf(DamageComponent(dice = listOf(DiceTerm(3, 6)), type = DamageType.LIGHTNING))
+            ),
+            description = "Überlädt die Cyberware eines Ziels mit einem EMP-Impuls und verursacht elektrischen Schaden.",
+            source = "Cyberpunk Starterpack",
+            systemPack = "cyberpunk",
+        ),
+        SpellRecord(
+            id = "seed-cp-spell-overheat",
+            name = "Überhitzen",
+            level = 2,
+            school = SpellSchool.EVOCATION,
+            schoolId = "COMBAT",
+            castingTime = "1 Aktion",
+            range = "25 m",
+            duration = "3 Runden",
+            classes = listOf("Netrunner"),
+            tags = listOf("Plasma", "Quickhack", "Cyberpunk"),
+            damageProfile = DamageProfile(
+                listOf(DamageComponent(dice = listOf(DiceTerm(2, 8)), type = DamageType.FIRE))
+            ),
+            description = "Lässt implantierte Kühlkreisläufe des Ziels überkochen und verursacht anhaltenden Hitzeschaden.",
+            source = "Cyberpunk Starterpack",
+            systemPack = "cyberpunk",
+        ),
+        SpellRecord(
+            id = "seed-cp-spell-reboot-optics",
+            name = "Optik-Neustart",
+            level = 1,
+            school = SpellSchool.ILLUSION,
+            schoolId = "COVERT",
+            castingTime = "1 Aktion",
+            range = "30 m",
+            duration = "2 Runden",
+            isConcentration = true,
+            classes = listOf("Netrunner"),
+            tags = listOf("Kontrolle", "Quickhack", "Cyberpunk"),
+            description = "Erzwingt einen Systemneustart der Cyber-Optik eines Ziels und blendet es kurzzeitig.",
+            source = "Cyberpunk Starterpack",
+            systemPack = "cyberpunk",
+        ),
+        SpellRecord(
+            id = "seed-cp-spell-synapse-burnout",
+            name = "Synapsen-Burnout",
+            level = 4,
+            school = SpellSchool.NECROMANCY,
+            schoolId = "ULTIMATE",
+            castingTime = "1 Aktion",
+            range = "30 m",
+            duration = "Unmittelbar",
+            classes = listOf("Netrunner"),
+            tags = listOf("Neural", "Quickhack", "Cyberpunk"),
+            damageProfile = DamageProfile(
+                listOf(DamageComponent(dice = listOf(DiceTerm(6, 6)), type = DamageType.PSYCHIC))
+            ),
+            description = "Überflutet die neurale Schnittstelle des Ziels mit rohem Datenmüll und brennt Synapsen aus.",
+            source = "Cyberpunk Starterpack",
+            systemPack = "cyberpunk",
+        ),
+    )
+
+    fun seedCyberpunkPackIfNeeded(db: AppDatabase, markerFile: File) {
+        if (markerFile.exists()) return
+        val existingIds = db.spellQueries.selectAll().executeAsList().map { it.id }.toSet()
+        val missing = cyberpunkExamples.filter { it.id !in existingIds }
+        if (missing.isNotEmpty()) {
+            db.transaction {
+                missing.forEach { db.insertSpellRecord(it) }
+            }
+        }
+        markerFile.parentFile?.mkdirs()
+        markerFile.writeTextAtomically("seeded\n")
+    }
 }

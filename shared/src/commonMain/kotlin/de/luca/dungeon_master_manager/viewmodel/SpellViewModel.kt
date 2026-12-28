@@ -49,6 +49,8 @@ class SpellViewModel(private val projectPath: String?) : ViewModel() {
             NotificationCenter.reportingFailure("Could not seed default spells") {
                 val marker = File(ProjectRepository.globalDir, DefaultSpells.SEED_MARKER_NAME)
                 DefaultSpells.seedDefaultSpellsIfNeeded(globalDb, marker)
+                val cpMarker = File(ProjectRepository.globalDir, DefaultSpells.CYBERPUNK_SEED_MARKER_NAME)
+                DefaultSpells.seedCyberpunkPackIfNeeded(globalDb, cpMarker)
             }
 
             var globalLoaded = false

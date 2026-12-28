@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS Spell (
     higherLevels TEXT,
     source TEXT,
     isFavorite INTEGER NOT NULL DEFAULT 0,
-    lastViewedAt INTEGER NOT NULL DEFAULT 0
+    lastViewedAt INTEGER NOT NULL DEFAULT 0,
+    systemPack TEXT NOT NULL DEFAULT 'dnd5e'
 );
 
 selectAll:
@@ -35,9 +36,9 @@ INSERT INTO Spell(
     componentV, componentS, componentM, materialDetails,
     duration, isConcentration, isRitual,
     classesJson, tagsJson, attackOrSave, damageProfileJson,
-    description, higherLevels, source, isFavorite, lastViewedAt
+    description, higherLevels, source, isFavorite, lastViewedAt, systemPack
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateSpell:
 UPDATE Spell
@@ -45,7 +46,7 @@ SET name = ?, level = ?, school = ?, castingTime = ?, spellRange = ?,
     componentV = ?, componentS = ?, componentM = ?, materialDetails = ?,
     duration = ?, isConcentration = ?, isRitual = ?,
     classesJson = ?, tagsJson = ?, attackOrSave = ?, damageProfileJson = ?,
-    description = ?, higherLevels = ?, source = ?
+    description = ?, higherLevels = ?, source = ?, systemPack = ?
 WHERE id = ?;
 
 updateFavorite:

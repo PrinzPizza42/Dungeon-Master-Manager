@@ -75,10 +75,13 @@ fun ItemManagerDialog(
     val its = strings.items
     val cs = strings.compendium
 
-    val allEntries = remember(projectItems, globalItems, isGlobalOnly) {
+    val worldSettings = de.luca.dungeon_master_manager.data.LocalWorldSettings.current
+    val allEntries = remember(projectItems, globalItems, isGlobalOnly, worldSettings.enabledGlobalPacks) {
         buildList {
             if (!isGlobalOnly) projectItems.forEach { add(ItemEntry(it, isGlobal = false)) }
-            globalItems.forEach { add(ItemEntry(it, isGlobal = true)) }
+            globalItems
+                .filter { it.systemPack in worldSettings.enabledGlobalPacks }
+                .forEach { add(ItemEntry(it, isGlobal = true)) }
         }
     }
 

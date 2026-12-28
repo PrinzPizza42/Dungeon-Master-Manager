@@ -175,4 +175,95 @@ object DefaultItems {
         markerFile.parentFile?.mkdirs()
         markerFile.writeTextAtomically("seeded\n")
     }
+
+    const val CYBERPUNK_SEED_MARKER_NAME = ".cyberpunk-items-seeded"
+
+    val cyberpunkExamples: List<ItemRecord> = listOf(
+        ItemRecord(
+            id = "seed-cp-item-cyberdeck",
+            name = "NetWatch Netdriver Mk.5",
+            category = ItemCategory.MAGIC_ITEM,
+            categoryId = "CYBERWARE",
+            rarity = ItemRarity.LEGENDARY,
+            isMagical = true,
+            cost = ItemCost(listOf(CurrencyAmount(25000.0, "EDDIE"))),
+            weightLb = 0.2,
+            tags = listOf("Cyberware", "Netrunner", "Cyberpunk"),
+            description = "Militärisches Cyberdeck mit erhöhter RAM-Kapazität und verbessertem Quickhack-Upload.",
+            source = "Cyberpunk Starterpack",
+            systemPack = "cyberpunk",
+        ),
+        ItemRecord(
+            id = "seed-cp-item-smart-pistol",
+            name = "Arasaka Smart-Pistole",
+            category = ItemCategory.WEAPON,
+            rarity = ItemRarity.RARE,
+            cost = ItemCost(listOf(CurrencyAmount(4200.0, "EDDIE"))),
+            weightLb = 1.1,
+            tags = listOf("Smart", "Waffe", "Cyberpunk"),
+            weaponStats = WeaponStats(
+                damage = DamageProfile(listOf(DamageComponent(dice = listOf(DiceTerm(2, 6)), type = DamageType.PIERCING))),
+                normalRangeMeters = 25,
+                longRangeMeters = 60,
+                properties = listOf("Smart", "Munition"),
+            ),
+            description = "Selbstzielende Mikroraketen-Pistole mit Smart-Link-Integration.",
+            source = "Cyberpunk Starterpack",
+            systemPack = "cyberpunk",
+        ),
+        ItemRecord(
+            id = "seed-cp-item-monowire",
+            name = "Monodraht",
+            category = ItemCategory.WEAPON,
+            rarity = ItemRarity.VERY_RARE,
+            cost = ItemCost(listOf(CurrencyAmount(8500.0, "EDDIE"))),
+            weightLb = 0.4,
+            tags = listOf("Nahkampf", "Cyberware", "Cyberpunk"),
+            weaponStats = WeaponStats(
+                damage = DamageProfile(listOf(DamageComponent(dice = listOf(DiceTerm(2, 8)), type = DamageType.SLASHING))),
+                properties = listOf("Finesse", "Thermisch"),
+            ),
+            description = "Hauchdünne, rasiermesserscharfe Faser in den Handgelenken mit hoher Reichweite.",
+            source = "Cyberpunk Starterpack",
+            systemPack = "cyberpunk",
+        ),
+        ItemRecord(
+            id = "seed-cp-item-subdermal-armor",
+            name = "Subdermale Panzerung",
+            category = ItemCategory.ARMOR,
+            rarity = ItemRarity.RARE,
+            cost = ItemCost(listOf(CurrencyAmount(6000.0, "EDDIE"))),
+            weightLb = 0.0,
+            tags = listOf("Cyberware", "Panzerung", "Cyberpunk"),
+            armorStats = ArmorStats(baseAc = 15, addsDex = false),
+            description = "Ballistisches Geflecht direkt unter der Haut für unauffälligen Schutz.",
+            source = "Cyberpunk Starterpack",
+            systemPack = "cyberpunk",
+        ),
+        ItemRecord(
+            id = "seed-cp-item-maxdoc",
+            name = "MaxDoc Mk.3",
+            category = ItemCategory.CONSUMABLE,
+            rarity = ItemRarity.UNCOMMON,
+            cost = ItemCost(listOf(CurrencyAmount(150.0, "EDDIE"))),
+            weightLb = 0.1,
+            tags = listOf("Heilung", "Stim", "Cyberpunk"),
+            description = "Sofort wirkender Nano-Inhalator, der Gewebe stabilisiert und Schmerzen betäubt.",
+            source = "Cyberpunk Starterpack",
+            systemPack = "cyberpunk",
+        ),
+    )
+
+    fun seedCyberpunkPackIfNeeded(db: AppDatabase, markerFile: File) {
+        if (markerFile.exists()) return
+        val existingIds = db.itemQueries.selectAll().executeAsList().map { it.id }.toSet()
+        val missing = cyberpunkExamples.filter { it.id !in existingIds }
+        if (missing.isNotEmpty()) {
+            db.transaction {
+                missing.forEach { db.insertItemRecord(it) }
+            }
+        }
+        markerFile.parentFile?.mkdirs()
+        markerFile.writeTextAtomically("seeded\n")
+    }
 }

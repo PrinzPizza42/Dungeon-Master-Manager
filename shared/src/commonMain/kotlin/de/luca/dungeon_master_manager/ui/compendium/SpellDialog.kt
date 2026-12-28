@@ -76,12 +76,15 @@ fun SpellManagerDialog(
     val ss = strings.spells
     val cs = strings.compendium
 
-    val allEntries = remember(projectSpells, globalSpells, isGlobalOnly) {
+    val worldSettings = de.luca.dungeon_master_manager.data.LocalWorldSettings.current
+    val allEntries = remember(projectSpells, globalSpells, isGlobalOnly, worldSettings.enabledGlobalPacks) {
         buildList {
             if (!isGlobalOnly) {
                 projectSpells.forEach { add(SpellEntry(it, isGlobal = false)) }
             }
-            globalSpells.forEach { add(SpellEntry(it, isGlobal = true)) }
+            globalSpells
+                .filter { it.systemPack in worldSettings.enabledGlobalPacks }
+                .forEach { add(SpellEntry(it, isGlobal = true)) }
         }
     }
 

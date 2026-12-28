@@ -254,7 +254,8 @@ fun EntityManagerDialog(
                             selected = selectedType == null,
                             onClick = { selectedType = null }
                         )
-                        ENTITY_FILTER_TYPES.forEach { type ->
+                        val worldEntityTypes = de.luca.dungeon_master_manager.data.LocalWorldSettings.current.activeEntityTypes().map { it.id }
+                        worldEntityTypes.forEach { type ->
                             TypeFilterChip(
                                 label = strings.entities.typeName(type),
                                 selected = selectedType == type,
@@ -749,7 +750,8 @@ fun CreateEntityDialog(
     val imageFile = remember(imagePath, isGlobal) { viewModel.resolveEntityImageFile(imagePath, isGlobal) }
     val imageBitmap = rememberEntityImage(imageFile, maxDimension = 256)
 
-    val types = listOf("NPC", "PC", "Place", "Item", "Monster")
+    val worldTypes = de.luca.dungeon_master_manager.data.LocalWorldSettings.current.activeEntityTypes().map { it.id }
+    val types = if (worldTypes.isNotEmpty()) worldTypes else ENTITY_FILTER_TYPES
 
     AlertDialog(
         onDismissRequest = onDismiss,

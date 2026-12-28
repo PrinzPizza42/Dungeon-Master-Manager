@@ -91,11 +91,23 @@ object DatabaseHelper {
                 higherLevels TEXT,
                 source TEXT,
                 isFavorite INTEGER NOT NULL DEFAULT 0,
-                lastViewedAt INTEGER NOT NULL DEFAULT 0
+                lastViewedAt INTEGER NOT NULL DEFAULT 0,
+                systemPack TEXT NOT NULL DEFAULT 'dnd5e'
             );
             """.trimIndent(),
             0,
         )
+
+        // Upgrade existing Spell tables lacking newer columns
+        for ((column, type) in listOf("systemPack" to "TEXT NOT NULL DEFAULT 'dnd5e'")) {
+            try {
+                driver.executeQuery(null, "SELECT $column FROM Spell LIMIT 1;", { QueryResult.Unit }, 0)
+            } catch (_: Exception) {
+                try {
+                    driver.execute(null, "ALTER TABLE Spell ADD COLUMN $column $type;", 0)
+                } catch (_: Exception) {}
+            }
+        }
 
         // Ensure Item table exists even for databases created before Item was added
         driver.execute(
@@ -121,14 +133,18 @@ object DatabaseHelper {
                 source TEXT,
                 isFavorite INTEGER NOT NULL DEFAULT 0,
                 lastViewedAt INTEGER NOT NULL DEFAULT 0,
-                costJson TEXT
+                costJson TEXT,
+                systemPack TEXT NOT NULL DEFAULT 'dnd5e'
             );
             """.trimIndent(),
             0,
         )
 
         // Upgrade existing Item tables lacking newer columns
-        for ((column, type) in listOf("costJson" to "TEXT")) {
+        for ((column, type) in listOf(
+            "costJson" to "TEXT",
+            "systemPack" to "TEXT NOT NULL DEFAULT 'dnd5e'",
+        )) {
             try {
                 driver.executeQuery(null, "SELECT $column FROM Item LIMIT 1;", { QueryResult.Unit }, 0)
             } catch (_: Exception) {

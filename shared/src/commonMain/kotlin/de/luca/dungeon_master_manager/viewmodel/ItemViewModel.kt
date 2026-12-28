@@ -48,6 +48,8 @@ class ItemViewModel(private val projectPath: String?) : ViewModel() {
             NotificationCenter.reportingFailure("Could not seed default items") {
                 val marker = File(ProjectRepository.globalDir, DefaultItems.SEED_MARKER_NAME)
                 DefaultItems.seedDefaultItemsIfNeeded(globalDb, marker)
+                val cpMarker = File(ProjectRepository.globalDir, DefaultItems.CYBERPUNK_SEED_MARKER_NAME)
+                DefaultItems.seedCyberpunkPackIfNeeded(globalDb, cpMarker)
             }
 
             var globalLoaded = false
