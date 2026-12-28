@@ -1109,21 +1109,26 @@ fun ItemManagerDialog(
     exportEntries?.let { entriesToExport ->
         var includeDmNotes by remember { mutableStateOf(false) }
         var includeSource by remember { mutableStateOf(false) }
+        var unidentifiedMode by remember { mutableStateOf(false) }
         val dmgStrings = strings.damage
         val isGerman = strings.locale.language == "de"
-        val cards = remember(entriesToExport, includeDmNotes, includeSource, I18n.language) {
+        val cards = remember(entriesToExport, includeDmNotes, includeSource, unidentifiedMode, I18n.language) {
             entriesToExport.map {
                 it.item.toExportableCard(
                     useGerman = isGerman,
                     includeDmNotes = includeDmNotes,
                     includeSource = includeSource,
+                    unidentifiedMode = unidentifiedMode,
                     dieLetter = dmgStrings.dieLetter,
                     damageTypeLabel = { type, custom -> custom ?: dmgStrings.typeName(type) },
                     scalingLabel = { scaling -> dmgStrings.scalingName(scaling) },
                     categoryLabel = { cat -> its.categoryName(cat) },
                     rarityLabel = { r -> its.rarityName(r) },
                     currencyLabel = { c -> its.currencyName(c) },
-                )
+                ).let { card ->
+                    val resolved = CompendiumImageStorage.resolveImageFile(it.item.imageFilePath, it.isGlobal, projectPath)?.absolutePath
+                    card.copy(imageFilePath = resolved)
+                }
             }
         }
         CompendiumExportDialog(
@@ -1134,6 +1139,28 @@ fun ItemManagerDialog(
             includeSource = includeSource,
             onIncludeSourceChange = { includeSource = it },
             extraHeaderContent = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { unidentifiedMode = !unidentifiedMode }
+                        .padding(vertical = 2.dp, horizontal = 4.dp),
+                ) {
+                    Checkbox(
+                        checked = unidentifiedMode,
+                        onCheckedChange = { unidentifiedMode = it },
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = GrimoireColors.GoldPrimary,
+                            uncheckedColor = GrimoireColors.BorderBronze,
+                            checkmarkColor = GrimoireColors.Background,
+                        ),
+                    )
+                    Text(
+                        text = cs.unidentifiedMode,
+                        color = if (unidentifiedMode) GrimoireColors.GoldBright else GrimoireColors.ParchmentMuted,
+                        fontSize = 12.sp,
+                    )
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier

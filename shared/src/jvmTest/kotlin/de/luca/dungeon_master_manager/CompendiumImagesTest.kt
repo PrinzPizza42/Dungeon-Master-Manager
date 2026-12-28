@@ -4,6 +4,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import de.luca.dungeon_master_manager.data.DatabaseHelper
 import de.luca.dungeon_master_manager.data.compendium.CompendiumImageKind
 import de.luca.dungeon_master_manager.data.compendium.CompendiumImageStorage
+import de.luca.dungeon_master_manager.data.compendium.toExportableCard
 import de.luca.dungeon_master_manager.data.compendium.toRecord
 import de.luca.dungeon_master_manager.data.compendium.updateItemRecord
 import de.luca.dungeon_master_manager.data.compendium.updateSpellRecord
@@ -116,5 +117,66 @@ class CompendiumImagesTest {
         val globalFile = CompendiumImageStorage.resolveImageFile(globalRel, isGlobal = true, projectPath = projDir.absolutePath)
         assertNotNull(globalFile)
         assertTrue(globalFile!!.exists())
+    }
+
+    @Test
+    fun embedsImageInPdfAndSupportsUnidentifiedItemExport() = runBlocking {
+        val imgFile = File(tempFolder.root, "fire_orb.png")
+        val buffered = BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB).apply {
+            val g = createGraphics()
+            g.color = Color(0xF2, 0x70, 0x38)
+            g.fillOval(4, 4, 56, 56)
+            g.dispose()
+        }
+        javax.imageio.ImageIO.write(buffered, "png", imgFile)
+
+        val spell = de.luca.dungeon_master_manager.data.compendium.DefaultSpells.examples
+            .first { it.name == "Feuerball" }
+            .copy(imageFilePath = imgFile.absolutePath)
+        val flammenzunge = de.luca.dungeon_master_manager.data.compendium.DefaultItems.examples
+            .first { it.name.contains("Flammenzunge") }
+            .copy(imageFilePath = imgFile.absolutePath)
+
+        val cards = listOf(
+            spell.toExportableCard(useGerman = true),
+            flammenzunge.toExportableCard(useGerman = true, unidentifiedMode = false),
+        )
+
+        for (layout in listOf(
+            de.luca.dungeon_master_manager.data.compendium.PdfExportLayout.HANDOUT_A4,
+            de.luca.dungeon_master_manager.data.compendium.PdfExportLayout.CARDS_2X2,
+        )) {
+            val outPdf = File(tempFolder.root, "with_img_${layout.name}.pdf")
+            de.luca.dungeon_master_manager.data.compendium.CompendiumPdfExporter.writeCardsPdf(
+                cards = cards,
+                targetFile = outPdf,
+                options = de.luca.dungeon_master_manager.data.compendium.PdfExportOptions(
+                    layout = layout,
+                    printerFriendly = true,
+                    includeImages = true,
+                ),
+            )
+            org.apache.pdfbox.Loader.loadPDF(outPdf).use { doc ->
+                val page = doc.getPage(0)
+                assertTrue("Expected embedded XObject image in $layout", page.resources.xObjectNames.any())
+                val text = org.apache.pdfbox.text.PDFTextStripper().getText(doc)
+                assertTrue(text.contains("Feuerball"))
+                assertTrue(text.contains("Flammenzunge"))
+            }
+        }
+
+        // Unidentified mode hides magical properties, rarity, attunement, bonuses, source, and DM notes
+        val unidCard = flammenzunge.toExportableCard(useGerman = true, unidentifiedMode = true)
+        val unidText = de.luca.dungeon_master_manager.data.compendium.formatCardsAsText(
+            listOf(unidCard),
+            de.luca.dungeon_master_manager.data.compendium.TextExportFormat.MARKDOWN,
+        )
+        assertTrue(unidText.contains("Flammenzunge"))
+        assertTrue(unidText.contains("Gewicht"))
+        assertTrue(!unidText.contains("Selten"))
+        assertTrue(!unidText.contains("Magisch"))
+        assertTrue(!unidText.contains("Einstimmung"))
+        assertTrue(!unidText.contains("Ignis"))
+        assertTrue(!unidText.contains("2W6"))
     }
 }

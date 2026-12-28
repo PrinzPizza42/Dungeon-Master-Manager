@@ -1130,7 +1130,10 @@ fun SpellManagerDialog(
                     damageTypeLabel = { type, custom -> custom ?: dmgStrings.typeName(type) },
                     scalingLabel = { scaling -> dmgStrings.scalingName(scaling) },
                     schoolLabel = { school -> ss.schoolName(school) },
-                )
+                ).let { card ->
+                    val resolved = CompendiumImageStorage.resolveImageFile(it.spell.imageFilePath, it.isGlobal, projectPath)?.absolutePath
+                    card.copy(imageFilePath = resolved)
+                }
             }
         }
         CompendiumExportDialog(

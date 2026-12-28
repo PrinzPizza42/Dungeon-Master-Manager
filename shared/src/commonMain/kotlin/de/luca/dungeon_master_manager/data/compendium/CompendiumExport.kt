@@ -19,6 +19,7 @@ enum class PdfExportLayout {
 data class PdfExportOptions(
     val layout: PdfExportLayout = PdfExportLayout.HANDOUT_A4,
     val printerFriendly: Boolean = true,
+    val includeImages: Boolean = true,
 )
 
 /**
@@ -32,6 +33,7 @@ data class ExportableCard(
     val stats: List<Pair<String, String>> = emptyList(),
     val bodySections: List<Pair<String?, String>> = emptyList(),
     val footer: String? = null,
+    val imageFilePath: String? = null,
 )
 
 private val exportJson = Json {
@@ -110,6 +112,7 @@ fun SpellRecord.toExportableCard(
         stats = stats,
         bodySections = sections,
         footer = footer,
+        imageFilePath = imageFilePath,
     )
 }
 
@@ -206,6 +209,7 @@ fun ItemRecord.toExportableCard(
     useGerman: Boolean = true,
     includeDmNotes: Boolean = false,
     includeSource: Boolean = false,
+    unidentifiedMode: Boolean = false,
     dieLetter: String = if (useGerman) "W" else "d",
     damageTypeLabel: (DamageType, String?) -> String = { type, custom -> custom ?: type.name.lowercase().replaceFirstChar { it.uppercase() } },
     scalingLabel: (AbilityScaling) -> String = { it.name },
@@ -213,6 +217,28 @@ fun ItemRecord.toExportableCard(
     rarityLabel: (ItemRarity) -> String = { it.name.lowercase().replaceFirstChar { it.uppercase() } },
     currencyLabel: (ItemCurrency) -> String = { it.name },
 ): ExportableCard {
+    if (unidentifiedMode) {
+        val baseSubtitle = subCategory?.takeIf { it.isNotBlank() } ?: categoryLabel(category)
+        val basicStats = buildList {
+            weightLb?.let {
+                val formatted = if (it % 1.0 == 0.0) it.toInt().toString() else it.toString()
+                add((if (useGerman) "Gewicht" else "Weight") to "$formatted lb")
+            }
+        }
+        val basicSections = buildList {
+            if (description.isNotBlank()) add(null to description)
+        }
+        return ExportableCard(
+            title = name,
+            subtitle = baseSubtitle,
+            badges = emptyList(),
+            stats = basicStats,
+            bodySections = basicSections,
+            footer = null,
+            imageFilePath = imageFilePath,
+        )
+    }
+
     val subtitle = buildList {
         add(subCategory?.takeIf { it.isNotBlank() } ?: categoryLabel(category))
         add(rarityLabel(rarity))
@@ -282,6 +308,7 @@ fun ItemRecord.toExportableCard(
         stats = stats,
         bodySections = sections,
         footer = footer,
+        imageFilePath = imageFilePath,
     )
 }
 

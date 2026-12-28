@@ -8,8 +8,13 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream
 import org.apache.pdfbox.pdmodel.common.PDRectangle
 import org.apache.pdfbox.pdmodel.font.PDType1Font
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
 import java.awt.Color
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.io.File
+import javax.imageio.ImageIO
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
@@ -158,6 +163,50 @@ object CompendiumPdfExporter {
         )
     }
 
+    private fun loadPdfImage(doc: PDDocument, path: String?): PDImageXObject? {
+        if (path.isNullOrBlank()) return null
+        val file = File(path)
+        if (!file.exists() || !file.isFile) return null
+        return try {
+            val raw = ImageIO.read(file) ?: return null
+            val maxDim = 600
+            val scale = minOf(1.0, maxDim.toDouble() / maxOf(raw.width, raw.height).coerceAtLeast(1))
+            val targetW = (raw.width * scale).toInt().coerceAtLeast(1)
+            val targetH = (raw.height * scale).toInt().coerceAtLeast(1)
+            val scaled = if (scale < 1.0) {
+                BufferedImage(targetW, targetH, BufferedImage.TYPE_INT_ARGB).apply {
+                    val g = createGraphics()
+                    g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+                    g.drawImage(raw, 0, 0, targetW, targetH, null)
+                    g.dispose()
+                }
+            } else {
+                raw
+            }
+            val out = ByteArrayOutputStream()
+            if (!ImageIO.write(scaled, "png", out)) return null
+            PDImageXObject.createFromByteArray(doc, out.toByteArray(), file.name)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun drawScaledImage(
+        cs: PDPageContentStream,
+        img: PDImageXObject,
+        boxX: Float,
+        boxTopY: Float,
+        maxW: Float,
+        maxH: Float,
+    ) {
+        val ratio = minOf(maxW / img.width.coerceAtLeast(1), maxH / img.height.coerceAtLeast(1))
+        val drawW = img.width * ratio
+        val drawH = img.height * ratio
+        val drawX = boxX + (maxW - drawW) / 2f
+        val drawY = boxTopY - drawH
+        cs.drawImage(img, drawX, drawY, drawW, drawH)
+    }
+
     private fun renderHandout(doc: PDDocument, cards: List<ExportableCard>, options: PdfExportOptions) {
         val pal = paletteFor(options.printerFriendly)
         val pageSize = PDRectangle.A4
@@ -199,6 +248,12 @@ object CompendiumPdfExporter {
                 cs.stroke()
                 y -= 18f
 
+                val imgObj = if (options.includeImages) loadPdfImage(doc, card.imageFilePath) else null
+                val headerTextWidth = if (imgObj != null) contentWidth - 76f else contentWidth
+                if (imgObj != null) {
+                    drawScaledImage(cs, imgObj, margin + contentWidth - 68f, y - 4f, 68f, 68f)
+                }
+
                 val titleText = sanitizeForWinAnsi(card.title)
                 val badgeSuffix = if (card.badges.isNotEmpty()) {
                     "  [${sanitizeForWinAnsi(card.badges.joinToString(" | "))}]"
@@ -214,7 +269,7 @@ object CompendiumPdfExporter {
                 // Stats
                 for ((k, v) in card.stats) {
                     val line = "${sanitizeForWinAnsi(k)}: ${sanitizeForWinAnsi(v)}"
-                    val wrapped = wrapText(line, FONT_REGULAR, 9.5f, contentWidth)
+                    val wrapped = wrapText(line, FONT_REGULAR, 9.5f, headerTextWidth)
                     for (wLine in wrapped) {
                         if (y < margin + 18f) newPage()
                         drawTextLine(cs, FONT_REGULAR, 9.5f, margin, y, pal.text, wLine)
@@ -283,6 +338,14 @@ object CompendiumPdfExporter {
                     val x = outerMargin + col * (cellWidth + gap)
                     val y = pageSize.height - outerMargin - (row + 1) * cellHeight - row * gap
                     drawSingleCard(cs, card, x, y, cellWidth, cellHeight, pal, isSmall = cols >= 3)
+                    if (options.includeImages) {
+                        val imgObj = loadPdfImage(doc, card.imageFilePath)
+                        if (imgObj != null) {
+                            val thumbSize = if (cols >= 3) 34f else 48f
+                            val pad = if (cols >= 3) 8f else 11f
+                            drawScaledImage(cs, imgObj, x + cellWidth - pad - thumbSize, y + cellHeight - pad, thumbSize, thumbSize)
+                        }
+                    }
                 }
             }
         }

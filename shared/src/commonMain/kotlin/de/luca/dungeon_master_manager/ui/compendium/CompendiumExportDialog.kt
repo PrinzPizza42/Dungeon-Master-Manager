@@ -59,6 +59,7 @@ fun CompendiumExportDialog(
     var textFormat by remember { mutableStateOf(TextExportFormat.DISCORD) }
     var pdfLayout by remember { mutableStateOf(PdfExportLayout.HANDOUT_A4) }
     var printerFriendly by remember { mutableStateOf(true) }
+    var includeImages by remember { mutableStateOf(true) }
     var isSaving by remember { mutableStateOf(false) }
 
     val formattedText = remember(cards, textFormat) { formatCardsAsText(cards, textFormat) }
@@ -116,10 +117,11 @@ fun CompendiumExportDialog(
                 }
 
                 if (onIncludeSourceChange != null || extraHeaderContent != null) {
-                    Row(
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         if (onIncludeSourceChange != null) {
                             Row(
@@ -262,6 +264,30 @@ fun CompendiumExportDialog(
                                 )
                             }
 
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { includeImages = !includeImages }
+                                    .padding(vertical = 2.dp),
+                            ) {
+                                Checkbox(
+                                    checked = includeImages,
+                                    onCheckedChange = { includeImages = it },
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = GrimoireColors.GoldPrimary,
+                                        uncheckedColor = GrimoireColors.BorderBronze,
+                                        checkmarkColor = GrimoireColors.Background,
+                                    ),
+                                )
+                                Text(
+                                    text = cs.includeImages,
+                                    color = GrimoireColors.ParchmentLight,
+                                    fontSize = 13.sp,
+                                )
+                            }
+
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -297,6 +323,7 @@ fun CompendiumExportDialog(
                                                     options = PdfExportOptions(
                                                         layout = pdfLayout,
                                                         printerFriendly = printerFriendly,
+                                                        includeImages = includeImages,
                                                     ),
                                                 )
                                                 NotificationCenter.success(cs.exportedTo(target.name))
