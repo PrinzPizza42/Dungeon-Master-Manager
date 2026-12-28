@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,8 +32,11 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -207,122 +211,265 @@ fun Color.Companion.random(): Color {
     )
 }
 
+val DEFAULT_COLOR_SWATCHES: List<Color> = listOf(
+    Color(0xFFC69B4C), // Classic Gold
+    Color(0xFF00D4FF), // Cyberpunk Cyan
+    Color(0xFFD94A4A), // Crimson
+    Color(0xFF4EB878), // Emerald
+    Color(0xFFA970FF), // Arcane Violet
+    Color(0xFFE07B39), // Amber
+    Color.White,
+    Color.Gray,
+    Color.Black,
+)
+
+/** Formats this [Color] as an uppercase 6-digit RGB hex string like `"#C69B4C"`. */
+fun Color.toHexString(): String {
+    val r = (red.coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+    val g = (green.coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+    val b = (blue.coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+    return "#%02X%02X%02X".format(r, g, b)
+}
+
+/** Parses `#RGB`, `RGB`, `#RRGGBB`, `RRGGBB`, `#AARRGGBB`, or `AARRGGBB` (case-insensitive). Returns `null` if invalid. */
+fun parseHexColor(raw: String): Color? {
+    val clean = raw.trim().removePrefix("#")
+    val expanded = when (clean.length) {
+        3 -> buildString {
+            for (ch in clean) {
+                append(ch)
+                append(ch)
+            }
+        }
+        6, 8 -> clean
+        else -> return null
+    }
+    if (!expanded.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
+    val argb = when (expanded.length) {
+        6 -> (0xFFL shl 24) or expanded.toLong(16)
+        8 -> expanded.toLong(16)
+        else -> return null
+    }
+    return Color(argb.toInt())
+}
+
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun colorElement(
     currentColor: Color,
     showPopup: MutableState<Boolean> = remember { mutableStateOf(false) },
-    onClick: (Color) -> Unit
+    presets: List<Color> = DEFAULT_COLOR_SWATCHES,
+    label: String = strings.common.clickColorToChange,
+    onClick: (Color) -> Unit,
 ) {
-    MaterialTheme {
-        val color = remember { mutableStateOf(currentColor) }
+    val color = remember { mutableStateOf(currentColor) }
+    var hexText by remember { mutableStateOf(currentColor.toHexString()) }
+    var hexError by remember { mutableStateOf(false) }
 
-        var isHovered by remember { mutableStateOf(false) }
-        var scale by mutableStateOf(if(isHovered) 1.2f else 1f)
-        var shadow by  mutableStateOf(if(isHovered) 5.dp else 2.dp)
+    LaunchedEffect(currentColor) {
+        color.value = currentColor
+        hexText = currentColor.toHexString()
+        hexError = false
+    }
+    LaunchedEffect(color.value) {
+        val formatted = color.value.toHexString()
+        if (parseHexColor(hexText) != color.value) {
+            hexText = formatted
+            hexError = false
+        }
+    }
 
-        val animatedScale by animateFloatAsState(
-            targetValue = scale,
-            animationSpec = tween(durationMillis = 250)
-        )
+    var isHovered by remember { mutableStateOf(false) }
+    val scale = if (isHovered) 1.15f else 1f
+    val shadow = if (isHovered) 5.dp else 2.dp
+    val animatedScale by animateFloatAsState(targetValue = scale, animationSpec = tween(durationMillis = 200))
+    val animatedShadow by animateDpAsState(targetValue = shadow, animationSpec = tween(durationMillis = 200))
 
-        val animatedShadow by animateDpAsState(
-            targetValue = shadow,
-            animationSpec = tween(durationMillis = 250)
-        )
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.ParchmentLight,
+        unfocusedTextColor = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.ParchmentLight,
+        focusedBorderColor = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.GoldPrimary,
+        unfocusedBorderColor = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.BorderBronze,
+        errorBorderColor = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.CrimsonError,
+        focusedLabelColor = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.GoldPrimary,
+        unfocusedLabelColor = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.ParchmentMuted,
+        cursorColor = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.GoldBright,
+        focusedContainerColor = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.SurfaceLow,
+        unfocusedContainerColor = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.SurfaceLow,
+    )
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            Modifier
+                .padding(4.dp)
+                .scale(animatedScale)
+                .shadow(animatedShadow, CircleShape)
+                .background(color.value, CircleShape)
+                .border(1.dp, de.luca.dungeon_master_manager.ui.theme.GrimoireColors.BorderBronze, CircleShape)
+                .size(28.dp)
+                .onClick { showPopup.value = !showPopup.value }
+                .onPointerEvent(eventType = PointerEventType.Enter) { isHovered = true }
+                .onPointerEvent(eventType = PointerEventType.Exit) { isHovered = false },
         ) {
-            Box(
-                Modifier
-                    .padding(10.dp)
-                    .scale(animatedScale)
-                    .shadow(animatedShadow, CircleShape)
-                    .background(color.value, CircleShape)
-                    .size(30.dp)
-                    .onClick { showPopup.value = !showPopup.value }
-                    .onPointerEvent(eventType = PointerEventType.Enter) { isHovered = true }
-                    .onPointerEvent(eventType = PointerEventType.Exit) { isHovered = false},
-            ) {
-                if(showPopup.value) {
-                    Popup(
-                        onDismissRequest = { showPopup.value = false }
+            if (showPopup.value) {
+                Popup(
+                    onDismissRequest = { showPopup.value = false },
+                    properties = androidx.compose.ui.window.PopupProperties(
+                        focusable = true,
+                        dismissOnBackPress = true,
+                        dismissOnClickOutside = true,
+                    ),
+                ) {
+                    Column(
+                        Modifier
+                            .shadow(12.dp, RoundedCornerShape(10.dp))
+                            .background(de.luca.dungeon_master_manager.ui.theme.GrimoireColors.SurfaceCard, RoundedCornerShape(10.dp))
+                            .border(1.dp, de.luca.dungeon_master_manager.ui.theme.GrimoireColors.BorderBronze, RoundedCornerShape(10.dp))
+                            .width(440.dp)
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Column(
-                            Modifier
-                                .shadow(10.dp, RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(10.dp))
-                                .size(420.dp, 365.dp)
-                                .padding(5.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(strings.common.colorPicker, style = MaterialTheme.typography.titleLargeEmphasized)
-                                Box(Modifier.weight(1f))
-                                IconButton(
-                                    onClick = { showPopup.value = false },
-                                    content = {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = strings.common.close
-                                        )
-                                    },
-                                    modifier = Modifier.padding(8.dp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = strings.common.colorPicker,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.GoldBright,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            IconButton(
+                                onClick = { showPopup.value = false },
+                                modifier = Modifier.size(28.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = strings.common.close,
+                                    tint = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.ParchmentMuted,
                                 )
                             }
-                            Row {
-                                // Color picker
-                                HsvColorPicker(color)
+                        }
 
-                                // Basic colors
-                                Column(
-                                    Modifier.size(150.dp, 150.dp)
-                                ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            HsvColorPicker(color)
+
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                presets.chunked(3).forEach { rowColors ->
                                     Row {
-                                        standardColorElement(color, Color.White)
-                                        standardColorElement(color, Color.Black)
-                                        standardColorElement(color, Color.Gray)
-                                    }
-                                    Row {
-                                        standardColorElement(color, Color.Red)
-                                        standardColorElement(color, Color.Green)
-                                        standardColorElement(color, Color.Blue)
-                                    }
-                                    Row {
-                                        standardColorElement(color, Color.Yellow)
-                                        standardColorElement(color, Color.Cyan)
-                                        standardColorElement(color, Color.Magenta)
+                                        rowColors.forEach { swatch ->
+                                            standardColorElement(color, swatch)
+                                        }
                                     }
                                 }
-
-                                // Color element
-                                Box(Modifier
-                                    .shadow(2.dp, RoundedCornerShape(10.dp))
-                                    .background(color.value, RoundedCornerShape(10.dp))
-                                    .size(100.dp, 150.dp)
-                                )
                             }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.Center
+
+                            Box(
+                                Modifier
+                                    .shadow(2.dp, RoundedCornerShape(8.dp))
+                                    .background(color.value, RoundedCornerShape(8.dp))
+                                    .border(1.dp, de.luca.dungeon_master_manager.ui.theme.GrimoireColors.BorderBronze, RoundedCornerShape(8.dp))
+                                    .size(72.dp, 138.dp),
+                            )
+                        }
+
+                        // Hex & R/G/B inputs synced bidirectionally with HsvColorPicker
+                        val rInt = (color.value.red.coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                        val gInt = (color.value.green.coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                        val bInt = (color.value.blue.coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OutlinedTextField(
+                                value = hexText,
+                                onValueChange = { raw ->
+                                    hexText = raw.take(9)
+                                    val parsed = parseHexColor(hexText)
+                                    if (parsed != null) {
+                                        color.value = parsed
+                                        hexError = false
+                                    } else {
+                                        hexError = hexText.isNotBlank()
+                                    }
+                                },
+                                label = { Text(strings.common.hexColor) },
+                                isError = hexError,
+                                singleLine = true,
+                                colors = fieldColors,
+                                modifier = Modifier.weight(1.4f),
+                            )
+                            OutlinedTextField(
+                                value = rInt.toString(),
+                                onValueChange = { raw ->
+                                    val v = raw.filter { it.isDigit() }.toIntOrNull()?.coerceIn(0, 255) ?: return@OutlinedTextField
+                                    color.value = Color(v, gInt, bInt, 255)
+                                },
+                                label = { Text("R") },
+                                singleLine = true,
+                                colors = fieldColors,
+                                modifier = Modifier.weight(0.7f),
+                            )
+                            OutlinedTextField(
+                                value = gInt.toString(),
+                                onValueChange = { raw ->
+                                    val v = raw.filter { it.isDigit() }.toIntOrNull()?.coerceIn(0, 255) ?: return@OutlinedTextField
+                                    color.value = Color(rInt, v, bInt, 255)
+                                },
+                                label = { Text("G") },
+                                singleLine = true,
+                                colors = fieldColors,
+                                modifier = Modifier.weight(0.7f),
+                            )
+                            OutlinedTextField(
+                                value = bInt.toString(),
+                                onValueChange = { raw ->
+                                    val v = raw.filter { it.isDigit() }.toIntOrNull()?.coerceIn(0, 255) ?: return@OutlinedTextField
+                                    color.value = Color(rInt, gInt, v, 255)
+                                },
+                                label = { Text("B") },
+                                singleLine = true,
+                                colors = fieldColors,
+                                modifier = Modifier.weight(0.7f),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        ) {
+                            TextButton(
+                                onClick = { showPopup.value = false },
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.ParchmentMuted,
+                                    disabledContentColor = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.ParchmentDim,
+                                ),
                             ) {
-                                Button(
-                                    onClick = {
-                                        showPopup.value = false
-                                        onClick(color.value)
-                                    },
-                                    content = { Text(strings.common.save) },
-                                    modifier = Modifier.padding(5.dp)
-                                )
+                                Text(strings.common.cancel, color = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.ParchmentMuted)
+                            }
+                            Button(
+                                onClick = {
+                                    showPopup.value = false
+                                    onClick(color.value)
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.GoldPrimary,
+                                    contentColor = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.Background,
+                                    disabledContainerColor = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.SurfaceActive,
+                                    disabledContentColor = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.ParchmentDim,
+                                ),
+                            ) {
+                                Text(strings.common.save, color = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.Background)
                             }
                         }
                     }
                 }
             }
-
-            Text(strings.common.clickColorToChange)
         }
+
+        Text(label, color = de.luca.dungeon_master_manager.ui.theme.GrimoireColors.ParchmentLight)
     }
 }
 

@@ -75,6 +75,7 @@ interface CommonStrings {
     val noSearchMatches: String
     val colorPicker: String
     val clickColorToChange: String
+    val hexColor: String
     val copy: String
     val cut: String
     val paste: String

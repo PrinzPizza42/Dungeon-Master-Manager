@@ -48,6 +48,7 @@ object EnglishStrings : Strings {
         override val noSearchMatches = "No matches for this search"
         override val colorPicker = "Color Picker"
         override val clickColorToChange = "Click on color to change it"
+        override val hexColor = "Hex (#RRGGBB)"
         override val copy = "Copy"
         override val cut = "Cut"
         override val paste = "Paste"

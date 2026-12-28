@@ -48,6 +48,7 @@ object GermanStrings : Strings {
         override val noSearchMatches = "Keine Treffer für die Suche"
         override val colorPicker = "Farbauswahl"
         override val clickColorToChange = "Zum Ändern auf die Farbe klicken"
+        override val hexColor = "Hex (#RRGGBB)"
         override val copy = "Kopieren"
         override val cut = "Ausschneiden"
         override val paste = "Einfügen"
