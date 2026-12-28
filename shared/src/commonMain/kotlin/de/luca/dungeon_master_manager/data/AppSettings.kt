@@ -36,4 +36,6 @@ data class AppSettings(
     val isSmoothScrollingEnabled: Boolean = true,
     val savedSpellPresets: List<SavedSpellPreset> = emptyList(),
     val savedItemPresets: List<SavedItemPreset> = emptyList(),
+    val defaultWorldSettings: WorldSettings? = null,
+    val savedWorldPresets: List<SavedWorldPreset> = emptyList(),
 )

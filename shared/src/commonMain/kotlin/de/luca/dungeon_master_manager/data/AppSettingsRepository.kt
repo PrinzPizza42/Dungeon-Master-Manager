@@ -154,6 +154,25 @@ object AppSettingsRepository {
         updateSettings { it.copy(savedItemPresets = it.savedItemPresets.filterNot { p -> p.id == id }) }
     }
 
+    suspend fun setDefaultWorldSettings(worldSettings: WorldSettings) {
+        updateSettings { it.copy(defaultWorldSettings = worldSettings) }
+    }
+
+    suspend fun saveWorldPreset(name: String, worldSettings: WorldSettings) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        val preset = SavedWorldPreset(
+            id = java.util.UUID.randomUUID().toString(),
+            name = trimmed,
+            settings = worldSettings,
+        )
+        updateSettings { it.copy(savedWorldPresets = it.savedWorldPresets + preset) }
+    }
+
+    suspend fun deleteWorldPreset(id: String) {
+        updateSettings { it.copy(savedWorldPresets = it.savedWorldPresets.filterNot { p -> p.id == id }) }
+    }
+
     suspend fun updateSettings(transform: (AppSettings) -> AppSettings) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val current = _settings.value

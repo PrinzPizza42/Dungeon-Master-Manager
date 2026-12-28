@@ -1,0 +1,60 @@
+package de.luca.dungeon_master_manager
+
+import de.luca.dungeon_master_manager.data.DamageTypeDef
+import de.luca.dungeon_master_manager.data.ProjectConfig
+import de.luca.dungeon_master_manager.data.WorldPresets
+import de.luca.dungeon_master_manager.data.WorldSettings
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WorldSettingsTest {
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    @Test
+    fun legacyProjectConfigWithoutWorldSettingsDefaultsToDnd5e() {
+        val legacy = """{"name":"Alte Kampagne","createdAt":12345,"description":"Ohne WorldSettings"}"""
+        val config = json.decodeFromString<ProjectConfig>(legacy)
+        assertEquals("Alte Kampagne", config.name)
+        val effective = config.effectiveWorldSettings()
+        assertEquals("dnd5e", effective.presetId)
+        assertTrue(WorldPresets.PACK_DND5E in effective.enabledGlobalPacks)
+        assertEquals("lb", effective.weightUnit)
+        assertEquals("m", effective.distanceUnit)
+    }
+
+    @Test
+    fun cyberpunkPresetProvidesSciFiDefaultsAndCurrencies() {
+        val cp = WorldPresets.cyberpunk()
+        assertEquals("cyberpunk", cp.presetId)
+        assertEquals("€$", cp.currencyLabel("EDDIE"))
+        assertEquals("kg", cp.weightUnit)
+        assertEquals("m", cp.distanceUnit)
+        assertEquals(1, cp.spellSystem.minLevel)
+        assertEquals(5, cp.spellSystem.maxLevel)
+        assertTrue(cp.damageTypes.any { it.name == "EMP" })
+        assertTrue(cp.damageTypes.any { it.name == "Plasma" })
+        assertEquals(setOf(WorldPresets.PACK_CYBERPUNK, WorldPresets.PACK_UNIVERSAL), cp.enabledGlobalPacks)
+    }
+
+    @Test
+    fun customWorldSettingsRoundTripThroughJson() {
+        val custom = WorldPresets.dnd5e().copy(
+            presetId = "custom",
+            accentColorHex = "#00D4FF",
+            damageTypes = WorldPresets.defaultDndDamageTypes() + DamageTypeDef(
+                id = "SOULBURN",
+                name = "Seelenbrand",
+                glyph = "✦",
+                colorHex = "#9933FF",
+            ),
+        )
+        val encoded = json.encodeToString(custom)
+        val decoded = json.decodeFromString<WorldSettings>(encoded)
+        assertEquals(custom.accentColorHex, decoded.accentColorHex)
+        assertTrue(decoded.damageTypes.any { it.id == "SOULBURN" && it.name == "Seelenbrand" && it.colorHex == "#9933FF" })
+    }
+}

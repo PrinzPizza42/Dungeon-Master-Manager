@@ -26,7 +26,11 @@ data class ProjectConfig(
     val createdAt: Long = System.currentTimeMillis(),
     val description: String = "",
     val folderIcons: Map<String, String> = emptyMap(),
-)
+    val worldSettings: WorldSettings? = null,
+) {
+    fun effectiveWorldSettings(fallback: WorldSettings = WorldPresets.dnd5e()): WorldSettings =
+        worldSettings ?: fallback
+}
 
 /**
  * Returns the normalized `/`-separated relative path for [folderPath] inside [projectPath],
