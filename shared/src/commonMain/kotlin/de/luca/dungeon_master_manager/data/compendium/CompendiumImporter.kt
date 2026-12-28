@@ -236,22 +236,62 @@ object CompendiumImporter {
         )
     }
 
-    private fun parseCost(raw: String): ItemCost? {
+    /** Parses decimal numbers safely across German ("1.500", "10,5") and English ("1,500", "10.5") formats. */
+    private fun parseLocalizedAmount(raw: String): Double? {
+        val cleaned = raw.trim()
+        if (cleaned.isEmpty()) return null
+        val normalized = when {
+            ',' in cleaned && '.' in cleaned -> {
+                // Whichever separator appears last is the decimal separator
+                if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {
+                    cleaned.replace(".", "").replace(',', '.')
+                } else {
+                    cleaned.replace(",", "")
+                }
+            }
+            ',' in cleaned -> {
+                // "1,500" (exactly 3 digits after single comma) could be thousands, otherwise decimal comma
+                val parts = cleaned.split(',')
+                if (parts.size == 2 && parts[1].length == 3 && parts[0].length in 1..3 && parts[0] != "0") {
+                    cleaned.replace(",", "")
+                } else {
+                    cleaned.replace(',', '.')
+                }
+            }
+            '.' in cleaned -> {
+                val parts = cleaned.split('.')
+                // German thousands dot like "1.500" -> 1500
+                if (parts.size == 2 && parts[1].length == 3 && parts[0].length in 1..3 && parts[0] != "0") {
+                    cleaned.replace(".", "")
+                } else if (parts.size > 2) {
+                    cleaned.replace(".", "")
+                } else {
+                    cleaned
+                }
+            }
+            else -> cleaned
+        }
+        return normalized.toDoubleOrNull()?.takeIf { it >= 0.0 }
+    }
+
+    internal fun parseCost(raw: String): ItemCost? {
         val t = raw.trim()
         if (t.isEmpty() || t == "/") return null
-        val match = Regex("""^([\d.,]+)\s*(\p{L}+)$""").matchEntire(t) ?: return null
-        // German thousands dot: "1.500" -> 1500
-        val amount = match.groupValues[1].replace(".", "").replace(",", "").toIntOrNull() ?: return null
-        val curToken = match.groupValues[2].lowercase()
-        val currency = when {
-            curToken.startsWith("kupfer") || curToken == "km" || curToken == "cp" -> ItemCurrency.CP
-            curToken.startsWith("silber") || curToken == "sm" || curToken == "sp" -> ItemCurrency.SP
-            curToken.startsWith("elektrum") || curToken == "em" || curToken == "ep" -> ItemCurrency.EP
-            curToken.startsWith("gold") || curToken == "gm" || curToken == "gp" -> ItemCurrency.GP
-            curToken.startsWith("platin") || curToken == "pm" || curToken == "pp" -> ItemCurrency.PP
-            else -> ItemCurrency.GP
-        }
-        return ItemCost(amount, currency)
+        val regex = Regex("""([\d.,]+)\s*([A-Za-zÄÖÜäöüß€$]+)""")
+        val entries = regex.findAll(t).mapNotNull { match ->
+            val amount = parseLocalizedAmount(match.groupValues[1]) ?: return@mapNotNull null
+            val curToken = match.groupValues[2].lowercase()
+            val currencyId = when {
+                curToken.startsWith("kupfer") || curToken == "km" || curToken == "cp" -> ItemCurrency.CP.name
+                curToken.startsWith("silber") || curToken == "sm" || curToken == "sp" -> ItemCurrency.SP.name
+                curToken.startsWith("elektrum") || curToken == "em" || curToken == "ep" -> ItemCurrency.EP.name
+                curToken.startsWith("gold") || curToken == "gm" || curToken == "gp" -> ItemCurrency.GP.name
+                curToken.startsWith("platin") || curToken == "pm" || curToken == "pp" -> ItemCurrency.PP.name
+                else -> match.groupValues[2].uppercase()
+            }
+            CurrencyAmount(amount, currencyId)
+        }.toList()
+        return if (entries.isEmpty()) null else ItemCost(entries)
     }
 
     private fun parseWeight(raw: String): Double? {

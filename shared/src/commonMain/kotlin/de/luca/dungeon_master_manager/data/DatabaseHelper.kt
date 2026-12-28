@@ -120,11 +120,23 @@ object DatabaseHelper {
                 dmNotes TEXT,
                 source TEXT,
                 isFavorite INTEGER NOT NULL DEFAULT 0,
-                lastViewedAt INTEGER NOT NULL DEFAULT 0
+                lastViewedAt INTEGER NOT NULL DEFAULT 0,
+                costJson TEXT
             );
             """.trimIndent(),
             0,
         )
+
+        // Upgrade existing Item tables lacking newer columns
+        for ((column, type) in listOf("costJson" to "TEXT")) {
+            try {
+                driver.executeQuery(null, "SELECT $column FROM Item LIMIT 1;", { QueryResult.Unit }, 0)
+            } catch (_: Exception) {
+                try {
+                    driver.execute(null, "ALTER TABLE Item ADD COLUMN $column $type;", 0)
+                } catch (_: Exception) {}
+            }
+        }
 
         return AppDatabase(driver)
     }

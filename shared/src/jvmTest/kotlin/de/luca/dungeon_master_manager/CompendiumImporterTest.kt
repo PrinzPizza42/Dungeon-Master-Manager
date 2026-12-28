@@ -110,4 +110,13 @@ class CompendiumImporterTest {
         assertTrue(jsonPreview.errors.isEmpty())
         assertEquals(1, jsonPreview.valid.size)
     }
+
+    @Test
+    fun parsesDecimalThousandsAndMultiCurrencyCosts() {
+        assertEquals(1050L, CompendiumImporter.parseCost("10,5 Gold")?.totalCopper)
+        assertEquals(150000L, CompendiumImporter.parseCost("1.500 Gold")?.totalCopper)
+        assertEquals(1005L, CompendiumImporter.parseCost("10 Gold 5 Kupfer")?.totalCopper)
+        assertEquals(250L, CompendiumImporter.parseCost("2,50 GP")?.totalCopper)
+        assertEquals(1050L, CompendiumImporter.parseCost("10.5 GP")?.totalCopper)
+    }
 }

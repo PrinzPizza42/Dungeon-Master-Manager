@@ -53,15 +53,76 @@ enum class ItemCurrency(val copperValue: Int) {
     }
 }
 
+fun defaultCurrencyMultiplier(currencyId: String): Double =
+    ItemCurrency.fromStored(currencyId).copperValue.toDouble()
+
+@Serializable
+data class CurrencyAmount(
+    val amount: Double,
+    val currencyId: String = ItemCurrency.GP.name,
+)
+
 @Serializable
 data class ItemCost(
-    val amount: Int,
-    val currency: ItemCurrency = ItemCurrency.GP,
+    val entries: List<CurrencyAmount> = emptyList(),
 ) {
-    val totalCopper: Long get() = amount.toLong() * currency.copperValue.toLong()
+    constructor(amount: Int, currency: ItemCurrency = ItemCurrency.GP) :
+        this(listOf(CurrencyAmount(amount.toDouble(), currency.name)))
+
+    constructor(amount: Double, currency: ItemCurrency = ItemCurrency.GP) :
+        this(listOf(CurrencyAmount(amount, currency.name)))
+
+    /** First entry amount rounded to Int, kept for legacy single-currency compatibility. */
+    val amount: Int get() = entries.firstOrNull()?.amount?.toInt() ?: 0
+
+    /** First entry currency, kept for legacy single-currency compatibility. */
+    val currency: ItemCurrency get() = ItemCurrency.fromStored(entries.firstOrNull()?.currencyId)
+
+    val isEmpty: Boolean get() = entries.isEmpty()
+
+    fun totalBaseUnits(multiplierOf: (String) -> Double = ::defaultCurrencyMultiplier): Double =
+        entries.sumOf { it.amount * multiplierOf(it.currencyId) }
+
+    val totalCopper: Long get() = kotlin.math.round(totalBaseUnits()).toLong()
 
     fun format(currencyLabel: (ItemCurrency) -> String = { it.name }): String =
-        "$amount ${currencyLabel(currency)}"
+        formatEntries(
+            locale = java.util.Locale.GERMAN,
+            labelOf = { id ->
+                ItemCurrency.entries.firstOrNull { it.name.equals(id, ignoreCase = true) }
+                    ?.let(currencyLabel) ?: id
+            },
+        )
+
+    fun formatEntries(
+        locale: java.util.Locale = java.util.Locale.GERMAN,
+        labelOf: (String) -> String = { it },
+    ): String {
+        if (entries.isEmpty()) return ""
+        val nf = java.text.NumberFormat.getNumberInstance(locale).apply {
+            isGroupingUsed = false
+            minimumFractionDigits = 0
+            maximumFractionDigits = 4
+        }
+        return entries.joinToString(", ") { entry ->
+            val numStr = if (entry.amount % 1.0 == 0.0) {
+                entry.amount.toLong().toString()
+            } else {
+                nf.format(entry.amount)
+            }
+            "$numStr ${labelOf(entry.currencyId)}"
+        }
+    }
+
+    /** Returns legacy (costAmount, costCurrency) when representable as a single whole standard D&D currency. */
+    fun toLegacyColumns(): Pair<Long?, String?> {
+        if (entries.size != 1) return null to null
+        val single = entries.first()
+        if (single.amount % 1.0 != 0.0) return null to null
+        val std = ItemCurrency.entries.firstOrNull { it.name.equals(single.currencyId, ignoreCase = true) }
+            ?: return null to null
+        return single.amount.toLong() to std.name
+    }
 }
 
 @Serializable
@@ -168,6 +229,20 @@ internal fun decodeArmorStats(raw: String?): ArmorStats? {
     }
 }
 
+internal fun encodeItemCost(cost: ItemCost?): String? =
+    cost?.takeIf { it.entries.isNotEmpty() }?.let { itemJson.encodeToString(it) }
+
+internal fun decodeItemCost(raw: String?): ItemCost? {
+    if (raw.isNullOrBlank()) return null
+    return try {
+        itemJson.decodeFromString<ItemCost>(raw).takeIf { it.entries.isNotEmpty() }
+    } catch (_: SerializationException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}
+
 fun Item.toRecord(): ItemRecord = ItemRecord(
     id = id,
     name = name,
@@ -177,8 +252,8 @@ fun Item.toRecord(): ItemRecord = ItemRecord(
     isMagical = isMagical != 0L,
     requiresAttunement = requiresAttunement != 0L,
     attunementRequirement = attunementRequirement,
-    cost = if (costAmount != null && costCurrency != null) {
-        ItemCost(costAmount.toInt(), ItemCurrency.fromStored(costCurrency))
+    cost = decodeItemCost(costJson) ?: if (costAmount != null && costCurrency != null) {
+        ItemCost(costAmount.toDouble(), ItemCurrency.fromStored(costCurrency))
     } else null,
     weightLb = weightLb,
     tags = decodeStringList(tagsJson),
@@ -192,6 +267,7 @@ fun Item.toRecord(): ItemRecord = ItemRecord(
 )
 
 fun AppDatabase.insertItemRecord(record: ItemRecord) {
+    val (legacyAmount, legacyCurrency) = record.cost?.toLegacyColumns() ?: (null to null)
     itemQueries.insertItem(
         id = record.id,
         name = record.name,
@@ -201,8 +277,8 @@ fun AppDatabase.insertItemRecord(record: ItemRecord) {
         isMagical = if (record.isMagical) 1L else 0L,
         requiresAttunement = if (record.requiresAttunement) 1L else 0L,
         attunementRequirement = record.attunementRequirement,
-        costAmount = record.cost?.amount?.toLong(),
-        costCurrency = record.cost?.currency?.name,
+        costAmount = legacyAmount,
+        costCurrency = legacyCurrency,
         weightLb = record.weightLb,
         tagsJson = encodeStringList(record.tags),
         weaponStatsJson = encodeWeaponStats(record.weaponStats),
@@ -212,10 +288,12 @@ fun AppDatabase.insertItemRecord(record: ItemRecord) {
         source = record.source,
         isFavorite = if (record.isFavorite) 1L else 0L,
         lastViewedAt = record.lastViewedAt,
+        costJson = encodeItemCost(record.cost),
     )
 }
 
 fun AppDatabase.updateItemRecord(record: ItemRecord) {
+    val (legacyAmount, legacyCurrency) = record.cost?.toLegacyColumns() ?: (null to null)
     itemQueries.updateItem(
         name = record.name,
         category = record.category.name,
@@ -224,8 +302,8 @@ fun AppDatabase.updateItemRecord(record: ItemRecord) {
         isMagical = if (record.isMagical) 1L else 0L,
         requiresAttunement = if (record.requiresAttunement) 1L else 0L,
         attunementRequirement = record.attunementRequirement,
-        costAmount = record.cost?.amount?.toLong(),
-        costCurrency = record.cost?.currency?.name,
+        costAmount = legacyAmount,
+        costCurrency = legacyCurrency,
         weightLb = record.weightLb,
         tagsJson = encodeStringList(record.tags),
         weaponStatsJson = encodeWeaponStats(record.weaponStats),
@@ -233,6 +311,7 @@ fun AppDatabase.updateItemRecord(record: ItemRecord) {
         description = record.description,
         dmNotes = record.dmNotes,
         source = record.source,
+        costJson = encodeItemCost(record.cost),
         id = record.id,
     )
 }

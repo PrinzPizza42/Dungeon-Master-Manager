@@ -63,6 +63,71 @@ class ItemDataTest {
     }
 
     @Test
+    fun supportsDecimalAndMultiCurrencyCostsAndLegacyMigration() {
+        val tenAndHalf = ItemCost(10.5, ItemCurrency.GP)
+        assertEquals(1050L, tenAndHalf.totalCopper)
+        assertTrue(ItemCost(10, ItemCurrency.GP).totalCopper < tenAndHalf.totalCopper)
+        assertTrue(tenAndHalf.totalCopper < ItemCost(11, ItemCurrency.GP).totalCopper)
+        assertEquals("10,5 Gold", tenAndHalf.formatEntries(java.util.Locale.GERMAN) { if (it == "GP") "Gold" else it })
+
+        val mixed = ItemCost(listOf(CurrencyAmount(10.0, "GP"), CurrencyAmount(5.0, "CP")))
+        assertEquals(1005L, mixed.totalCopper)
+        assertEquals(
+            "10 Gold, 5 Kupfer",
+            mixed.formatEntries(java.util.Locale.GERMAN) {
+                when (it) {
+                    "GP" -> "Gold"
+                    "CP" -> "Kupfer"
+                    else -> it
+                }
+            },
+        )
+        assertEquals("10 GP, 5 CP", mixed.formatEntries(java.util.Locale.ENGLISH) { it })
+
+        // Verify old DB without costJson upgrades cleanly and reads legacy (50, "GP")
+        val oldDbFile = File(tempFolder.root, "legacy_items.db")
+        val rawDriver = JdbcSqliteDriver("jdbc:sqlite:${oldDbFile.absolutePath}")
+        rawDriver.execute(
+            null,
+            """
+            CREATE TABLE Item (
+                id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'GEAR',
+                subCategory TEXT, rarity TEXT NOT NULL DEFAULT 'COMMON',
+                isMagical INTEGER NOT NULL DEFAULT 0, requiresAttunement INTEGER NOT NULL DEFAULT 0,
+                attunementRequirement TEXT, costAmount INTEGER, costCurrency TEXT,
+                weightLb REAL, tagsJson TEXT NOT NULL DEFAULT '[]',
+                weaponStatsJson TEXT, armorStatsJson TEXT, description TEXT NOT NULL DEFAULT '',
+                dmNotes TEXT, source TEXT, isFavorite INTEGER NOT NULL DEFAULT 0, lastViewedAt INTEGER NOT NULL DEFAULT 0
+            );
+            """.trimIndent(),
+            0,
+        )
+        rawDriver.execute(
+            null,
+            "INSERT INTO Item(id, name, costAmount, costCurrency) VALUES ('legacy-1', 'Old Sword', 50, 'GP');",
+            0,
+        )
+        rawDriver.close()
+
+        val projDir = tempFolder.newFolder("legacy-cost-proj")
+        oldDbFile.copyTo(File(projDir, ".entities.db"), overwrite = true)
+        val projDb = de.luca.dungeon_master_manager.data.DatabaseHelper.getProjectDatabase(projDir.absolutePath)
+        try {
+            val loaded = projDb.itemQueries.selectById("legacy-1").executeAsOne().toRecord()
+            assertEquals(5000L, loaded.cost?.totalCopper)
+            assertEquals(listOf(CurrencyAmount(50.0, "GP")), loaded.cost?.entries)
+
+            // Updating with mixed cost round-trips cleanly via costJson
+            projDb.updateItemRecord(loaded.copy(cost = mixed))
+            val reloaded = projDb.itemQueries.selectById("legacy-1").executeAsOne().toRecord()
+            assertEquals(1005L, reloaded.cost?.totalCopper)
+            assertEquals(mixed.entries, reloaded.cost?.entries)
+        } finally {
+            de.luca.dungeon_master_manager.data.DatabaseHelper.closeProjectDatabase(projDir.absolutePath)
+        }
+    }
+
+    @Test
     fun seedsTwentySixItemsOnceAndRespectsMarker() {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         AppDatabase.Schema.create(driver)

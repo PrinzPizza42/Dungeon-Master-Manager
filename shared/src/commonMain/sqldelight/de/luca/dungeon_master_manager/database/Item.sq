@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS Item (
     dmNotes TEXT,
     source TEXT,
     isFavorite INTEGER NOT NULL DEFAULT 0,
-    lastViewedAt INTEGER NOT NULL DEFAULT 0
+    lastViewedAt INTEGER NOT NULL DEFAULT 0,
+    costJson TEXT
 );
 
 selectAll:
@@ -32,9 +33,9 @@ INSERT INTO Item(
     isMagical, requiresAttunement, attunementRequirement,
     costAmount, costCurrency, weightLb,
     tagsJson, weaponStatsJson, armorStatsJson,
-    description, dmNotes, source, isFavorite, lastViewedAt
+    description, dmNotes, source, isFavorite, lastViewedAt, costJson
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateItem:
 UPDATE Item
@@ -42,7 +43,7 @@ SET name = ?, category = ?, subCategory = ?, rarity = ?,
     isMagical = ?, requiresAttunement = ?, attunementRequirement = ?,
     costAmount = ?, costCurrency = ?, weightLb = ?,
     tagsJson = ?, weaponStatsJson = ?, armorStatsJson = ?,
-    description = ?, dmNotes = ?, source = ?
+    description = ?, dmNotes = ?, source = ?, costJson = ?
 WHERE id = ?;
 
 updateFavorite:
