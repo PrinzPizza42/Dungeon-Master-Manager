@@ -5,8 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import de.luca.dungeon_master_manager.ui.components.GrimoireVerticalScrollbar
+import de.luca.dungeon_master_manager.ui.components.rememberSmoothScrollEnabled
+import de.luca.dungeon_master_manager.ui.components.smoothMouseWheelScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.*
@@ -108,14 +112,17 @@ fun ItemEditorDialog(
                 Spacer(Modifier.height(10.dp))
                 GrimoireDivider()
 
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+                val formScrollState = rememberScrollState()
+                val smoothScroll = rememberSmoothScrollEnabled()
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .smoothMouseWheelScroll(formScrollState, enabled = smoothScroll)
+                            .verticalScroll(formScrollState)
+                            .padding(top = 12.dp, bottom = 12.dp, end = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                     if (isNew && allowScopeChange) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -470,6 +477,11 @@ fun ItemEditorDialog(
                             focusedIndicatorColor = GrimoireColors.CrimsonError,
                         ),
                         modifier = Modifier.fillMaxWidth(),
+                    )
+                    }
+                    GrimoireVerticalScrollbar(
+                        adapter = rememberScrollbarAdapter(formScrollState),
+                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
                     )
                 }
 

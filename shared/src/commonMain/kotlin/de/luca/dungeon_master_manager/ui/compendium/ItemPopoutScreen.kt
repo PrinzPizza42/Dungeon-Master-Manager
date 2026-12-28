@@ -4,8 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import de.luca.dungeon_master_manager.ui.components.GrimoireVerticalScrollbar
+import de.luca.dungeon_master_manager.ui.components.rememberSmoothScrollEnabled
+import de.luca.dungeon_master_manager.ui.components.smoothMouseWheelScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -74,23 +78,31 @@ fun ItemPopoutScreen(
                     }
                 }
             } else {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(18.dp),
-                ) {
-                    ItemDetailCard(
-                        entry = entry,
-                        canCopyScope = request.projectPath.isNotBlank(),
-                        onEdit = { showEditDialog = true },
-                        onToggleFavorite = { itemVm.toggleFavorite(entry.isGlobal, entry.item.id, !entry.item.isFavorite) },
-                        onDuplicate = { itemVm.duplicateItem(entry.isGlobal, entry.item) },
-                        onCopyScope = { itemVm.copyItem(entry.item, toGlobal = !entry.isGlobal) },
-                        onExport = { showExportDialog = true },
-                        onPopout = null,
-                        onDelete = { showDeleteConfirm = true },
+                val popoutScrollState = rememberScrollState()
+                val smoothScroll = rememberSmoothScrollEnabled()
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .smoothMouseWheelScroll(popoutScrollState, enabled = smoothScroll)
+                            .verticalScroll(popoutScrollState)
+                            .padding(top = 18.dp, bottom = 18.dp, start = 18.dp, end = 24.dp),
+                    ) {
+                        ItemDetailCard(
+                            entry = entry,
+                            canCopyScope = request.projectPath.isNotBlank(),
+                            onEdit = { showEditDialog = true },
+                            onToggleFavorite = { itemVm.toggleFavorite(entry.isGlobal, entry.item.id, !entry.item.isFavorite) },
+                            onDuplicate = { itemVm.duplicateItem(entry.isGlobal, entry.item) },
+                            onCopyScope = { itemVm.copyItem(entry.item, toGlobal = !entry.isGlobal) },
+                            onExport = { showExportDialog = true },
+                            onPopout = null,
+                            onDelete = { showDeleteConfirm = true },
+                        )
+                    }
+                    GrimoireVerticalScrollbar(
+                        adapter = rememberScrollbarAdapter(popoutScrollState),
+                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp, horizontal = 2.dp),
                     )
                 }
 

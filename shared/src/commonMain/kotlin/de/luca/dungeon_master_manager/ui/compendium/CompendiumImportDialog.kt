@@ -6,8 +6,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import de.luca.dungeon_master_manager.ui.components.GrimoireVerticalScrollbar
+import de.luca.dungeon_master_manager.ui.components.rememberSmoothScrollEnabled
+import de.luca.dungeon_master_manager.ui.components.smoothMouseWheelScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -175,33 +179,45 @@ fun <T> CompendiumImportDialog(
                 }
 
                 // Preview list
-                Column(
+                val previewScrollState = rememberScrollState()
+                val smoothScroll = rememberSmoothScrollEnabled()
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(0.35f)
                         .background(GrimoireColors.SurfaceLow, RoundedCornerShape(6.dp))
-                        .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(6.dp))
-                        .verticalScroll(rememberScrollState())
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                        .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(6.dp)),
                 ) {
-                    preview.errors.forEach { err ->
-                        val prefix = err.lineNumber?.let { "L$it: " }.orEmpty()
-                        Text(
-                            text = "✕ $prefix${err.reason}",
-                            color = GrimoireColors.CrimsonError,
-                            fontSize = 11.sp,
-                        )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .smoothMouseWheelScroll(previewScrollState, enabled = smoothScroll)
+                            .verticalScroll(previewScrollState)
+                            .padding(top = 10.dp, bottom = 10.dp, start = 10.dp, end = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        preview.errors.forEach { err ->
+                            val prefix = err.lineNumber?.let { "L$it: " }.orEmpty()
+                            Text(
+                                text = "✕ $prefix${err.reason}",
+                                color = GrimoireColors.CrimsonError,
+                                fontSize = 11.sp,
+                            )
+                        }
+                        preview.valid.forEach { rec ->
+                            val label = itemLabel(rec)
+                            val isDup = label in preview.duplicateNames
+                            Text(
+                                text = if (isDup) "⚠ $label (dup)" else "✓ $label",
+                                color = if (isDup) GrimoireColors.GoldBright else GrimoireColors.EmeraldSuccess,
+                                fontSize = 11.sp,
+                            )
+                        }
                     }
-                    preview.valid.forEach { rec ->
-                        val label = itemLabel(rec)
-                        val isDup = label in preview.duplicateNames
-                        Text(
-                            text = if (isDup) "⚠ $label (dup)" else "✓ $label",
-                            color = if (isDup) GrimoireColors.GoldBright else GrimoireColors.EmeraldSuccess,
-                            fontSize = 11.sp,
-                        )
-                    }
+                    GrimoireVerticalScrollbar(
+                        adapter = rememberScrollbarAdapter(previewScrollState),
+                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp, horizontal = 2.dp),
+                    )
                 }
 
                 GrimoireDivider()

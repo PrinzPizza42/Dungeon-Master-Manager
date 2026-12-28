@@ -9,11 +9,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import de.luca.dungeon_master_manager.ui.components.GrimoireVerticalScrollbar
+import de.luca.dungeon_master_manager.ui.components.rememberSmoothScrollEnabled
+import de.luca.dungeon_master_manager.ui.components.smoothMouseWheelScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -126,8 +131,8 @@ fun SpellManagerDialog(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .fillMaxHeight(0.9f)
+                .fillMaxWidth(0.94f)
+                .fillMaxHeight(0.95f)
                 .onPreviewKeyEvent { event ->
                     if (anySubDialogOpen || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     when (event.key) {
@@ -455,34 +460,46 @@ fun SpellManagerDialog(
                 } else {
                     when (viewMode) {
                         AppSettingsRepository.COMPENDIUM_VIEW_SPLIT -> {
+                            val smoothScroll = rememberSmoothScrollEnabled()
+                            val splitListState = rememberLazyListState()
+                            val splitDetailScrollState = rememberScrollState()
                             Row(
                                 modifier = Modifier.weight(1f).fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                LazyColumn(
-                                    state = rememberLazyListState(),
-                                    modifier = Modifier.weight(0.4f).fillMaxHeight(),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    items(filteredEntries, key = { "${it.isGlobal}:${it.spell.id}" }) { entry ->
-                                        val key = "${entry.isGlobal}:${entry.spell.id}"
-                                        SpellCompactRow(
-                                            entry = entry,
-                                            selected = selectedEntry != null && key == "${selectedEntry.isGlobal}:${selectedEntry.spell.id}",
-                                            showCheckbox = isMultiSelect,
-                                            checked = key in multiSelectedKeys,
-                                            onCheckedChange = { checked ->
-                                                multiSelectedKeys = if (checked) multiSelectedKeys + key else multiSelectedKeys - key
-                                            },
-                                            onClick = {
-                                                selectedKey = key
-                                                spellVm.markViewed(entry.isGlobal, entry.spell.id)
-                                            },
-                                            onToggleFavorite = {
-                                                spellVm.toggleFavorite(entry.isGlobal, entry.spell.id, !entry.spell.isFavorite)
-                                            },
-                                        )
+                                Box(modifier = Modifier.weight(0.4f).fillMaxHeight()) {
+                                    LazyColumn(
+                                        state = splitListState,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .smoothMouseWheelScroll(splitListState, enabled = smoothScroll)
+                                            .padding(end = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        items(filteredEntries, key = { "${it.isGlobal}:${it.spell.id}" }) { entry ->
+                                            val key = "${entry.isGlobal}:${entry.spell.id}"
+                                            SpellCompactRow(
+                                                entry = entry,
+                                                selected = selectedEntry != null && key == "${selectedEntry.isGlobal}:${selectedEntry.spell.id}",
+                                                showCheckbox = isMultiSelect,
+                                                checked = key in multiSelectedKeys,
+                                                onCheckedChange = { checked ->
+                                                    multiSelectedKeys = if (checked) multiSelectedKeys + key else multiSelectedKeys - key
+                                                },
+                                                onClick = {
+                                                    selectedKey = key
+                                                    spellVm.markViewed(entry.isGlobal, entry.spell.id)
+                                                },
+                                                onToggleFavorite = {
+                                                    spellVm.toggleFavorite(entry.isGlobal, entry.spell.id, !entry.spell.isFavorite)
+                                                },
+                                            )
+                                        }
                                     }
+                                    GrimoireVerticalScrollbar(
+                                        adapter = rememberScrollbarAdapter(splitListState),
+                                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                                    )
                                 }
 
                                 Box(
@@ -490,37 +507,54 @@ fun SpellManagerDialog(
                                         .weight(0.6f)
                                         .fillMaxHeight()
                                         .background(GrimoireColors.Surface, RoundedCornerShape(8.dp))
-                                        .border(1.dp, GrimoireColors.BorderBronze, RoundedCornerShape(8.dp))
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(16.dp),
+                                        .border(1.dp, GrimoireColors.BorderBronze, RoundedCornerShape(8.dp)),
                                 ) {
-                                    if (selectedEntry != null) {
-                                        SpellDetailCard(
-                                            entry = selectedEntry,
-                                            canCopyScope = !isGlobalOnly && projectPath != null,
-                                            onEdit = { editingEntry = selectedEntry },
-                                            onToggleFavorite = {
-                                                spellVm.toggleFavorite(selectedEntry.isGlobal, selectedEntry.spell.id, !selectedEntry.spell.isFavorite)
-                                            },
-                                            onDuplicate = {
-                                                val newId = spellVm.duplicateSpell(selectedEntry.isGlobal, selectedEntry.spell)
-                                                selectedKey = "${selectedEntry.isGlobal}:$newId"
-                                            },
-                                            onCopyScope = {
-                                                spellVm.copySpell(selectedEntry.spell, toGlobal = !selectedEntry.isGlobal)
-                                            },
-                                            onExport = { exportEntries = listOf(selectedEntry) },
-                                            onPopout = onOpenSpellPopout?.let { cb -> { cb(selectedEntry) } },
-                                            onDelete = { pendingDelete = selectedEntry },
-                                        )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .smoothMouseWheelScroll(splitDetailScrollState, enabled = smoothScroll)
+                                            .verticalScroll(splitDetailScrollState)
+                                            .padding(top = 16.dp, bottom = 16.dp, start = 16.dp, end = 22.dp),
+                                    ) {
+                                        if (selectedEntry != null) {
+                                            SpellDetailCard(
+                                                entry = selectedEntry,
+                                                canCopyScope = !isGlobalOnly && projectPath != null,
+                                                onEdit = { editingEntry = selectedEntry },
+                                                onToggleFavorite = {
+                                                    spellVm.toggleFavorite(selectedEntry.isGlobal, selectedEntry.spell.id, !selectedEntry.spell.isFavorite)
+                                                },
+                                                onDuplicate = {
+                                                    val newId = spellVm.duplicateSpell(selectedEntry.isGlobal, selectedEntry.spell)
+                                                    selectedKey = "${selectedEntry.isGlobal}:$newId"
+                                                },
+                                                onCopyScope = {
+                                                    spellVm.copySpell(selectedEntry.spell, toGlobal = !selectedEntry.isGlobal)
+                                                },
+                                                onExport = { exportEntries = listOf(selectedEntry) },
+                                                onPopout = onOpenSpellPopout?.let { cb -> { cb(selectedEntry) } },
+                                                onDelete = { pendingDelete = selectedEntry },
+                                            )
+                                        }
                                     }
+                                    GrimoireVerticalScrollbar(
+                                        adapter = rememberScrollbarAdapter(splitDetailScrollState),
+                                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp, horizontal = 2.dp),
+                                    )
                                 }
                             }
                         }
 
                         AppSettingsRepository.COMPENDIUM_VIEW_LIST -> {
+                            val listState = rememberLazyListState()
+                            val smoothScroll = rememberSmoothScrollEnabled()
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                             LazyColumn(
-                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .smoothMouseWheelScroll(listState, enabled = smoothScroll)
+                                    .padding(end = 10.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 item {
@@ -611,12 +645,24 @@ fun SpellManagerDialog(
                                     }
                                 }
                             }
+                            GrimoireVerticalScrollbar(
+                                adapter = rememberScrollbarAdapter(listState),
+                                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                            )
+                            }
                         }
 
                         else -> {
+                            val gridState = rememberLazyGridState()
+                            val smoothScroll = rememberSmoothScrollEnabled()
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                             LazyVerticalGrid(
+                                state = gridState,
                                 columns = GridCells.Adaptive(minSize = 260.dp),
-                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .smoothMouseWheelScroll(gridState, enabled = smoothScroll)
+                                    .padding(end = 10.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
@@ -680,6 +726,11 @@ fun SpellManagerDialog(
                                         }
                                     }
                                 }
+                            }
+                            GrimoireVerticalScrollbar(
+                                adapter = rememberScrollbarAdapter(gridState),
+                                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                            )
                             }
                         }
                     }
@@ -756,17 +807,31 @@ fun SpellManagerDialog(
                 color = GrimoireColors.Surface,
                 border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
             ) {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(18.dp)) {
-                    SpellDetailCard(
-                        entry = current,
-                        canCopyScope = !isGlobalOnly && projectPath != null,
-                        onEdit = { editingEntry = current },
-                        onToggleFavorite = { spellVm.toggleFavorite(current.isGlobal, current.spell.id, !current.spell.isFavorite) },
-                        onDuplicate = { spellVm.duplicateSpell(current.isGlobal, current.spell) },
-                        onCopyScope = { spellVm.copySpell(current.spell, toGlobal = !current.isGlobal) },
-                        onExport = { exportEntries = listOf(current) },
-                        onPopout = onOpenSpellPopout?.let { cb -> { cb(current) } },
-                        onDelete = { pendingDelete = current },
+                val popupScroll = rememberScrollState()
+                val smoothScroll = rememberSmoothScrollEnabled()
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .smoothMouseWheelScroll(popupScroll, enabled = smoothScroll)
+                            .verticalScroll(popupScroll)
+                            .padding(top = 18.dp, bottom = 18.dp, start = 18.dp, end = 24.dp),
+                    ) {
+                        SpellDetailCard(
+                            entry = current,
+                            canCopyScope = !isGlobalOnly && projectPath != null,
+                            onEdit = { editingEntry = current },
+                            onToggleFavorite = { spellVm.toggleFavorite(current.isGlobal, current.spell.id, !current.spell.isFavorite) },
+                            onDuplicate = { spellVm.duplicateSpell(current.isGlobal, current.spell) },
+                            onCopyScope = { spellVm.copySpell(current.spell, toGlobal = !current.isGlobal) },
+                            onExport = { exportEntries = listOf(current) },
+                            onPopout = onOpenSpellPopout?.let { cb -> { cb(current) } },
+                            onDelete = { pendingDelete = current },
+                        )
+                    }
+                    GrimoireVerticalScrollbar(
+                        adapter = rememberScrollbarAdapter(popupScroll),
+                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp, horizontal = 2.dp),
                     )
                 }
             }

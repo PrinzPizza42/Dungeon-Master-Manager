@@ -6,8 +6,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import de.luca.dungeon_master_manager.ui.components.GrimoireVerticalScrollbar
+import de.luca.dungeon_master_manager.ui.components.rememberSmoothScrollEnabled
+import de.luca.dungeon_master_manager.ui.components.smoothMouseWheelScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -135,20 +139,32 @@ fun CompendiumExportDialog(
                             }
                         }
 
+                        val textScrollState = rememberScrollState()
+                        val smoothScroll = rememberSmoothScrollEnabled()
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .background(GrimoireColors.SurfaceLow, RoundedCornerShape(6.dp))
-                                .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(6.dp))
-                                .verticalScroll(rememberScrollState())
-                                .padding(12.dp),
+                                .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(6.dp)),
                         ) {
-                            Text(
-                                text = formattedText,
-                                color = GrimoireColors.ParchmentLight,
-                                fontSize = 12.sp,
-                                fontFamily = FontFamily.Monospace,
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .smoothMouseWheelScroll(textScrollState, enabled = smoothScroll)
+                                    .verticalScroll(textScrollState)
+                                    .padding(top = 12.dp, bottom = 12.dp, start = 12.dp, end = 18.dp),
+                            ) {
+                                Text(
+                                    text = formattedText,
+                                    color = GrimoireColors.ParchmentLight,
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                            GrimoireVerticalScrollbar(
+                                adapter = rememberScrollbarAdapter(textScrollState),
+                                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp, horizontal = 2.dp),
                             )
                         }
 
@@ -275,20 +291,32 @@ fun CompendiumExportDialog(
                     }
 
                     ExportTab.JSON -> {
+                        val jsonScrollState = rememberScrollState()
+                        val smoothScroll = rememberSmoothScrollEnabled()
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .background(GrimoireColors.SurfaceLow, RoundedCornerShape(6.dp))
-                                .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(6.dp))
-                                .verticalScroll(rememberScrollState())
-                                .padding(12.dp),
+                                .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(6.dp)),
                         ) {
-                            Text(
-                                text = jsonPreview,
-                                color = GrimoireColors.ParchmentLight,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .smoothMouseWheelScroll(jsonScrollState, enabled = smoothScroll)
+                                    .verticalScroll(jsonScrollState)
+                                    .padding(top = 12.dp, bottom = 12.dp, start = 12.dp, end = 18.dp),
+                            ) {
+                                Text(
+                                    text = jsonPreview,
+                                    color = GrimoireColors.ParchmentLight,
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                            GrimoireVerticalScrollbar(
+                                adapter = rememberScrollbarAdapter(jsonScrollState),
+                                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp, horizontal = 2.dp),
                             )
                         }
 
