@@ -3,6 +3,7 @@ package de.luca.dungeon_master_manager.ui.compendium
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.rememberScrollbarAdapter
@@ -41,6 +42,11 @@ fun ItemEditorDialog(
 ) {
     val its = strings.items
     val cs = strings.compendium
+    val worldSettings = de.luca.dungeon_master_manager.data.LocalWorldSettings.current
+    val activeCategories = remember(worldSettings) { worldSettings.activeItemCategories() }
+    val activeRarities = remember(worldSettings) { worldSettings.activeItemRarities() }
+    val availableCurrencies = remember(worldSettings) { worldSettings.currencies }
+    val defaultCurId = remember(worldSettings) { worldSettings.resolvedDefaultCurrencyId() }
     val isNew = initialItem == null
 
     var name by remember { mutableStateOf(initialItem?.name.orEmpty()) }
@@ -56,7 +62,7 @@ fun ItemEditorDialog(
                 val text = if (entry.amount % 1.0 == 0.0) entry.amount.toLong().toString()
                 else entry.amount.toString().replace('.', ',')
                 text to entry.currencyId
-            } ?: listOf("" to ItemCurrency.GP.name)
+            } ?: listOf("" to defaultCurId)
         )
     }
     var weightText by remember { mutableStateOf(initialItem?.weightLb?.toString().orEmpty()) }
@@ -182,15 +188,16 @@ fun ItemEditorDialog(
                                 onDismissRequest = { catMenu = false },
                                 modifier = Modifier.background(GrimoireColors.SurfaceCard),
                             ) {
-                                ItemCategory.entries.forEach { cat ->
+                                activeCategories.forEach { catDef ->
+                                    val catEnum = catDef.builtIn ?: ItemCategory.OTHER
                                     DropdownMenuItem(
-                                        text = { Text(its.categoryName(cat), color = GrimoireColors.ParchmentLight) },
+                                        text = { Text("${catDef.icon} ${catDef.name}", color = GrimoireColors.ParchmentLight) },
                                         onClick = {
-                                            category = cat
-                                            if (cat == ItemCategory.WEAPON && !hasWeaponStats) hasWeaponStats = true
-                                            if ((cat == ItemCategory.ARMOR || cat == ItemCategory.SHIELD) && !hasArmorStats) {
+                                            category = catEnum
+                                            if (catDef.defaultHasWeaponStats && !hasWeaponStats) hasWeaponStats = true
+                                            if (catDef.defaultHasArmorStats && !hasArmorStats) {
                                                 hasArmorStats = true
-                                                if (cat == ItemCategory.SHIELD) isAcBonus = true
+                                                if (catEnum == ItemCategory.SHIELD) isAcBonus = true
                                             }
                                             catMenu = false
                                         },
@@ -219,11 +226,13 @@ fun ItemEditorDialog(
                                 onDismissRequest = { rarMenu = false },
                                 modifier = Modifier.background(GrimoireColors.SurfaceCard),
                             ) {
-                                ItemRarity.entries.forEach { r ->
+                                activeRarities.forEach { rarDef ->
+                                    val rEnum = rarDef.builtIn ?: ItemRarity.COMMON
+                                    val rCol = de.luca.dungeon_master_manager.parseHexColor(rarDef.colorHex) ?: itemRarityColor(rEnum)
                                     DropdownMenuItem(
-                                        text = { Text(its.rarityName(r), color = itemRarityColor(r)) },
+                                        text = { Text(rarDef.name, color = rCol) },
                                         onClick = {
-                                            rarity = r
+                                            rarity = rEnum
                                             rarMenu = false
                                         },
                                     )
@@ -243,6 +252,8 @@ fun ItemEditorDialog(
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
                             costRows.forEachIndexed { idx, (amountText, currencyId) ->
+                                val curDef = availableCurrencies.firstOrNull { it.id.equals(currencyId, ignoreCase = true) }
+                                val allowDec = curDef?.allowDecimals ?: true
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -250,7 +261,9 @@ fun ItemEditorDialog(
                                     OutlinedTextField(
                                         value = amountText,
                                         onValueChange = { raw ->
-                                            val filtered = raw.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' }
+                                            val filtered = raw.filter { ch ->
+                                                ch.isDigit() || (allowDec && (ch == ',' || ch == '.'))
+                                            }
                                             costRows = costRows.toMutableList().also { it[idx] = filtered to currencyId }
                                         },
                                         label = { Text(its.cost) },
@@ -269,8 +282,7 @@ fun ItemEditorDialog(
                                             border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
                                             modifier = Modifier.padding(top = 6.dp),
                                         ) {
-                                            val curEnum = ItemCurrency.fromStored(currencyId)
-                                            Text(its.currencyName(curEnum), color = GrimoireColors.ParchmentLight)
+                                            Text(worldSettings.currencyLabel(currencyId), color = GrimoireColors.ParchmentLight)
                                             Icon(Icons.Default.ArrowDropDown, contentDescription = its.currency, tint = GrimoireColors.ParchmentMuted)
                                         }
                                         DropdownMenu(
@@ -278,11 +290,11 @@ fun ItemEditorDialog(
                                             onDismissRequest = { curMenu = false },
                                             modifier = Modifier.background(GrimoireColors.SurfaceCard),
                                         ) {
-                                            ItemCurrency.entries.forEach { cur ->
+                                            availableCurrencies.forEach { cur ->
                                                 DropdownMenuItem(
-                                                    text = { Text(its.currencyName(cur), color = GrimoireColors.ParchmentLight) },
+                                                    text = { Text("${cur.name} (${cur.shortLabel})", color = GrimoireColors.ParchmentLight) },
                                                     onClick = {
-                                                        costRows = costRows.toMutableList().also { it[idx] = amountText to cur.name }
+                                                        costRows = costRows.toMutableList().also { it[idx] = amountText to cur.id }
                                                         curMenu = false
                                                     },
                                                 )
@@ -308,7 +320,14 @@ fun ItemEditorDialog(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 TextButton(
-                                    onClick = { costRows = costRows + ("" to ItemCurrency.CP.name) },
+                                    onClick = {
+                                        val nextCurId = availableCurrencies.firstOrNull {
+                                            it.id.equals("CP", ignoreCase = true) && costRows.none { r -> r.second.equals(it.id, ignoreCase = true) }
+                                        }?.id ?: availableCurrencies.firstOrNull { c ->
+                                            costRows.none { r -> r.second.equals(c.id, ignoreCase = true) }
+                                        }?.id ?: defaultCurId
+                                        costRows = costRows + ("" to nextCurId)
+                                    },
                                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
                                     colors = ButtonDefaults.textButtonColors(
                                         contentColor = LocalCampaignAccent.current.primary,
@@ -322,8 +341,13 @@ fun ItemEditorDialog(
                                     CurrencyAmount(amt, curId)
                                 }
                                 if (previewEntries.isNotEmpty()) {
+                                    val rawCost = ItemCost(previewEntries)
+                                    val shownCost = if (worldSettings.normalizeCurrencyDisplay) worldSettings.normalizeCost(rawCost) else rawCost
                                     Text(
-                                        text = ItemCost(previewEntries).format { its.currencyName(it) },
+                                        text = shownCost.formatEntries(strings.locale) { id ->
+                                            worldSettings.currencies.firstOrNull { it.id.equals(id, ignoreCase = true) }?.name
+                                                ?: worldSettings.currencyLabel(id)
+                                        },
                                         color = GrimoireColors.ParchmentMuted,
                                         fontSize = 11.sp,
                                     )
@@ -333,7 +357,7 @@ fun ItemEditorDialog(
                         OutlinedTextField(
                             value = weightText,
                             onValueChange = { weightText = it },
-                            label = { Text(its.weightLb) },
+                            label = { Text("${its.sortWeight} (${worldSettings.weightUnit})") },
                             singleLine = true,
                             colors = fieldColors,
                             modifier = Modifier.width(110.dp),
@@ -442,6 +466,45 @@ fun ItemEditorDialog(
                                 colors = fieldColors,
                                 modifier = Modifier.fillMaxWidth(),
                             )
+                            if (worldSettings.weaponProperties.isNotEmpty()) {
+                                @OptIn(ExperimentalLayoutApi::class)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    val currentProps = weaponPropsText.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                                    worldSettings.weaponProperties.forEach { prop ->
+                                        val isIncluded = currentProps.any { it.equals(prop, ignoreCase = true) }
+                                        Box(
+                                            modifier = Modifier
+                                                .background(
+                                                    if (isIncluded) LocalCampaignAccent.current.container else GrimoireColors.SurfaceLow,
+                                                    RoundedCornerShape(12.dp),
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (isIncluded) LocalCampaignAccent.current.primary else GrimoireColors.BorderBronzeSubtle,
+                                                    RoundedCornerShape(12.dp),
+                                                )
+                                                .clickable {
+                                                    val updated = if (isIncluded) {
+                                                        currentProps.filterNot { it.equals(prop, ignoreCase = true) }
+                                                    } else {
+                                                        currentProps + prop
+                                                    }
+                                                    weaponPropsText = updated.joinToString(", ")
+                                                }
+                                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                                        ) {
+                                            Text(
+                                                text = prop,
+                                                color = if (isIncluded) LocalCampaignAccent.current.onContainer else GrimoireColors.ParchmentMuted,
+                                                fontSize = 11.sp,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 

@@ -2,6 +2,8 @@ package de.luca.dungeon_master_manager.ui.compendium
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.rememberScrollbarAdapter
@@ -39,6 +41,9 @@ fun SpellEditorDialog(
 ) {
     val ss = strings.spells
     val cs = strings.compendium
+    val worldSettings = de.luca.dungeon_master_manager.data.LocalWorldSettings.current
+    val spellSys = worldSettings.spellSystem
+    val activeSchools = remember(worldSettings) { worldSettings.activeSchools() }
     val isNew = initialSpell == null
 
     var name by remember { mutableStateOf(initialSpell?.name.orEmpty()) }
@@ -152,7 +157,8 @@ fun SpellEditorDialog(
                                 border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
                                 modifier = Modifier.padding(top = 8.dp),
                             ) {
-                                Text(ss.levelLabel(level), color = GrimoireColors.ParchmentLight)
+                                val lvlLabel = if (level == 0 && !spellSys.zeroLevelLabel.isNullOrBlank()) spellSys.zeroLevelLabel else ss.levelLabel(level)
+                                Text(lvlLabel, color = GrimoireColors.ParchmentLight)
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = ss.level, tint = GrimoireColors.ParchmentMuted)
                             }
                             DropdownMenu(
@@ -160,9 +166,12 @@ fun SpellEditorDialog(
                                 onDismissRequest = { levelExpanded = false },
                                 modifier = Modifier.background(GrimoireColors.SurfaceCard),
                             ) {
-                                (0..9).forEach { lvl ->
+                                val minL = spellSys.minLevel.coerceAtMost(spellSys.maxLevel)
+                                val maxL = spellSys.maxLevel.coerceAtLeast(minL)
+                                (minL..maxL).forEach { lvl ->
+                                    val optLabel = if (lvl == 0 && !spellSys.zeroLevelLabel.isNullOrBlank()) spellSys.zeroLevelLabel else ss.levelLabel(lvl)
                                     DropdownMenuItem(
-                                        text = { Text(ss.levelLabel(lvl), color = GrimoireColors.ParchmentLight) },
+                                        text = { Text(optLabel, color = GrimoireColors.ParchmentLight) },
                                         onClick = {
                                             level = lvl
                                             levelExpanded = false
@@ -182,7 +191,8 @@ fun SpellEditorDialog(
                                 border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
                                 modifier = Modifier.padding(top = 8.dp),
                             ) {
-                                Text(ss.schoolName(school), color = GrimoireColors.ParchmentLight)
+                                val currentSchoolDef = activeSchools.firstOrNull { it.builtIn == school }
+                                Text(currentSchoolDef?.name ?: ss.schoolName(school), color = GrimoireColors.ParchmentLight)
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = ss.school, tint = GrimoireColors.ParchmentMuted)
                             }
                             DropdownMenu(
@@ -190,11 +200,12 @@ fun SpellEditorDialog(
                                 onDismissRequest = { schoolExpanded = false },
                                 modifier = Modifier.background(GrimoireColors.SurfaceCard),
                             ) {
-                                SpellSchool.entries.forEach { sc ->
+                                activeSchools.forEach { scDef ->
+                                    val scEnum = scDef.builtIn ?: SpellSchool.CUSTOM
                                     DropdownMenuItem(
-                                        text = { Text(ss.schoolName(sc), color = GrimoireColors.ParchmentLight) },
+                                        text = { Text(scDef.name, color = GrimoireColors.ParchmentLight) },
                                         onClick = {
-                                            school = sc
+                                            school = scEnum
                                             schoolExpanded = false
                                         },
                                     )
@@ -272,6 +283,45 @@ fun SpellEditorDialog(
                             colors = fieldColors,
                             modifier = Modifier.weight(1f),
                         )
+                    }
+                    if (spellSys.defaultClasses.isNotEmpty()) {
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            val currentClasses = classesText.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                            spellSys.defaultClasses.forEach { cls ->
+                                val isIncluded = currentClasses.any { it.equals(cls, ignoreCase = true) }
+                                Box(
+                                    modifier = Modifier
+                                        .background(
+                                            if (isIncluded) LocalCampaignAccent.current.container else GrimoireColors.SurfaceLow,
+                                            RoundedCornerShape(12.dp),
+                                        )
+                                        .border(
+                                            1.dp,
+                                            if (isIncluded) LocalCampaignAccent.current.primary else GrimoireColors.BorderBronzeSubtle,
+                                            RoundedCornerShape(12.dp),
+                                        )
+                                        .clickable {
+                                            val updated = if (isIncluded) {
+                                                currentClasses.filterNot { it.equals(cls, ignoreCase = true) }
+                                            } else {
+                                                currentClasses + cls
+                                            }
+                                            classesText = updated.joinToString(", ")
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                ) {
+                                    Text(
+                                        text = cls,
+                                        color = if (isIncluded) LocalCampaignAccent.current.onContainer else GrimoireColors.ParchmentMuted,
+                                        fontSize = 11.sp,
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

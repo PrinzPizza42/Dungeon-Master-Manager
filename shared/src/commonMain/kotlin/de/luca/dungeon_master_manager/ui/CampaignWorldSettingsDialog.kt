@@ -360,9 +360,37 @@ fun CampaignWorldSettingsDialog(
                                                 )
                                             },
                                         )
-                                        Box(Modifier.size(12.dp).background(dotColor, CircleShape))
-                                        Text("${dt.glyph} ${dt.name}", color = GrimoireColors.ParchmentLight, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                                        Text(dt.colorHex, color = GrimoireColors.ParchmentDim, fontSize = 11.sp)
+                                        OutlinedTextField(
+                                            value = dt.glyph,
+                                            onValueChange = { g ->
+                                                draft = draft.copy(
+                                                    damageTypes = draft.damageTypes.toMutableList().also { it[idx] = dt.copy(glyph = g.take(2)) }
+                                                )
+                                            },
+                                            singleLine = true,
+                                            colors = fieldColors,
+                                            modifier = Modifier.width(56.dp),
+                                        )
+                                        OutlinedTextField(
+                                            value = dt.name,
+                                            onValueChange = { n ->
+                                                draft = draft.copy(
+                                                    damageTypes = draft.damageTypes.toMutableList().also { it[idx] = dt.copy(name = n) }
+                                                )
+                                            },
+                                            singleLine = true,
+                                            colors = fieldColors,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        colorElement(
+                                            currentColor = dotColor,
+                                            label = "",
+                                            onClick = { chosen ->
+                                                draft = draft.copy(
+                                                    damageTypes = draft.damageTypes.toMutableList().also { it[idx] = dt.copy(colorHex = chosen.toHexString()) }
+                                                )
+                                            },
+                                        )
                                         if (dt.builtIn == null) {
                                             TextButton(
                                                 onClick = {
@@ -407,7 +435,72 @@ fun CampaignWorldSettingsDialog(
                                         modifier = Modifier.width(80.dp),
                                     )
                                 }
+                                OutlinedTextField(
+                                    value = sys.zeroLevelLabel.orEmpty(),
+                                    onValueChange = { draft = draft.copy(spellSystem = sys.copy(zeroLevelLabel = it.ifBlank { null })) },
+                                    label = { Text(ws.zeroLevelLabel) },
+                                    singleLine = true,
+                                    colors = fieldColors,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+
+                                // Default classes chip editor
+                                Text(ws.defaultClasses, color = accent.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    sys.defaultClasses.forEach { cls ->
+                                        Row(
+                                            modifier = Modifier
+                                                .background(GrimoireColors.SurfaceCard, RoundedCornerShape(14.dp))
+                                                .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(14.dp))
+                                                .padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Text(cls, color = GrimoireColors.ParchmentLight, fontSize = 11.sp)
+                                            Text(
+                                                "×",
+                                                color = GrimoireColors.CrimsonError,
+                                                fontSize = 12.sp,
+                                                modifier = Modifier.clickable {
+                                                    draft = draft.copy(spellSystem = sys.copy(defaultClasses = sys.defaultClasses - cls))
+                                                }.padding(horizontal = 4.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                                var newClassName by remember { mutableStateOf("") }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedTextField(
+                                        value = newClassName,
+                                        onValueChange = { newClassName = it },
+                                        label = { Text(ws.defaultClasses) },
+                                        singleLine = true,
+                                        colors = fieldColors,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Button(
+                                        enabled = newClassName.isNotBlank(),
+                                        onClick = {
+                                            val trimmed = newClassName.trim()
+                                            if (trimmed.isNotEmpty() && sys.defaultClasses.none { it.equals(trimmed, ignoreCase = true) }) {
+                                                draft = draft.copy(spellSystem = sys.copy(defaultClasses = sys.defaultClasses + trimmed))
+                                            }
+                                            newClassName = ""
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = accent.primary,
+                                            contentColor = accent.onPrimary,
+                                            disabledContainerColor = GrimoireColors.SurfaceActive,
+                                            disabledContentColor = GrimoireColors.ParchmentDim,
+                                        ),
+                                    ) {
+                                        Text("+", color = if (newClassName.isNotBlank()) accent.onPrimary else GrimoireColors.ParchmentDim)
+                                    }
+                                }
+
+                                GrimoireDivider()
                                 var newSchoolName by remember { mutableStateOf("") }
+                                var newSchoolColor by remember { mutableStateOf(Color(0xFFC69B4C)) }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     OutlinedTextField(
                                         value = newSchoolName,
@@ -417,30 +510,38 @@ fun CampaignWorldSettingsDialog(
                                         colors = fieldColors,
                                         modifier = Modifier.weight(1f),
                                     )
+                                    colorElement(currentColor = newSchoolColor, label = "", onClick = { newSchoolColor = it })
                                     Button(
                                         enabled = newSchoolName.isNotBlank(),
                                         onClick = {
                                             val id = newSchoolName.trim().uppercase().replace(Regex("[^A-Z0-9_]"), "_")
-                                            draft = draft.copy(spellSystem = sys.copy(schools = sys.schools + SpellSchoolDef(id, newSchoolName.trim())))
+                                            draft = draft.copy(
+                                                spellSystem = sys.copy(
+                                                    schools = sys.schools + SpellSchoolDef(id, newSchoolName.trim(), colorHex = newSchoolColor.toHexString())
+                                                )
+                                            )
                                             newSchoolName = ""
                                         },
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = LocalCampaignAccent.current.primary,
-                                            contentColor = GrimoireColors.Background,
+                                            containerColor = accent.primary,
+                                            contentColor = accent.onPrimary,
                                             disabledContainerColor = GrimoireColors.SurfaceActive,
                                             disabledContentColor = GrimoireColors.ParchmentDim,
                                         ),
                                     ) {
-                                        Text("+", color = if (newSchoolName.isNotBlank()) GrimoireColors.Background else GrimoireColors.ParchmentDim)
+                                        Text("+", color = if (newSchoolName.isNotBlank()) accent.onPrimary else GrimoireColors.ParchmentDim)
                                     }
                                 }
                                 sys.schools.forEachIndexed { idx, sc ->
+                                    val scColor = parseHexColor(sc.colorHex) ?: accent.primary
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .background(GrimoireColors.SurfaceCard, RoundedCornerShape(6.dp))
+                                            .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(6.dp))
                                             .padding(horizontal = 10.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         Checkbox(
                                             checked = sc.enabled,
@@ -450,30 +551,385 @@ fun CampaignWorldSettingsDialog(
                                                 )
                                             },
                                         )
-                                        Text(sc.name, color = GrimoireColors.ParchmentLight, modifier = Modifier.weight(1f))
+                                        OutlinedTextField(
+                                            value = sc.name,
+                                            onValueChange = { n ->
+                                                draft = draft.copy(
+                                                    spellSystem = sys.copy(schools = sys.schools.toMutableList().also { it[idx] = sc.copy(name = n) })
+                                                )
+                                            },
+                                            singleLine = true,
+                                            colors = fieldColors,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        colorElement(
+                                            currentColor = scColor,
+                                            label = "",
+                                            onClick = { chosen ->
+                                                draft = draft.copy(
+                                                    spellSystem = sys.copy(schools = sys.schools.toMutableList().also { it[idx] = sc.copy(colorHex = chosen.toHexString()) })
+                                                )
+                                            },
+                                        )
+                                        if (sc.builtIn == null) {
+                                            TextButton(
+                                                onClick = {
+                                                    draft = draft.copy(
+                                                        spellSystem = sys.copy(schools = sys.schools.toMutableList().also { it.removeAt(idx) })
+                                                    )
+                                                },
+                                                colors = ButtonDefaults.textButtonColors(contentColor = GrimoireColors.CrimsonError),
+                                            ) {
+                                                Text("×", color = GrimoireColors.CrimsonError)
+                                            }
+                                        }
                                     }
                                 }
                             }
 
                             WorldSettingsTab.ITEMS -> {
-                                Text(ws.itemCategories, color = LocalCampaignAccent.current.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                // Item Categories
+                                Text(ws.itemCategories, color = accent.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                var newCatName by remember { mutableStateOf("") }
+                                var newCatIcon by remember { mutableStateOf("◆") }
+                                var newCatColor by remember { mutableStateOf(Color(0xFFC69B4C)) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedTextField(
+                                        value = newCatName,
+                                        onValueChange = { newCatName = it },
+                                        label = { Text(ws.addNameHint) },
+                                        singleLine = true,
+                                        colors = fieldColors,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    OutlinedTextField(
+                                        value = newCatIcon,
+                                        onValueChange = { newCatIcon = it.take(2) },
+                                        label = { Text("Icon") },
+                                        singleLine = true,
+                                        colors = fieldColors,
+                                        modifier = Modifier.width(66.dp),
+                                    )
+                                    colorElement(currentColor = newCatColor, label = "", onClick = { newCatColor = it })
+                                    Button(
+                                        enabled = newCatName.isNotBlank(),
+                                        onClick = {
+                                            val id = newCatName.trim().uppercase().replace(Regex("[^A-Z0-9_]"), "_")
+                                            draft = draft.copy(
+                                                itemCategories = draft.itemCategories + ItemCategoryDef(
+                                                    id = id,
+                                                    name = newCatName.trim(),
+                                                    icon = newCatIcon.ifBlank { "◆" },
+                                                    colorHex = newCatColor.toHexString(),
+                                                )
+                                            )
+                                            newCatName = ""
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = accent.primary,
+                                            contentColor = accent.onPrimary,
+                                            disabledContainerColor = GrimoireColors.SurfaceActive,
+                                            disabledContentColor = GrimoireColors.ParchmentDim,
+                                        ),
+                                    ) {
+                                        Text("+", color = if (newCatName.isNotBlank()) accent.onPrimary else GrimoireColors.ParchmentDim)
+                                    }
+                                }
                                 draft.itemCategories.forEachIndexed { idx, cat ->
+                                    val catColor = parseHexColor(cat.colorHex) ?: accent.primary
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(GrimoireColors.SurfaceCard, RoundedCornerShape(6.dp))
+                                            .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Checkbox(
+                                                checked = cat.enabled,
+                                                onCheckedChange = { enabled ->
+                                                    draft = draft.copy(
+                                                        itemCategories = draft.itemCategories.toMutableList().also { it[idx] = cat.copy(enabled = enabled) }
+                                                    )
+                                                },
+                                            )
+                                            OutlinedTextField(
+                                                value = cat.icon,
+                                                onValueChange = { ic ->
+                                                    draft = draft.copy(
+                                                        itemCategories = draft.itemCategories.toMutableList().also { it[idx] = cat.copy(icon = ic.take(2)) }
+                                                    )
+                                                },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                modifier = Modifier.width(56.dp),
+                                            )
+                                            OutlinedTextField(
+                                                value = cat.name,
+                                                onValueChange = { n ->
+                                                    draft = draft.copy(
+                                                        itemCategories = draft.itemCategories.toMutableList().also { it[idx] = cat.copy(name = n) }
+                                                    )
+                                                },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            colorElement(
+                                                currentColor = catColor,
+                                                label = "",
+                                                onClick = { chosen ->
+                                                    draft = draft.copy(
+                                                        itemCategories = draft.itemCategories.toMutableList().also { it[idx] = cat.copy(colorHex = chosen.toHexString()) }
+                                                    )
+                                                },
+                                            )
+                                            if (cat.builtIn == null) {
+                                                TextButton(
+                                                    onClick = {
+                                                        draft = draft.copy(
+                                                            itemCategories = draft.itemCategories.toMutableList().also { it.removeAt(idx) }
+                                                        )
+                                                    },
+                                                    colors = ButtonDefaults.textButtonColors(contentColor = GrimoireColors.CrimsonError),
+                                                ) {
+                                                    Text("×", color = GrimoireColors.CrimsonError)
+                                                }
+                                            }
+                                        }
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            modifier = Modifier.padding(start = 42.dp),
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.clickable {
+                                                    draft = draft.copy(
+                                                        itemCategories = draft.itemCategories.toMutableList().also {
+                                                            it[idx] = cat.copy(defaultHasWeaponStats = !cat.defaultHasWeaponStats)
+                                                        }
+                                                    )
+                                                },
+                                            ) {
+                                                Checkbox(
+                                                    checked = cat.defaultHasWeaponStats,
+                                                    onCheckedChange = { checked ->
+                                                        draft = draft.copy(
+                                                            itemCategories = draft.itemCategories.toMutableList().also {
+                                                                it[idx] = cat.copy(defaultHasWeaponStats = checked)
+                                                            }
+                                                        )
+                                                    },
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                                Spacer(Modifier.width(4.dp))
+                                                Text(ws.hasWeaponStats, color = GrimoireColors.ParchmentMuted, fontSize = 11.sp)
+                                            }
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.clickable {
+                                                    draft = draft.copy(
+                                                        itemCategories = draft.itemCategories.toMutableList().also {
+                                                            it[idx] = cat.copy(defaultHasArmorStats = !cat.defaultHasArmorStats)
+                                                        }
+                                                    )
+                                                },
+                                            ) {
+                                                Checkbox(
+                                                    checked = cat.defaultHasArmorStats,
+                                                    onCheckedChange = { checked ->
+                                                        draft = draft.copy(
+                                                            itemCategories = draft.itemCategories.toMutableList().also {
+                                                                it[idx] = cat.copy(defaultHasArmorStats = checked)
+                                                            }
+                                                        )
+                                                    },
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                                Spacer(Modifier.width(4.dp))
+                                                Text(ws.hasArmorStats, color = GrimoireColors.ParchmentMuted, fontSize = 11.sp)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Item Rarities
+                                GrimoireDivider()
+                                Text(ws.itemRarities, color = accent.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                var newRarityName by remember { mutableStateOf("") }
+                                var newRarityColor by remember { mutableStateOf(Color(0xFFA970FF)) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedTextField(
+                                        value = newRarityName,
+                                        onValueChange = { newRarityName = it },
+                                        label = { Text(ws.addNameHint) },
+                                        singleLine = true,
+                                        colors = fieldColors,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    colorElement(currentColor = newRarityColor, label = "", onClick = { newRarityColor = it })
+                                    Button(
+                                        enabled = newRarityName.isNotBlank(),
+                                        onClick = {
+                                            val id = newRarityName.trim().uppercase().replace(Regex("[^A-Z0-9_]"), "_")
+                                            val nextOrder = (draft.itemRarities.maxOfOrNull { it.order } ?: -1) + 1
+                                            draft = draft.copy(
+                                                itemRarities = draft.itemRarities + ItemRarityDef(
+                                                    id = id,
+                                                    name = newRarityName.trim(),
+                                                    colorHex = newRarityColor.toHexString(),
+                                                    order = nextOrder,
+                                                )
+                                            )
+                                            newRarityName = ""
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = accent.primary,
+                                            contentColor = accent.onPrimary,
+                                            disabledContainerColor = GrimoireColors.SurfaceActive,
+                                            disabledContentColor = GrimoireColors.ParchmentDim,
+                                        ),
+                                    ) {
+                                        Text("+", color = if (newRarityName.isNotBlank()) accent.onPrimary else GrimoireColors.ParchmentDim)
+                                    }
+                                }
+                                val sortedRarities = draft.itemRarities.sortedBy { it.order }
+                                sortedRarities.forEachIndexed { idx, rar ->
+                                    val rColor = parseHexColor(rar.colorHex) ?: GrimoireColors.ParchmentMuted
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .background(GrimoireColors.SurfaceCard, RoundedCornerShape(6.dp))
-                                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                                            .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
+                                        Column {
+                                            Text(
+                                                "↑",
+                                                color = if (idx > 0) GrimoireColors.ParchmentMuted else GrimoireColors.ParchmentDim.copy(alpha = 0.4f),
+                                                fontSize = 11.sp,
+                                                modifier = Modifier.clickable(enabled = idx > 0) {
+                                                    val list = sortedRarities.toMutableList()
+                                                    val item = list.removeAt(idx)
+                                                    list.add(idx - 1, item)
+                                                    draft = draft.copy(itemRarities = list.mapIndexed { i, r -> r.copy(order = i) })
+                                                }.padding(horizontal = 4.dp),
+                                            )
+                                            Text(
+                                                "↓",
+                                                color = if (idx < sortedRarities.lastIndex) GrimoireColors.ParchmentMuted else GrimoireColors.ParchmentDim.copy(alpha = 0.4f),
+                                                fontSize = 11.sp,
+                                                modifier = Modifier.clickable(enabled = idx < sortedRarities.lastIndex) {
+                                                    val list = sortedRarities.toMutableList()
+                                                    val item = list.removeAt(idx)
+                                                    list.add(idx + 1, item)
+                                                    draft = draft.copy(itemRarities = list.mapIndexed { i, r -> r.copy(order = i) })
+                                                }.padding(horizontal = 4.dp),
+                                            )
+                                        }
                                         Checkbox(
-                                            checked = cat.enabled,
+                                            checked = rar.enabled,
                                             onCheckedChange = { enabled ->
                                                 draft = draft.copy(
-                                                    itemCategories = draft.itemCategories.toMutableList().also { it[idx] = cat.copy(enabled = enabled) }
+                                                    itemRarities = sortedRarities.toMutableList().also { it[idx] = rar.copy(enabled = enabled) }
                                                 )
                                             },
                                         )
-                                        Text("${cat.icon} ${cat.name}", color = GrimoireColors.ParchmentLight)
+                                        OutlinedTextField(
+                                            value = rar.name,
+                                            onValueChange = { n ->
+                                                draft = draft.copy(
+                                                    itemRarities = sortedRarities.toMutableList().also { it[idx] = rar.copy(name = n) }
+                                                )
+                                            },
+                                            singleLine = true,
+                                            colors = fieldColors,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        colorElement(
+                                            currentColor = rColor,
+                                            label = "",
+                                            onClick = { chosen ->
+                                                draft = draft.copy(
+                                                    itemRarities = sortedRarities.toMutableList().also { it[idx] = rar.copy(colorHex = chosen.toHexString()) }
+                                                )
+                                            },
+                                        )
+                                        if (rar.builtIn == null) {
+                                            TextButton(
+                                                onClick = {
+                                                    draft = draft.copy(
+                                                        itemRarities = sortedRarities.toMutableList().also { it.removeAt(idx) }
+                                                            .mapIndexed { i, r -> r.copy(order = i) }
+                                                    )
+                                                },
+                                                colors = ButtonDefaults.textButtonColors(contentColor = GrimoireColors.CrimsonError),
+                                            ) {
+                                                Text("×", color = GrimoireColors.CrimsonError)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Weapon Properties chip editor
+                                GrimoireDivider()
+                                Text(ws.weaponProperties, color = accent.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    draft.weaponProperties.forEach { prop ->
+                                        Row(
+                                            modifier = Modifier
+                                                .background(GrimoireColors.SurfaceCard, RoundedCornerShape(14.dp))
+                                                .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(14.dp))
+                                                .padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Text(prop, color = GrimoireColors.ParchmentLight, fontSize = 11.sp)
+                                            Text(
+                                                "×",
+                                                color = GrimoireColors.CrimsonError,
+                                                fontSize = 12.sp,
+                                                modifier = Modifier.clickable {
+                                                    draft = draft.copy(weaponProperties = draft.weaponProperties - prop)
+                                                }.padding(horizontal = 4.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                                var newPropName by remember { mutableStateOf("") }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedTextField(
+                                        value = newPropName,
+                                        onValueChange = { newPropName = it },
+                                        label = { Text(ws.weaponProperties) },
+                                        singleLine = true,
+                                        colors = fieldColors,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Button(
+                                        enabled = newPropName.isNotBlank(),
+                                        onClick = {
+                                            val trimmed = newPropName.trim()
+                                            if (trimmed.isNotEmpty() && draft.weaponProperties.none { it.equals(trimmed, ignoreCase = true) }) {
+                                                draft = draft.copy(weaponProperties = draft.weaponProperties + trimmed)
+                                            }
+                                            newPropName = ""
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = accent.primary,
+                                            contentColor = accent.onPrimary,
+                                            disabledContainerColor = GrimoireColors.SurfaceActive,
+                                            disabledContentColor = GrimoireColors.ParchmentDim,
+                                        ),
+                                    ) {
+                                        Text("+", color = if (newPropName.isNotBlank()) accent.onPrimary else GrimoireColors.ParchmentDim)
                                     }
                                 }
                             }

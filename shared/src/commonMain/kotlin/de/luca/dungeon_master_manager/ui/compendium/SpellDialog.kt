@@ -212,7 +212,7 @@ fun SpellManagerDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = if (isGlobalOnly) "✦ ${ss.globalSpells}" else "✦ ${ss.dialogTitle}",
+                        text = if (isGlobalOnly) "✦ ${ss.globalSpells}" else "✦ ${worldSettings.spellSystem.menuLabel?.takeIf { it.isNotBlank() } ?: ss.dialogTitle}",
                         color = LocalCampaignAccent.current.bright,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,

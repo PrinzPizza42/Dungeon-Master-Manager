@@ -871,8 +871,12 @@ fun ItemManagerDialog(
                                         Text((if (item.isFavorite) "★ " else "") + item.name, color = GrimoireColors.ParchmentLight, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(2f))
                                         Text(its.categoryName(item.category), color = GrimoireColors.ParchmentMuted, fontSize = 12.sp, modifier = Modifier.weight(1.1f))
                                         Text(statSummary.ifEmpty { "-" }, color = GrimoireColors.ParchmentLight, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1.4f))
-                                        Text(item.cost?.format { its.currencyName(it) } ?: "-", color = GrimoireColors.ParchmentMuted, fontSize = 11.sp, modifier = Modifier.weight(0.9f))
-                                        Text(item.weightLb?.let { "$it lb" } ?: "-", color = GrimoireColors.ParchmentMuted, fontSize = 11.sp, modifier = Modifier.weight(0.7f))
+                                        val formattedCost = item.cost?.let { c ->
+                                            val shown = if (worldSettings.normalizeCurrencyDisplay) worldSettings.normalizeCost(c) else c
+                                            shown.formatEntries(strings.locale, worldSettings::currencyLabel)
+                                        }
+                                        Text(formattedCost ?: "-", color = GrimoireColors.ParchmentMuted, fontSize = 11.sp, modifier = Modifier.weight(0.9f))
+                                        Text(item.weightLb?.let { "$it ${worldSettings.weightUnit}" } ?: "-", color = GrimoireColors.ParchmentMuted, fontSize = 11.sp, modifier = Modifier.weight(0.7f))
                                         Text(its.rarityName(item.rarity), color = itemRarityColor(item.rarity), fontSize = 11.sp, modifier = Modifier.weight(1f))
                                     }
                                     CompendiumEntryContextMenu(
@@ -1351,11 +1355,15 @@ fun ItemDetailCard(
             )
         }
 
+        val detailWorldSettings = de.luca.dungeon_master_manager.data.LocalWorldSettings.current
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            item.cost?.let { StatLine(its.cost, it.format { c -> its.currencyName(c) }) }
+            item.cost?.let { c ->
+                val shown = if (detailWorldSettings.normalizeCurrencyDisplay) detailWorldSettings.normalizeCost(c) else c
+                StatLine(its.cost, shown.formatEntries(strings.locale, detailWorldSettings::currencyLabel))
+            }
             item.weightLb?.let {
                 val formatted = if (it % 1.0 == 0.0) it.toInt().toString() else it.toString()
-                StatLine(its.weightLb, "$formatted lb")
+                StatLine(its.sortWeight, "$formatted ${detailWorldSettings.weightUnit}")
             }
             if (item.requiresAttunement && !item.attunementRequirement.isNullOrBlank()) {
                 StatLine(its.attunementRequirement, item.attunementRequirement)

@@ -68,7 +68,7 @@ fun GrimoireModalOverlay(
     }
 
     val progress = entranceProgress.value
-    val contentScale = 0.97f + 0.03f * progress
+    val contentScale = 0.985f + 0.015f * progress
 
     Box(
         modifier = Modifier
