@@ -38,6 +38,30 @@ interface Strings {
     val compendium: CompendiumStrings
     val spells: SpellStrings
     val items: ItemStrings
+    val world: WorldStrings
+}
+
+interface WorldStrings {
+    val buttonLabel: String
+    val dialogTitle: String
+    val preset: String
+    val saveAsPreset: String
+    val tabGeneral: String
+    val tabDamageTypes: String
+    val tabSpells: String
+    val tabItems: String
+    val tabEntities: String
+    val accentColor: String
+    val resetAccent: String
+    val customAccentPicker: String
+    val units: String
+    val weightUnit: String
+    val distanceUnit: String
+    val enabledGlobalPacks: String
+    val addNameHint: String
+    val spellMenuLabel: String
+    val currencies: String
+    val itemCategories: String
 }
 
 interface CommonStrings {

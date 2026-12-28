@@ -223,6 +223,8 @@ fun ProjectEditorScreen(
     var showEntityDialog by remember { mutableStateOf(false) }
     var showSpellDialog by remember { mutableStateOf(false) }
     var showItemDialog by remember { mutableStateOf(false) }
+    var showWorldSettingsDialog by remember { mutableStateOf(false) }
+    val worldSettings by viewModel.worldSettings.collectAsState()
     var showSettingsDialog by remember { mutableStateOf(false) }
     var fightRequest by remember { mutableStateOf<FightRequest?>(null) }
     var pendingPdfCreateEntity by remember { mutableStateOf<Pair<String, (String, String) -> Unit>?>(null) }
@@ -343,6 +345,9 @@ fun ProjectEditorScreen(
         }
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        de.luca.dungeon_master_manager.data.LocalWorldSettings provides worldSettings
+    ) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -461,6 +466,7 @@ fun ProjectEditorScreen(
                         onManageEntities = { showEntityDialog = true },
                         onManageSpells = { showSpellDialog = true },
                         onManageItems = { showItemDialog = true },
+                        onOpenWorldSettings = { showWorldSettingsDialog = true },
                         onStartFight = { fightRequest = FightRequest() },
                         onToggleCollapse = { toggleExplorer() },
                         onOpenSearch = { viewModel.openFileSearch() },
@@ -667,6 +673,17 @@ fun ProjectEditorScreen(
         )
     }
 
+    if (showWorldSettingsDialog) {
+        CampaignWorldSettingsDialog(
+            initialSettings = worldSettings,
+            onSave = { updated ->
+                viewModel.updateWorldSettings(updated)
+                showWorldSettingsDialog = false
+            },
+            onDismiss = { showWorldSettingsDialog = false },
+        )
+    }
+
     if (showSpellDialog) {
         de.luca.dungeon_master_manager.ui.compendium.SpellManagerDialog(
             projectPath = viewModel.project.path,
@@ -754,6 +771,7 @@ fun ProjectEditorScreen(
     }
     } // end Box below EditorUnifiedTopBar
     } // end Column
+    } // end CompositionLocalProvider(LocalWorldSettings)
 
     if (pendingConflict != null) {
         val prompt = pendingConflict!!
@@ -1082,6 +1100,7 @@ private fun EditorSidebar(
     onManageEntities: () -> Unit,
     onManageSpells: () -> Unit,
     onManageItems: () -> Unit,
+    onOpenWorldSettings: () -> Unit = {},
     onStartFight: () -> Unit,
     onToggleCollapse: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
@@ -1416,6 +1435,7 @@ private fun EditorSidebar(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SidebarButton("❖ ${strings.entities.entities}", onManageEntities, Modifier.weight(1f))
                         SidebarButton("⚔ ${strings.fight.start}", onStartFight, Modifier.weight(1f))
+                        SidebarButton("⚙ ${strings.world.buttonLabel}", onOpenWorldSettings, Modifier.weight(1f))
                     }
                 }
             }

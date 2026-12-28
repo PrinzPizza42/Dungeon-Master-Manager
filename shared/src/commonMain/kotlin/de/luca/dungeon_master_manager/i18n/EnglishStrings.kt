@@ -1093,4 +1093,27 @@ object EnglishStrings : Strings {
         override val noItems = "No items found."
         override fun windowTitle(name: String, campaign: String) = "$name - Item ($campaign)"
     }
+
+    override val world = object : WorldStrings {
+        override val buttonLabel = "World"
+        override val dialogTitle = "Campaign World Settings"
+        override val preset = "Preset"
+        override val saveAsPreset = "Save as Preset…"
+        override val tabGeneral = "General & Theme"
+        override val tabDamageTypes = "Damage Types"
+        override val tabSpells = "Spells / Abilities"
+        override val tabItems = "Items & Currencies"
+        override val tabEntities = "Entities"
+        override val accentColor = "Campaign Accent Color"
+        override val resetAccent = "Reset to Gold"
+        override val customAccentPicker = "Pick custom accent color"
+        override val units = "Units"
+        override val weightUnit = "Weight unit"
+        override val distanceUnit = "Distance unit"
+        override val enabledGlobalPacks = "Enabled Global Compendium Packs"
+        override val addNameHint = "New entry name"
+        override val spellMenuLabel = "Menu label (e.g. Quickhacks)"
+        override val currencies = "Currencies"
+        override val itemCategories = "Item Categories"
+    }
 }

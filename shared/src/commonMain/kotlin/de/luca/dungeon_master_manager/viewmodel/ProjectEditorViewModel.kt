@@ -83,6 +83,20 @@ class ProjectEditorViewModel(
     private val _folderIcons = MutableStateFlow(project.config.folderIcons)
     val folderIcons: StateFlow<Map<String, String>> = _folderIcons
 
+    private val _worldSettings = MutableStateFlow(project.config.effectiveWorldSettings())
+    val worldSettings: StateFlow<de.luca.dungeon_master_manager.data.WorldSettings> = _worldSettings
+
+    fun updateWorldSettings(newSettings: de.luca.dungeon_master_manager.data.WorldSettings) {
+        _worldSettings.value = newSettings
+        viewModelScope.launch {
+            configLock.withLock {
+                val updated = currentConfig.copy(worldSettings = newSettings)
+                currentConfig = updated
+                projectRepository.saveProjectConfig(project.path, updated)
+            }
+        }
+    }
+
     // Tabs
     private val _openTabs = MutableStateFlow<List<EditorTab>>(emptyList())
     val openTabs: StateFlow<List<EditorTab>> = _openTabs
