@@ -57,4 +57,16 @@ class WorldSettingsTest {
         assertEquals(custom.accentColorHex, decoded.accentColorHex)
         assertTrue(decoded.damageTypes.any { it.id == "SOULBURN" && it.name == "Seelenbrand" && it.colorHex == "#9933FF" })
     }
+
+    @Test
+    fun campaignAccentPaletteClampsPureBlackAndWhiteForReadability() {
+        val fromBlack = de.luca.dungeon_master_manager.ui.theme.CampaignAccentPalette.fromColor(androidx.compose.ui.graphics.Color.Black)
+        val fromWhite = de.luca.dungeon_master_manager.ui.theme.CampaignAccentPalette.fromColor(androidx.compose.ui.graphics.Color.White)
+
+        // Primary must be noticeably lifted above black and toned down from blinding white
+        assertTrue(fromBlack.primary.red >= 0.4f)
+        assertTrue(fromWhite.primary.red <= 0.9f)
+        assertTrue(fromBlack.bright.red > fromBlack.primary.red)
+        assertTrue(fromBlack.container.red < fromBlack.primary.red)
+    }
 }

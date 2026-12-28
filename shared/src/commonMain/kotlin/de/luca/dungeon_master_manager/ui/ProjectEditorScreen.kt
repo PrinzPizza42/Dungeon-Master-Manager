@@ -345,8 +345,13 @@ fun ProjectEditorScreen(
         }
     }
 
+    val accentPalette = worldSettings.accentColorHex
+        ?.let { de.luca.dungeon_master_manager.parseHexColor(it) }
+        ?.let { de.luca.dungeon_master_manager.ui.theme.CampaignAccentPalette.fromColor(it) }
+        ?: de.luca.dungeon_master_manager.ui.theme.CampaignAccentPalette.DefaultGold
     androidx.compose.runtime.CompositionLocalProvider(
-        de.luca.dungeon_master_manager.data.LocalWorldSettings provides worldSettings
+        de.luca.dungeon_master_manager.data.LocalWorldSettings provides worldSettings,
+        de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent provides accentPalette,
     ) {
     Box(
         modifier = Modifier
