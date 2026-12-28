@@ -67,6 +67,7 @@ fun ItemManagerDialog(
     onDismiss: () -> Unit,
     onOpenItemPopout: ((ItemEntry) -> Unit)? = null,
     onCreateEntityFromItem: ((ItemEntry) -> Unit)? = null,
+    onOpenComparisonPopout: ((de.luca.dungeon_master_manager.data.ComparisonPopoutRequest) -> Unit)? = null,
 ) {
     val itemVm = rememberItemViewModel(projectPath)
     val projectItems by itemVm.projectItems.collectAsState()
@@ -131,8 +132,16 @@ fun ItemManagerDialog(
     var detailPopupEntry by remember { mutableStateOf<ItemEntry?>(null) }
     var showImportDialog by remember { mutableStateOf(false) }
     var comparePair by remember { mutableStateOf<Pair<ItemEntry, ItemEntry>?>(null) }
+    val compareState by CompendiumComparisonStore.stateFor(projectPath, CompendiumCompareKind.ITEM).collectAsState()
+    var compareDockExpanded by remember { mutableStateOf(false) }
+    var showCompareMatrix by remember { mutableStateOf(false) }
+    val compareEntries = remember(compareState.keys, allEntries) {
+        val byKey = allEntries.associateBy { CompendiumEntryKey(it.isGlobal, it.item.id) }
+        compareState.keys.mapNotNull { byKey[it] }
+    }
+    val dockBottomPad = if (compareEntries.isNotEmpty()) 52.dp else 0.dp
 
-    val anySubDialogOpen = showCreateEditor || editingEntry != null || pendingDelete != null || exportEntries != null || detailPopupEntry != null || showImportDialog
+    val anySubDialogOpen = showCreateEditor || editingEntry != null || pendingDelete != null || exportEntries != null || detailPopupEntry != null || showImportDialog || showCompareMatrix || comparePair != null
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val copyItemForDiscord: (ItemEntry) -> Unit = { entry ->
         val dmgStrings = strings.damage
@@ -206,6 +215,7 @@ fun ItemManagerDialog(
             color = GrimoireColors.Background,
             border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
         ) {
+            Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 // Header
                 Row(
@@ -650,11 +660,13 @@ fun ItemManagerDialog(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .smoothMouseWheelScroll(splitListState, enabled = smoothScroll)
-                                            .padding(end = 10.dp),
+                                            .padding(end = 10.dp, bottom = dockBottomPad),
                                         verticalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
                                         items(filteredEntries, key = { "${it.isGlobal}:${it.item.id}" }) { entry ->
                                             val key = "${entry.isGlobal}:${entry.item.id}"
+                                            val entryKey = CompendiumEntryKey(entry.isGlobal, entry.item.id)
+                                            val inComparison = entryKey in compareState.keys
                                             var menuExpanded by remember { mutableStateOf(false) }
                                             Box {
                                                 ItemCompactRow(
@@ -671,6 +683,10 @@ fun ItemManagerDialog(
                                                     },
                                                     onToggleFavorite = {
                                                         itemVm.toggleFavorite(entry.isGlobal, entry.item.id, !entry.item.isFavorite)
+                                                    },
+                                                    inComparison = inComparison,
+                                                    onToggleCompare = {
+                                                        CompendiumComparisonStore.toggle(projectPath, CompendiumCompareKind.ITEM, entryKey)
                                                     },
                                                     modifier = Modifier.onSecondaryClick { menuExpanded = true },
                                                 )
@@ -691,6 +707,10 @@ fun ItemManagerDialog(
                                                     onCopyScope = { itemVm.copyItem(entry.item, toGlobal = !entry.isGlobal) },
                                                     onToggleFavorite = { itemVm.toggleFavorite(entry.isGlobal, entry.item.id, !entry.item.isFavorite) },
                                                     onDelete = { pendingDelete = entry },
+                                                    inComparison = inComparison,
+                                                    onToggleCompare = {
+                                                        CompendiumComparisonStore.toggle(projectPath, CompendiumCompareKind.ITEM, entryKey)
+                                                    },
                                                 )
                                             }
                                         }
@@ -716,6 +736,7 @@ fun ItemManagerDialog(
                                             .padding(top = 16.dp, bottom = 16.dp, start = 16.dp, end = 22.dp),
                                     ) {
                                         if (selectedEntry != null) {
+                                            val selKey = CompendiumEntryKey(selectedEntry.isGlobal, selectedEntry.item.id)
                                             ItemDetailCard(
                                                 entry = selectedEntry,
                                                 canCopyScope = !isGlobalOnly && projectPath != null,
@@ -735,6 +756,10 @@ fun ItemManagerDialog(
                                                 onCreateEntity = onCreateEntityFromItem?.let { cb -> { cb(selectedEntry) } },
                                                 onDelete = { pendingDelete = selectedEntry },
                                                 projectPath = projectPath,
+                                                inComparison = selKey in compareState.keys,
+                                                onToggleCompare = {
+                                                    CompendiumComparisonStore.toggle(projectPath, CompendiumCompareKind.ITEM, selKey)
+                                                },
                                             )
                                         }
                                     }
@@ -878,7 +903,17 @@ fun ItemManagerDialog(
                                         Text(formattedCost ?: "-", color = GrimoireColors.ParchmentMuted, fontSize = 11.sp, modifier = Modifier.weight(0.9f))
                                         Text(item.weightLb?.let { "$it ${worldSettings.weightUnit}" } ?: "-", color = GrimoireColors.ParchmentMuted, fontSize = 11.sp, modifier = Modifier.weight(0.7f))
                                         Text(its.rarityName(item.rarity), color = itemRarityColor(item.rarity), fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                        val rowEntryKey = CompendiumEntryKey(entry.isGlobal, item.id)
+                                        CompareToggleIconButton(
+                                            inComparison = rowEntryKey in compareState.keys,
+                                            onToggle = {
+                                                CompendiumComparisonStore.toggle(projectPath, CompendiumCompareKind.ITEM, rowEntryKey)
+                                            },
+                                            contentDescription = "${cs.compareToggle}: ${item.name}",
+                                            modifier = Modifier.padding(start = 6.dp),
+                                        )
                                     }
+                                    val rowMenuEntryKey = CompendiumEntryKey(entry.isGlobal, item.id)
                                     CompendiumEntryContextMenu(
                                         expanded = menuExpanded,
                                         onDismiss = { menuExpanded = false },
@@ -896,6 +931,10 @@ fun ItemManagerDialog(
                                         onCopyScope = { itemVm.copyItem(entry.item, toGlobal = !entry.isGlobal) },
                                         onToggleFavorite = { itemVm.toggleFavorite(entry.isGlobal, entry.item.id, !entry.item.isFavorite) },
                                         onDelete = { pendingDelete = entry },
+                                        inComparison = rowMenuEntryKey in compareState.keys,
+                                        onToggleCompare = {
+                                            CompendiumComparisonStore.toggle(projectPath, CompendiumCompareKind.ITEM, rowMenuEntryKey)
+                                        },
                                     )
                                     }
                                 }
@@ -953,16 +992,29 @@ fun ItemManagerDialog(
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {
                                                 Text(item.name, color = GrimoireColors.ParchmentLight, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                                if (isMultiSelect) {
-                                                    Checkbox(
-                                                        checked = key in multiSelectedKeys,
-                                                        onCheckedChange = { checked ->
-                                                            multiSelectedKeys = if (checked) multiSelectedKeys + key else multiSelectedKeys - key
+                                                val gridEntryKey = CompendiumEntryKey(entry.isGlobal, item.id)
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                ) {
+                                                    CompareToggleIconButton(
+                                                        inComparison = gridEntryKey in compareState.keys,
+                                                        onToggle = {
+                                                            CompendiumComparisonStore.toggle(projectPath, CompendiumCompareKind.ITEM, gridEntryKey)
                                                         },
-                                                        modifier = Modifier.size(18.dp),
+                                                        contentDescription = "${cs.compareToggle}: ${item.name}",
                                                     )
-                                                } else if (item.isFavorite) {
-                                                    Text("★", color = LocalCampaignAccent.current.bright, fontSize = 14.sp)
+                                                    if (isMultiSelect) {
+                                                        Checkbox(
+                                                            checked = key in multiSelectedKeys,
+                                                            onCheckedChange = { checked ->
+                                                                multiSelectedKeys = if (checked) multiSelectedKeys + key else multiSelectedKeys - key
+                                                            },
+                                                            modifier = Modifier.size(18.dp),
+                                                        )
+                                                    } else if (item.isFavorite) {
+                                                        Text("★", color = LocalCampaignAccent.current.bright, fontSize = 14.sp)
+                                                    }
                                                 }
                                             }
                                             Text(
@@ -995,6 +1047,14 @@ fun ItemManagerDialog(
                                         onCopyScope = { itemVm.copyItem(entry.item, toGlobal = !entry.isGlobal) },
                                         onToggleFavorite = { itemVm.toggleFavorite(entry.isGlobal, entry.item.id, !entry.item.isFavorite) },
                                         onDelete = { pendingDelete = entry },
+                                        inComparison = CompendiumEntryKey(entry.isGlobal, item.id) in compareState.keys,
+                                        onToggleCompare = {
+                                            CompendiumComparisonStore.toggle(
+                                                projectPath,
+                                                CompendiumCompareKind.ITEM,
+                                                CompendiumEntryKey(entry.isGlobal, item.id),
+                                            )
+                                        },
                                     )
                                     }
                                 }
@@ -1008,6 +1068,49 @@ fun ItemManagerDialog(
                     }
                 }
             }
+            if (compareEntries.isNotEmpty()) {
+                CompendiumCompareDock(
+                    items = compareEntries.map { entry ->
+                        val item = entry.item
+                        val stat = item.armorStats?.let { "${its.armorClass} ${it.formatAc(its.dexShort, "max.")}" }
+                            ?: item.cost?.formatEntries(strings.locale, worldSettings::currencyLabel)
+                            ?: its.categoryName(item.category)
+                        CompareDockItem(
+                            key = CompendiumEntryKey(entry.isGlobal, item.id),
+                            name = item.name,
+                            subtitle = stat,
+                        )
+                    },
+                    expanded = compareDockExpanded,
+                    onToggleExpanded = { compareDockExpanded = !compareDockExpanded },
+                    onMoveUp = { idx -> CompendiumComparisonStore.move(projectPath, CompendiumCompareKind.ITEM, idx, idx - 1) },
+                    onMoveDown = { idx -> CompendiumComparisonStore.move(projectPath, CompendiumCompareKind.ITEM, idx, idx + 1) },
+                    onRemove = { key -> CompendiumComparisonStore.remove(projectPath, CompendiumCompareKind.ITEM, key) },
+                    onClear = {
+                        CompendiumComparisonStore.clear(projectPath, CompendiumCompareKind.ITEM)
+                        compareDockExpanded = false
+                    },
+                    onOpenCompare = {
+                        if (compareEntries.size >= 2) {
+                            showCompareMatrix = true
+                            comparePair = compareEntries[0] to compareEntries[1]
+                        }
+                    },
+                    onOpenComparePopout = onOpenComparisonPopout?.let { cb ->
+                        {
+                            cb(
+                                de.luca.dungeon_master_manager.data.ComparisonPopoutRequest(
+                                    kind = CompendiumCompareKind.ITEM,
+                                    projectPath = projectPath.orEmpty(),
+                                    isGlobalOnly = isGlobalOnly,
+                                )
+                            )
+                        }
+                    },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp),
+                )
+            }
+            } // end Surface Box
         }
     }
 
@@ -1237,6 +1340,8 @@ private fun ItemCompactRow(
     onCheckedChange: (Boolean) -> Unit,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
+    inComparison: Boolean = false,
+    onToggleCompare: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val its = strings.items
@@ -1280,6 +1385,13 @@ private fun ItemCompactRow(
         if (item.isMagical) {
             MiniBadge("✦", Color(0xFFB388EB))
         }
+        if (onToggleCompare != null) {
+            CompareToggleIconButton(
+                inComparison = inComparison,
+                onToggle = onToggleCompare,
+                contentDescription = "${strings.compendium.compareToggle}: ${item.name}",
+            )
+        }
         Text(
             text = if (item.isFavorite) "★" else "☆",
             color = if (item.isFavorite) LocalCampaignAccent.current.bright else GrimoireColors.ParchmentDim,
@@ -1303,6 +1415,8 @@ fun ItemDetailCard(
     onCreateEntity: (() -> Unit)? = null,
     onDelete: () -> Unit,
     projectPath: String? = null,
+    inComparison: Boolean = false,
+    onToggleCompare: (() -> Unit)? = null,
 ) {
     val its = strings.items
     val cs = strings.compendium
@@ -1336,7 +1450,17 @@ fun ItemDetailCard(
                     fontStyle = FontStyle.Italic,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onToggleCompare != null) {
+                    CompareToggleIconButton(
+                        inComparison = inComparison,
+                        onToggle = onToggleCompare,
+                        contentDescription = "${cs.compareToggle}: ${item.name}",
+                    )
+                }
                 MiniBadge(if (entry.isGlobal) cs.global else cs.campaign, GrimoireColors.ParchmentMuted)
                 if (item.isMagical) MiniBadge(its.magical, Color(0xFFB388EB))
                 if (item.requiresAttunement) MiniBadge(its.attunement, LocalCampaignAccent.current.bright)

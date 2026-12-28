@@ -923,6 +923,25 @@ interface CompendiumStrings {
     val columnFlags: String
     val copyForDiscord: String
     val copyAsMarkdown: String
+    val compareToggle: String
+    val compareAdd: String
+    val compareRemove: String
+    fun compareListCount(count: Int): String
+    val clearCompareList: String
+    val compareNow: String
+    val compareAddMinHint: String
+    val addEntryToCompare: String
+    val similarSuggestions: String
+    val onlyDifferences: String
+    val baseline: String
+    val evalBetterWorse: String
+    val evalNeutral: String
+    val jumpToSection: String
+    val copyAsMarkdownTable: String
+    val syncWithCompareList: String
+    val dexModifier: String
+    val openCompareAsWindow: String
+    fun comparisonWindowTitle(kindLabel: String, campaign: String): String
     val exportPdf: String
     val filters: String
     val presets: String

@@ -86,6 +86,8 @@ fun CompendiumEntryContextMenu(
     onCopyScope: () -> Unit,
     onToggleFavorite: () -> Unit,
     onDelete: () -> Unit,
+    inComparison: Boolean = false,
+    onToggleCompare: (() -> Unit)? = null,
 ) {
     val cs = strings.compendium
     DropdownMenu(
@@ -93,6 +95,17 @@ fun CompendiumEntryContextMenu(
         onDismissRequest = onDismiss,
         modifier = Modifier.background(GrimoireColors.SurfaceCard),
     ) {
+        if (onToggleCompare != null) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = if (inComparison) "⇄ ${cs.compareRemove}" else "⇄ ${cs.compareAdd}",
+                        color = LocalCampaignAccent.current.bright,
+                    )
+                },
+                onClick = { onDismiss(); onToggleCompare() },
+            )
+        }
         DropdownMenuItem(
             text = { Text(strings.common.edit, color = GrimoireColors.ParchmentLight) },
             onClick = { onDismiss(); onEdit() },

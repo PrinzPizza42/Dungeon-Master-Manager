@@ -68,6 +68,7 @@ fun SpellManagerDialog(
     isGlobalOnly: Boolean = false,
     onDismiss: () -> Unit,
     onOpenSpellPopout: ((SpellEntry) -> Unit)? = null,
+    onOpenComparisonPopout: ((de.luca.dungeon_master_manager.data.ComparisonPopoutRequest) -> Unit)? = null,
 ) {
     val spellVm = rememberSpellViewModel(projectPath)
     val projectSpells by spellVm.projectSpells.collectAsState()
@@ -132,8 +133,16 @@ fun SpellManagerDialog(
     var detailPopupEntry by remember { mutableStateOf<SpellEntry?>(null) }
     var showImportDialog by remember { mutableStateOf(false) }
     var comparePair by remember { mutableStateOf<Pair<SpellEntry, SpellEntry>?>(null) }
+    val compareState by CompendiumComparisonStore.stateFor(projectPath, CompendiumCompareKind.SPELL).collectAsState()
+    var compareDockExpanded by remember { mutableStateOf(false) }
+    var showCompareMatrix by remember { mutableStateOf(false) }
+    val compareEntries = remember(compareState.keys, allEntries) {
+        val byKey = allEntries.associateBy { CompendiumEntryKey(it.isGlobal, it.spell.id) }
+        compareState.keys.mapNotNull { byKey[it] }
+    }
+    val dockBottomPad = if (compareEntries.isNotEmpty()) 52.dp else 0.dp
 
-    val anySubDialogOpen = showCreateEditor || editingEntry != null || pendingDelete != null || exportEntries != null || detailPopupEntry != null || showImportDialog
+    val anySubDialogOpen = showCreateEditor || editingEntry != null || pendingDelete != null || exportEntries != null || detailPopupEntry != null || showImportDialog || showCompareMatrix || comparePair != null
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val copySpellForDiscord: (SpellEntry) -> Unit = { entry ->
         val dmgStrings = strings.damage
@@ -204,6 +213,7 @@ fun SpellManagerDialog(
             color = GrimoireColors.Background,
             border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
         ) {
+            Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 // Header
                 Row(
@@ -643,11 +653,13 @@ fun SpellManagerDialog(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .smoothMouseWheelScroll(splitListState, enabled = smoothScroll)
-                                            .padding(end = 10.dp),
+                                            .padding(end = 10.dp, bottom = dockBottomPad),
                                         verticalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
                                         items(filteredEntries, key = { "${it.isGlobal}:${it.spell.id}" }) { entry ->
                                             val key = "${entry.isGlobal}:${entry.spell.id}"
+                                            val entryKey = CompendiumEntryKey(entry.isGlobal, entry.spell.id)
+                                            val inComparison = entryKey in compareState.keys
                                             var menuExpanded by remember { mutableStateOf(false) }
                                             Box {
                                                 SpellCompactRow(
@@ -664,6 +676,10 @@ fun SpellManagerDialog(
                                                     },
                                                     onToggleFavorite = {
                                                         spellVm.toggleFavorite(entry.isGlobal, entry.spell.id, !entry.spell.isFavorite)
+                                                    },
+                                                    inComparison = inComparison,
+                                                    onToggleCompare = {
+                                                        CompendiumComparisonStore.toggle(projectPath, CompendiumCompareKind.SPELL, entryKey)
                                                     },
                                                     modifier = Modifier.onSecondaryClick { menuExpanded = true },
                                                 )
@@ -684,6 +700,10 @@ fun SpellManagerDialog(
                                                     onCopyScope = { spellVm.copySpell(entry.spell, toGlobal = !entry.isGlobal) },
                                                     onToggleFavorite = { spellVm.toggleFavorite(entry.isGlobal, entry.spell.id, !entry.spell.isFavorite) },
                                                     onDelete = { pendingDelete = entry },
+                                                    inComparison = inComparison,
+                                                    onToggleCompare = {
+                                                        CompendiumComparisonStore.toggle(projectPath, CompendiumCompareKind.SPELL, entryKey)
+                                                    },
                                                 )
                                             }
                                         }
@@ -709,6 +729,7 @@ fun SpellManagerDialog(
                                             .padding(top = 16.dp, bottom = 16.dp, start = 16.dp, end = 22.dp),
                                     ) {
                                         if (selectedEntry != null) {
+                                            val selKey = CompendiumEntryKey(selectedEntry.isGlobal, selectedEntry.spell.id)
                                             SpellDetailCard(
                                                 entry = selectedEntry,
                                                 canCopyScope = !isGlobalOnly && projectPath != null,
@@ -727,6 +748,10 @@ fun SpellManagerDialog(
                                                 onPopout = onOpenSpellPopout?.let { cb -> { cb(selectedEntry) } },
                                                 onDelete = { pendingDelete = selectedEntry },
                                                 projectPath = projectPath,
+                                                inComparison = selKey in compareState.keys,
+                                                onToggleCompare = {
+                                                    CompendiumComparisonStore.toggle(projectPath, CompendiumCompareKind.SPELL, selKey)
+                                                },
                                             )
                                         }
                                     }
@@ -875,7 +900,17 @@ fun SpellManagerDialog(
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.weight(0.7f),
                                         )
+                                        val rowEntryKey = CompendiumEntryKey(entry.isGlobal, entry.spell.id)
+                                        CompareToggleIconButton(
+                                            inComparison = rowEntryKey in compareState.keys,
+                                            onToggle = {
+                                                CompendiumComparisonStore.toggle(projectPath, CompendiumCompareKind.SPELL, rowEntryKey)
+                                            },
+                                            contentDescription = "${cs.compareToggle}: ${entry.spell.name}",
+                                            modifier = Modifier.padding(start = 6.dp),
+                                        )
                                     }
+                                    val rowMenuKey = CompendiumEntryKey(entry.isGlobal, entry.spell.id)
                                     CompendiumEntryContextMenu(
                                         expanded = menuExpanded,
                                         onDismiss = { menuExpanded = false },
@@ -893,6 +928,10 @@ fun SpellManagerDialog(
                                         onCopyScope = { spellVm.copySpell(entry.spell, toGlobal = !entry.isGlobal) },
                                         onToggleFavorite = { spellVm.toggleFavorite(entry.isGlobal, entry.spell.id, !entry.spell.isFavorite) },
                                         onDelete = { pendingDelete = entry },
+                                        inComparison = rowMenuKey in compareState.keys,
+                                        onToggleCompare = {
+                                            CompendiumComparisonStore.toggle(projectPath, CompendiumCompareKind.SPELL, rowMenuKey)
+                                        },
                                     )
                                     }
                                 }
@@ -957,16 +996,29 @@ fun SpellManagerDialog(
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier = Modifier.weight(1f),
                                                 )
-                                                if (isMultiSelect) {
-                                                    Checkbox(
-                                                        checked = key in multiSelectedKeys,
-                                                        onCheckedChange = { checked ->
-                                                            multiSelectedKeys = if (checked) multiSelectedKeys + key else multiSelectedKeys - key
+                                                val gridKey = CompendiumEntryKey(entry.isGlobal, entry.spell.id)
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                ) {
+                                                    CompareToggleIconButton(
+                                                        inComparison = gridKey in compareState.keys,
+                                                        onToggle = {
+                                                            CompendiumComparisonStore.toggle(projectPath, CompendiumCompareKind.SPELL, gridKey)
                                                         },
-                                                        modifier = Modifier.size(18.dp),
+                                                        contentDescription = "${cs.compareToggle}: ${entry.spell.name}",
                                                     )
-                                                } else if (entry.spell.isFavorite) {
-                                                    Text("★", color = LocalCampaignAccent.current.bright, fontSize = 14.sp)
+                                                    if (isMultiSelect) {
+                                                        Checkbox(
+                                                            checked = key in multiSelectedKeys,
+                                                            onCheckedChange = { checked ->
+                                                                multiSelectedKeys = if (checked) multiSelectedKeys + key else multiSelectedKeys - key
+                                                            },
+                                                            modifier = Modifier.size(18.dp),
+                                                        )
+                                                    } else if (entry.spell.isFavorite) {
+                                                        Text("★", color = LocalCampaignAccent.current.bright, fontSize = 14.sp)
+                                                    }
                                                 }
                                             }
                                             Text(
@@ -1003,6 +1055,14 @@ fun SpellManagerDialog(
                                         onCopyScope = { spellVm.copySpell(entry.spell, toGlobal = !entry.isGlobal) },
                                         onToggleFavorite = { spellVm.toggleFavorite(entry.isGlobal, entry.spell.id, !entry.spell.isFavorite) },
                                         onDelete = { pendingDelete = entry },
+                                        inComparison = CompendiumEntryKey(entry.isGlobal, entry.spell.id) in compareState.keys,
+                                        onToggleCompare = {
+                                            CompendiumComparisonStore.toggle(
+                                                projectPath,
+                                                CompendiumCompareKind.SPELL,
+                                                CompendiumEntryKey(entry.isGlobal, entry.spell.id),
+                                            )
+                                        },
                                     )
                                     }
                                 }
@@ -1016,6 +1076,46 @@ fun SpellManagerDialog(
                     }
                 }
             }
+            if (compareEntries.isNotEmpty()) {
+                CompendiumCompareDock(
+                    items = compareEntries.map { entry ->
+                        val sp = entry.spell
+                        CompareDockItem(
+                            key = CompendiumEntryKey(entry.isGlobal, sp.id),
+                            name = sp.name,
+                            subtitle = "${ss.levelLabel(sp.level)} · ${ss.schoolName(sp.school)}",
+                        )
+                    },
+                    expanded = compareDockExpanded,
+                    onToggleExpanded = { compareDockExpanded = !compareDockExpanded },
+                    onMoveUp = { idx -> CompendiumComparisonStore.move(projectPath, CompendiumCompareKind.SPELL, idx, idx - 1) },
+                    onMoveDown = { idx -> CompendiumComparisonStore.move(projectPath, CompendiumCompareKind.SPELL, idx, idx + 1) },
+                    onRemove = { key -> CompendiumComparisonStore.remove(projectPath, CompendiumCompareKind.SPELL, key) },
+                    onClear = {
+                        CompendiumComparisonStore.clear(projectPath, CompendiumCompareKind.SPELL)
+                        compareDockExpanded = false
+                    },
+                    onOpenCompare = {
+                        if (compareEntries.size >= 2) {
+                            showCompareMatrix = true
+                            comparePair = compareEntries[0] to compareEntries[1]
+                        }
+                    },
+                    onOpenComparePopout = onOpenComparisonPopout?.let { cb ->
+                        {
+                            cb(
+                                de.luca.dungeon_master_manager.data.ComparisonPopoutRequest(
+                                    kind = CompendiumCompareKind.SPELL,
+                                    projectPath = projectPath.orEmpty(),
+                                    isGlobalOnly = isGlobalOnly,
+                                )
+                            )
+                        }
+                    },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp),
+                )
+            }
+            } // end Surface Box
         }
     }
 
@@ -1192,6 +1292,8 @@ private fun SpellCompactRow(
     onCheckedChange: (Boolean) -> Unit,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
+    inComparison: Boolean = false,
+    onToggleCompare: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val ss = strings.spells
@@ -1256,6 +1358,13 @@ private fun SpellCompactRow(
         if (entry.spell.isRitual) {
             MiniBadge(ss.ritualShort, Color(0xFF7FAFD4))
         }
+        if (onToggleCompare != null) {
+            CompareToggleIconButton(
+                inComparison = inComparison,
+                onToggle = onToggleCompare,
+                contentDescription = "${strings.compendium.compareToggle}: ${entry.spell.name}",
+            )
+        }
         Text(
             text = if (entry.spell.isFavorite) "★" else "☆",
             color = if (entry.spell.isFavorite) LocalCampaignAccent.current.bright else GrimoireColors.ParchmentDim,
@@ -1278,6 +1387,8 @@ fun SpellDetailCard(
     onPopout: (() -> Unit)? = null,
     onDelete: () -> Unit,
     projectPath: String? = null,
+    inComparison: Boolean = false,
+    onToggleCompare: (() -> Unit)? = null,
 ) {
     val ss = strings.spells
     val cs = strings.compendium
@@ -1318,6 +1429,13 @@ fun SpellDetailCard(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (onToggleCompare != null) {
+                    CompareToggleIconButton(
+                        inComparison = inComparison,
+                        onToggle = onToggleCompare,
+                        contentDescription = "${cs.compareToggle}: ${spell.name}",
+                    )
+                }
                 MiniBadge(if (entry.isGlobal) cs.global else cs.campaign, GrimoireColors.ParchmentMuted)
                 if (spell.isConcentration) MiniBadge(ss.concentration, LocalCampaignAccent.current.bright)
                 if (spell.isRitual) MiniBadge(ss.ritual, Color(0xFF7FAFD4))
