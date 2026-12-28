@@ -210,4 +210,44 @@ class CompendiumComparisonEngineTest {
         val mdDiffOnly = exportComparisonAsMarkdownTable(matrix, onlyDifferences = true)
         assertTrue(mdDiffOnly.lines().size <= mdAll.lines().size)
     }
+
+    @Test
+    fun comparisonStoreTogglesReordersAndFallsBackBaselineOnRemoval() {
+        CompendiumComparisonStore.clearForTests()
+        try {
+            val proj = "/tmp/test-campaign"
+            val k1 = CompendiumEntryKey(true, "a")
+            val k2 = CompendiumEntryKey(true, "b")
+            val k3 = CompendiumEntryKey(false, "c")
+
+            CompendiumComparisonStore.toggle(proj, CompendiumCompareKind.ITEM, k1)
+            CompendiumComparisonStore.toggle(proj, CompendiumCompareKind.ITEM, k2)
+            CompendiumComparisonStore.toggle(proj, CompendiumCompareKind.ITEM, k3)
+
+            var state = CompendiumComparisonStore.stateFor(proj, CompendiumCompareKind.ITEM).value
+            assertEquals(listOf(k1, k2, k3), state.keys)
+            assertEquals(k1, state.resolvedBaseline())
+
+            // Reorder k3 to index 0
+            CompendiumComparisonStore.move(proj, CompendiumCompareKind.ITEM, 2, 0)
+            state = CompendiumComparisonStore.stateFor(proj, CompendiumCompareKind.ITEM).value
+            assertEquals(listOf(k3, k1, k2), state.keys)
+
+            // Switch baseline to k2, then remove k2 -> falls back to first remaining key (k3)
+            CompendiumComparisonStore.setBaseline(proj, CompendiumCompareKind.ITEM, k2)
+            assertEquals(k2, CompendiumComparisonStore.stateFor(proj, CompendiumCompareKind.ITEM).value.resolvedBaseline())
+            CompendiumComparisonStore.toggle(proj, CompendiumCompareKind.ITEM, k2)
+            state = CompendiumComparisonStore.stateFor(proj, CompendiumCompareKind.ITEM).value
+            assertEquals(listOf(k3, k1), state.keys)
+            assertEquals(k3, state.resolvedBaseline())
+
+            // Clear empties list
+            CompendiumComparisonStore.clear(proj, CompendiumCompareKind.ITEM)
+            state = CompendiumComparisonStore.stateFor(proj, CompendiumCompareKind.ITEM).value
+            assertTrue(state.keys.isEmpty())
+            assertEquals(null, state.resolvedBaseline())
+        } finally {
+            CompendiumComparisonStore.clearForTests()
+        }
+    }
 }
