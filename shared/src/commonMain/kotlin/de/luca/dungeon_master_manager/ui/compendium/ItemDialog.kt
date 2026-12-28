@@ -27,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -145,7 +146,7 @@ fun ItemManagerDialog(
             rarityLabel = { r -> its.rarityName(r) },
             currencyLabel = { c -> its.currencyName(c) },
         )
-        clipboard.setText(androidx.compose.ui.text.AnnotatedString(formatCardsAsText(listOf(card), TextExportFormat.DISCORD)))
+        clipboard.setText(androidx.compose.ui.text.AnnotatedString(formatCardsAsText(listOf(card), TextExportFormat.MARKDOWN)))
         de.luca.dungeon_master_manager.data.NotificationCenter.success(cs.copiedToClipboard)
     }
     val viewMode = settings.itemViewMode
@@ -162,8 +163,9 @@ fun ItemManagerDialog(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .fillMaxHeight(0.95f)
+                .fillMaxWidth(0.88f)
+                .fillMaxHeight(0.88f)
+                .shadow(24.dp, RoundedCornerShape(10.dp))
                 .onPreviewKeyEvent { event ->
                     if (anySubDialogOpen || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     when (event.key) {

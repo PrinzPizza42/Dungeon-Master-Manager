@@ -103,7 +103,7 @@ fun CompendiumEntryContextMenu(
             )
         }
         DropdownMenuItem(
-            text = { Text(cs.copyForDiscord, color = GrimoireColors.GoldBright) },
+            text = { Text(cs.copyAsMarkdown, color = GrimoireColors.GoldBright) },
             onClick = { onDismiss(); onCopyForDiscord() },
         )
         DropdownMenuItem(

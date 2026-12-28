@@ -65,16 +65,16 @@ class ItemMenuTest {
                 // Open Export dialog: secret DM note MUST be hidden in export preview by default
                 click("Exportieren")
                 waitForText("Spieler-Export")
-                assertTrue(labels.any { it.contains("**__Flammenzunge") })
+                assertTrue(labels.any { it.contains("## Flammenzunge") })
                 assertFalse(
                     "DM note must be hidden in export preview by default!",
-                    labels.any { it.contains("**__Flammenzunge") && it.contains("Ignis") },
+                    labels.any { it.contains("## Flammenzunge") && it.contains("Ignis") },
                 )
 
                 // Toggle opt-in checkbox -> secret DM note appears in export preview
                 click("Geheime SL-Notizen einbeziehen")
                 waitFor("DM note in export preview") {
-                    labels.any { it.contains("**__Flammenzunge") && it.contains("Ignis") }
+                    labels.any { it.contains("## Flammenzunge") && it.contains("Ignis") }
                 }
                 click("Schließen")
 

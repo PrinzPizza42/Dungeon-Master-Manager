@@ -559,6 +559,7 @@ object GermanStrings : Strings {
         override val commandBatterySaver = LabeledText("Energiespar- / Leistungsmodus umschalten", "Schaltet Animationen und Atmosphäre-Effekte um")
         override val commandOpenSpells = LabeledText("Zauber öffnen", "Öffnet das Zauber-Kompendium")
         override val commandOpenItems = LabeledText("Items öffnen", "Öffnet das Item-Kompendium")
+        override val commandOpenWorldSettings = LabeledText("Welt-Einstellungen", "Öffnet Welt-, Währungs- und Akzentfarben-Einstellungen")
     }
 
     override val fight = object : FightStrings {
@@ -940,6 +941,7 @@ object GermanStrings : Strings {
         override val columnStats = "Werte"
         override val columnFlags = "Merkmale"
         override val copyForDiscord = "Für Discord kopieren"
+        override val copyAsMarkdown = "Als Markdown kopieren"
         override val exportPdf = "Exportieren…"
         override val filters = "Filter"
         override val presets = "Presets"

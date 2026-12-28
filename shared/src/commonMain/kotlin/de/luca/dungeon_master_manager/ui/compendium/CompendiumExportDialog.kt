@@ -56,7 +56,7 @@ fun CompendiumExportDialog(
     val scope = rememberCoroutineScope()
 
     var activeTab by remember { mutableStateOf(ExportTab.TEXT) }
-    var textFormat by remember { mutableStateOf(TextExportFormat.DISCORD) }
+    var textFormat by remember { mutableStateOf(TextExportFormat.MARKDOWN) }
     var pdfLayout by remember { mutableStateOf(PdfExportLayout.HANDOUT_A4) }
     var printerFriendly by remember { mutableStateOf(true) }
     var includeImages by remember { mutableStateOf(true) }

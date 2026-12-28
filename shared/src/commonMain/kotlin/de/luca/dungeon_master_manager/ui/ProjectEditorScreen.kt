@@ -425,6 +425,7 @@ fun ProjectEditorScreen(
                 onBack = onBackToLauncher,
                 windowState = windowState,
                 onCloseRequest = onCloseRequest,
+                onOpenWorldSettings = { showWorldSettingsDialog = true },
                 isExplorerVisible = isExplorerVisible,
                 onToggleExplorer = { toggleExplorer() }
             )
@@ -649,6 +650,7 @@ fun ProjectEditorScreen(
                         "cmd_start_fight" -> fightRequest = FightRequest()
                         "cmd_open_spells" -> showSpellDialog = true
                         "cmd_open_items" -> showItemDialog = true
+                        "cmd_open_world_settings" -> showWorldSettingsDialog = true
                         "cmd_open_settings" -> { showSettingsDialog = true }
                         "cmd_toggle_battery" -> {
                             coroutineScope.launch {
@@ -1440,7 +1442,6 @@ private fun EditorSidebar(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SidebarButton("❖ ${strings.entities.entities}", onManageEntities, Modifier.weight(1f))
                         SidebarButton("⚔ ${strings.fight.start}", onStartFight, Modifier.weight(1f))
-                        SidebarButton("⚙ ${strings.world.buttonLabel}", onOpenWorldSettings, Modifier.weight(1f))
                     }
                 }
             }

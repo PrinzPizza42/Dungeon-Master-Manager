@@ -547,6 +547,7 @@ object EnglishStrings : Strings {
         override val commandBatterySaver = LabeledText("Toggle Battery Saver / Performance mode", "Toggles animations and atmospheric effects")
         override val commandOpenSpells = LabeledText("Open Spells", "Opens the Spell Compendium")
         override val commandOpenItems = LabeledText("Open Items", "Opens the Item Compendium")
+        override val commandOpenWorldSettings = LabeledText("World Settings", "Opens campaign world, currency, and accent settings")
     }
 
     override val fight = object : FightStrings {
@@ -928,6 +929,7 @@ object EnglishStrings : Strings {
         override val columnStats = "Stats"
         override val columnFlags = "Flags"
         override val copyForDiscord = "Copy for Discord"
+        override val copyAsMarkdown = "Copy as Markdown"
         override val exportPdf = "Export…"
         override val filters = "Filters"
         override val presets = "Presets"

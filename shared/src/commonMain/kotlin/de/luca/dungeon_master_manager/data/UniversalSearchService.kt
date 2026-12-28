@@ -810,6 +810,7 @@ class UniversalSearchService(
             "cmd_open_explorer" to strings.finder.commandFileManager,
             "cmd_open_spells" to strings.finder.commandOpenSpells,
             "cmd_open_items" to strings.finder.commandOpenItems,
+            "cmd_open_world_settings" to strings.finder.commandOpenWorldSettings,
             "cmd_open_settings" to strings.finder.commandSettings,
             "cmd_toggle_battery" to strings.finder.commandBatterySaver
         )

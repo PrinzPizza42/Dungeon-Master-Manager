@@ -77,12 +77,12 @@ class SpellMenuTest {
                 click("Speichern")
                 waitForText("Arkane Welle")
 
-                // Open Export dialog and verify Discord preview
+                // Open Export dialog and verify Markdown preview
                 click("Arkane Welle")
                 frames()
                 click("Exportieren")
                 waitForText("Spieler-Export")
-                assertTrue(isShown("**__Arkane Welle__**"))
+                assertTrue(isShown("## Arkane Welle"))
                 click("Schließen")
 
                 // Delete the newly created spell

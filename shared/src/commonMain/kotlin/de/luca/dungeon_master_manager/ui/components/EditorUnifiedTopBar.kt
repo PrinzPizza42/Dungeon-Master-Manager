@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,6 +58,7 @@ fun EditorUnifiedTopBar(
     onCloseRequest: () -> Unit,
     modifier: Modifier = Modifier,
     onManageEntities: (() -> Unit)? = null,
+    onOpenWorldSettings: (() -> Unit)? = null,
     isExplorerVisible: Boolean = true,
     onToggleExplorer: (() -> Unit)? = null,
 ) {
@@ -131,6 +133,20 @@ fun EditorUnifiedTopBar(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+
+            if (onOpenWorldSettings != null) {
+                IconButton(
+                    onClick = onOpenWorldSettings,
+                    modifier = Modifier.size(24.dp).padding(start = 2.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = strings.world.dialogTitle,
+                        tint = GrimoireColors.GoldPrimary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
 
             if (onToggleExplorer != null) {
                 IconButton(

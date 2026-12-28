@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -80,7 +81,8 @@ fun CampaignWorldSettingsDialog(
             modifier = Modifier
                 .widthIn(min = 700.dp, max = 940.dp)
                 .fillMaxWidth(0.88f)
-                .fillMaxHeight(0.9f),
+                .fillMaxHeight(0.88f)
+                .shadow(24.dp, RoundedCornerShape(10.dp)),
             shape = RoundedCornerShape(10.dp),
             color = GrimoireColors.Surface,
             border = BorderStroke(1.dp, GrimoireColors.BorderBronze),

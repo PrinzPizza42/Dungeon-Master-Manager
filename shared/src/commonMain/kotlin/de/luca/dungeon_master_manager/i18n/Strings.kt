@@ -592,6 +592,7 @@ interface SearchStrings {
     val commandBatterySaver: LabeledText
     val commandOpenSpells: LabeledText
     val commandOpenItems: LabeledText
+    val commandOpenWorldSettings: LabeledText
 }
 
 interface FightStrings {
@@ -900,6 +901,7 @@ interface CompendiumStrings {
     val columnStats: String
     val columnFlags: String
     val copyForDiscord: String
+    val copyAsMarkdown: String
     val exportPdf: String
     val filters: String
     val presets: String
