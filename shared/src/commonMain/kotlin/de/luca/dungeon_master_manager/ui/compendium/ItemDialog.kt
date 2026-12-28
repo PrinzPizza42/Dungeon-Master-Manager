@@ -606,6 +606,9 @@ fun ItemManagerDialog(
                                 FilterChipSmall("★ ${cs.favoritesOnly}", filter.favoritesOnly) {
                                     filter = filter.copy(favoritesOnly = !filter.favoritesOnly)
                                 }
+                                FilterChipSmall("🖼 ${cs.hasImageOnly}", filter.hasImageOnly) {
+                                    filter = filter.copy(hasImageOnly = !filter.hasImageOnly)
+                                }
                             }
                         }
                         GrimoireVerticalScrollbar(
@@ -727,6 +730,7 @@ fun ItemManagerDialog(
                                                 onPopout = onOpenItemPopout?.let { cb -> { cb(selectedEntry) } },
                                                 onCreateEntity = onCreateEntityFromItem?.let { cb -> { cb(selectedEntry) } },
                                                 onDelete = { pendingDelete = selectedEntry },
+                                                projectPath = projectPath,
                                             )
                                         }
                                     }
@@ -929,6 +933,12 @@ fun ItemManagerDialog(
                                             modifier = Modifier.padding(12.dp),
                                             verticalArrangement = Arrangement.spacedBy(6.dp),
                                         ) {
+                                            CompendiumGridBanner(
+                                                imageFilePath = item.imageFilePath,
+                                                isGlobal = entry.isGlobal,
+                                                projectPath = projectPath,
+                                                contentDescription = item.name,
+                                            )
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1084,6 +1094,7 @@ fun ItemManagerDialog(
                             onPopout = onOpenItemPopout?.let { cb -> { cb(current) } },
                             onCreateEntity = onCreateEntityFromItem?.let { cb -> { cb(current) } },
                             onDelete = { pendingDelete = current },
+                            projectPath = projectPath,
                         )
                     }
                     GrimoireVerticalScrollbar(
@@ -1255,11 +1266,13 @@ fun ItemDetailCard(
     onPopout: (() -> Unit)? = null,
     onCreateEntity: (() -> Unit)? = null,
     onDelete: () -> Unit,
+    projectPath: String? = null,
 ) {
     val its = strings.items
     val cs = strings.compendium
     val item = entry.item
     val accent = itemRarityColor(item.rarity)
+    var showLightbox by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1268,8 +1281,16 @@ fun ItemDetailCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            CompendiumThumbnail(
+                imageFilePath = item.imageFilePath,
+                isGlobal = entry.isGlobal,
+                projectPath = projectPath,
+                contentDescription = item.name,
+                size = 88.dp,
+                onClick = { showLightbox = true },
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(item.name, color = GrimoireColors.GoldBright, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
@@ -1287,6 +1308,16 @@ fun ItemDetailCard(
         }
 
         GrimoireDivider(color = accent.copy(alpha = 0.45f))
+
+        if (showLightbox && !item.imageFilePath.isNullOrBlank()) {
+            CompendiumImageLightbox(
+                title = item.name,
+                imageFilePath = item.imageFilePath,
+                isGlobal = entry.isGlobal,
+                projectPath = projectPath,
+                onDismiss = { showLightbox = false },
+            )
+        }
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item.cost?.let { StatLine(its.cost, it.format { c -> its.currencyName(c) }) }

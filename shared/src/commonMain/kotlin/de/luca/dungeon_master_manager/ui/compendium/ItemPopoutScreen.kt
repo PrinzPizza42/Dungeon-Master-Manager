@@ -98,6 +98,7 @@ fun ItemPopoutScreen(
                             onExport = { showExportDialog = true },
                             onPopout = null,
                             onDelete = { showDeleteConfirm = true },
+                            projectPath = request.projectPath.ifBlank { null },
                         )
                     }
                     GrimoireVerticalScrollbar(

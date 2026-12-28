@@ -45,6 +45,7 @@ data class ItemFilterState(
     val sources: Set<String> = emptySet(),
     val includeNoSource: Boolean = false,
     val favoritesOnly: Boolean = false,
+    val hasImageOnly: Boolean = false,
     val sortOrder: ItemSortOrder = ItemSortOrder.NAME_ASC,
 ) {
     val activeFilterCount: Int
@@ -63,6 +64,7 @@ data class ItemFilterState(
             if (tag != null || tags.isNotEmpty()) add(1)
             if (sources.isNotEmpty() || includeNoSource) add(1)
             if (favoritesOnly) add(1)
+            if (hasImageOnly) add(1)
         }.size
 
     val hasActiveFilters: Boolean
@@ -216,6 +218,7 @@ fun filterAndRankItems(
         if (effectiveMagical != null && item.isMagical != effectiveMagical) return@mapNotNull null
         if (effectiveAttunement != null && item.requiresAttunement != effectiveAttunement) return@mapNotNull null
         if (filter.favoritesOnly && !item.isFavorite) return@mapNotNull null
+        if (filter.hasImageOnly && item.imageFilePath.isNullOrBlank()) return@mapNotNull null
         if (filter.stealthOkOnly && item.armorStats?.stealthDisadvantage == true) return@mapNotNull null
 
         if (filter.armorAcMin != null || filter.armorAcMax != null || filter.maxStrengthAllowed != null) {

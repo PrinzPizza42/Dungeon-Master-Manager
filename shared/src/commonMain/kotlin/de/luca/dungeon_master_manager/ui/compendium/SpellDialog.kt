@@ -598,6 +598,9 @@ fun SpellManagerDialog(
                                 FilterChipSmall("★ ${cs.favoritesOnly}", filter.favoritesOnly) {
                                     filter = filter.copy(favoritesOnly = !filter.favoritesOnly)
                                 }
+                                FilterChipSmall("🖼 ${cs.hasImageOnly}", filter.hasImageOnly) {
+                                    filter = filter.copy(hasImageOnly = !filter.hasImageOnly)
+                                }
                             }
                         }
                         GrimoireVerticalScrollbar(
@@ -719,6 +722,7 @@ fun SpellManagerDialog(
                                                 onExport = { exportEntries = listOf(selectedEntry) },
                                                 onPopout = onOpenSpellPopout?.let { cb -> { cb(selectedEntry) } },
                                                 onDelete = { pendingDelete = selectedEntry },
+                                                projectPath = projectPath,
                                             )
                                         }
                                     }
@@ -929,6 +933,12 @@ fun SpellManagerDialog(
                                             modifier = Modifier.padding(12.dp),
                                             verticalArrangement = Arrangement.spacedBy(6.dp),
                                         ) {
+                                            CompendiumGridBanner(
+                                                imageFilePath = entry.spell.imageFilePath,
+                                                isGlobal = entry.isGlobal,
+                                                projectPath = projectPath,
+                                                contentDescription = entry.spell.name,
+                                            )
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1095,6 +1105,7 @@ fun SpellManagerDialog(
                             onExport = { exportEntries = listOf(current) },
                             onPopout = onOpenSpellPopout?.let { cb -> { cb(current) } },
                             onDelete = { pendingDelete = current },
+                            projectPath = projectPath,
                         )
                     }
                     GrimoireVerticalScrollbar(
@@ -1258,12 +1269,14 @@ fun SpellDetailCard(
     onExport: () -> Unit,
     onPopout: (() -> Unit)? = null,
     onDelete: () -> Unit,
+    projectPath: String? = null,
 ) {
     val ss = strings.spells
     val cs = strings.compendium
     val spell = entry.spell
     val accent = spellSchoolColor(spell.school)
     val useGerman = strings.locale.language == "de"
+    var showLightbox by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1272,8 +1285,16 @@ fun SpellDetailCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            CompendiumThumbnail(
+                imageFilePath = spell.imageFilePath,
+                isGlobal = entry.isGlobal,
+                projectPath = projectPath,
+                contentDescription = spell.name,
+                size = 88.dp,
+                onClick = { showLightbox = true },
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = spell.name,
@@ -1296,6 +1317,16 @@ fun SpellDetailCard(
         }
 
         GrimoireDivider(color = accent.copy(alpha = 0.45f))
+
+        if (showLightbox && !spell.imageFilePath.isNullOrBlank()) {
+            CompendiumImageLightbox(
+                title = spell.name,
+                imageFilePath = spell.imageFilePath,
+                isGlobal = entry.isGlobal,
+                projectPath = projectPath,
+                onDismiss = { showLightbox = false },
+            )
+        }
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StatLine(ss.castingTime, spell.castingTime)

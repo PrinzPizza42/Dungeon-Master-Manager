@@ -63,6 +63,7 @@ data class SpellFilterState(
     val ritualOnly: Boolean = false,
     val noVerbalOnly: Boolean = false,
     val favoritesOnly: Boolean = false,
+    val hasImageOnly: Boolean = false,
     val sortOrder: SpellSortOrder = SpellSortOrder.LEVEL_ASC,
 ) {
     val activeFilterCount: Int
@@ -82,6 +83,7 @@ data class SpellFilterState(
             if (ritualOnly) add(1)
             if (noVerbalOnly) add(1)
             if (favoritesOnly) add(1)
+            if (hasImageOnly) add(1)
         }.size
 
     val hasActiveFilters: Boolean
@@ -347,6 +349,7 @@ fun filterAndRankSpells(
         if (!matchesComponentFilter(s.componentS, filter.filterS)) return@mapNotNull null
         if (!matchesComponentFilter(s.componentM, filter.filterM)) return@mapNotNull null
         if (filter.favoritesOnly && !s.isFavorite) return@mapNotNull null
+        if (filter.hasImageOnly && s.imageFilePath.isNullOrBlank()) return@mapNotNull null
 
         if (!filter.castingTimeQuery.isNullOrBlank()) {
             val ctNorm = normalizeForSearch(s.castingTime)
