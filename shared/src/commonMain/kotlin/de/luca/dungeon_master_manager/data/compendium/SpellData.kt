@@ -51,6 +51,7 @@ data class SpellRecord(
     val lastViewedAt: Long = 0L,
     val schoolId: String = school.name,
     val systemPack: String = "dnd5e",
+    val imageFilePath: String? = null,
 ) {
     fun componentsSummary(): String = buildList {
         if (componentV) add("V")
@@ -114,6 +115,7 @@ fun Spell.toRecord(): SpellRecord = SpellRecord(
     lastViewedAt = lastViewedAt,
     schoolId = school,
     systemPack = systemPack,
+    imageFilePath = imageFilePath,
 )
 
 fun AppDatabase.insertSpellRecord(record: SpellRecord) {
@@ -141,6 +143,7 @@ fun AppDatabase.insertSpellRecord(record: SpellRecord) {
         isFavorite = if (record.isFavorite) 1L else 0L,
         lastViewedAt = record.lastViewedAt,
         systemPack = record.systemPack.ifBlank { "dnd5e" },
+        imageFilePath = record.imageFilePath,
     )
 }
 
@@ -166,6 +169,7 @@ fun AppDatabase.updateSpellRecord(record: SpellRecord) {
         higherLevels = record.higherLevels,
         source = record.source,
         systemPack = record.systemPack.ifBlank { "dnd5e" },
+        imageFilePath = record.imageFilePath,
         id = record.id,
     )
 }

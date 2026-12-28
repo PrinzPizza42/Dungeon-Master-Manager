@@ -113,7 +113,14 @@ class ItemViewModel(private val projectPath: String?) : ViewModel() {
     fun copyItem(item: ItemRecord, toGlobal: Boolean): String {
         val copy = item.copy(id = UUID.randomUUID().toString())
         launchWrite(strings.errors.couldNotSave(item.name, "DB")) {
-            dbFor(toGlobal).insertItemRecord(copy)
+            val copiedImg = CompendiumImageStorage.copyImageForScope(
+                relPath = item.imageFilePath,
+                kind = CompendiumImageKind.ITEM,
+                fromGlobal = !toGlobal,
+                toGlobal = toGlobal,
+                projectPath = projectPath,
+            )
+            dbFor(toGlobal).insertItemRecord(copy.copy(imageFilePath = copiedImg))
             NotificationCenter.success(
                 if (toGlobal) strings.entities.copiedToGlobal(item.name) else strings.entities.copiedToCampaign(item.name)
             )

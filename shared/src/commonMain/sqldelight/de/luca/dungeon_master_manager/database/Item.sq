@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS Item (
     isFavorite INTEGER NOT NULL DEFAULT 0,
     lastViewedAt INTEGER NOT NULL DEFAULT 0,
     costJson TEXT,
-    systemPack TEXT NOT NULL DEFAULT 'dnd5e'
+    systemPack TEXT NOT NULL DEFAULT 'dnd5e',
+    imageFilePath TEXT
 );
 
 selectAll:
@@ -34,9 +35,9 @@ INSERT INTO Item(
     isMagical, requiresAttunement, attunementRequirement,
     costAmount, costCurrency, weightLb,
     tagsJson, weaponStatsJson, armorStatsJson,
-    description, dmNotes, source, isFavorite, lastViewedAt, costJson, systemPack
+    description, dmNotes, source, isFavorite, lastViewedAt, costJson, systemPack, imageFilePath
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateItem:
 UPDATE Item
@@ -44,7 +45,7 @@ SET name = ?, category = ?, subCategory = ?, rarity = ?,
     isMagical = ?, requiresAttunement = ?, attunementRequirement = ?,
     costAmount = ?, costCurrency = ?, weightLb = ?,
     tagsJson = ?, weaponStatsJson = ?, armorStatsJson = ?,
-    description = ?, dmNotes = ?, source = ?, costJson = ?, systemPack = ?
+    description = ?, dmNotes = ?, source = ?, costJson = ?, systemPack = ?, imageFilePath = ?
 WHERE id = ?;
 
 updateFavorite:

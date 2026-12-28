@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS Spell (
     source TEXT,
     isFavorite INTEGER NOT NULL DEFAULT 0,
     lastViewedAt INTEGER NOT NULL DEFAULT 0,
-    systemPack TEXT NOT NULL DEFAULT 'dnd5e'
+    systemPack TEXT NOT NULL DEFAULT 'dnd5e',
+    imageFilePath TEXT
 );
 
 selectAll:
@@ -36,9 +37,9 @@ INSERT INTO Spell(
     componentV, componentS, componentM, materialDetails,
     duration, isConcentration, isRitual,
     classesJson, tagsJson, attackOrSave, damageProfileJson,
-    description, higherLevels, source, isFavorite, lastViewedAt, systemPack
+    description, higherLevels, source, isFavorite, lastViewedAt, systemPack, imageFilePath
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateSpell:
 UPDATE Spell
@@ -46,7 +47,7 @@ SET name = ?, level = ?, school = ?, castingTime = ?, spellRange = ?,
     componentV = ?, componentS = ?, componentM = ?, materialDetails = ?,
     duration = ?, isConcentration = ?, isRitual = ?,
     classesJson = ?, tagsJson = ?, attackOrSave = ?, damageProfileJson = ?,
-    description = ?, higherLevels = ?, source = ?, systemPack = ?
+    description = ?, higherLevels = ?, source = ?, systemPack = ?, imageFilePath = ?
 WHERE id = ?;
 
 updateFavorite:

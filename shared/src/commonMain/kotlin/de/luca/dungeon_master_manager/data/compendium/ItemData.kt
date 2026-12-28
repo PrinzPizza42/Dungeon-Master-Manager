@@ -192,6 +192,7 @@ data class ItemRecord(
     val categoryId: String = category.name,
     val rarityId: String = rarity.name,
     val systemPack: String = "dnd5e",
+    val imageFilePath: String? = null,
 )
 
 data class ItemEntry(
@@ -270,6 +271,7 @@ fun Item.toRecord(): ItemRecord = ItemRecord(
     categoryId = category,
     rarityId = rarity,
     systemPack = systemPack,
+    imageFilePath = imageFilePath,
 )
 
 fun AppDatabase.insertItemRecord(record: ItemRecord) {
@@ -296,6 +298,7 @@ fun AppDatabase.insertItemRecord(record: ItemRecord) {
         lastViewedAt = record.lastViewedAt,
         costJson = encodeItemCost(record.cost),
         systemPack = record.systemPack.ifBlank { "dnd5e" },
+        imageFilePath = record.imageFilePath,
     )
 }
 
@@ -320,6 +323,7 @@ fun AppDatabase.updateItemRecord(record: ItemRecord) {
         source = record.source,
         costJson = encodeItemCost(record.cost),
         systemPack = record.systemPack.ifBlank { "dnd5e" },
+        imageFilePath = record.imageFilePath,
         id = record.id,
     )
 }

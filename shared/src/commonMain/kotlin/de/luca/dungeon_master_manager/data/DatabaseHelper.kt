@@ -92,14 +92,18 @@ object DatabaseHelper {
                 source TEXT,
                 isFavorite INTEGER NOT NULL DEFAULT 0,
                 lastViewedAt INTEGER NOT NULL DEFAULT 0,
-                systemPack TEXT NOT NULL DEFAULT 'dnd5e'
+                systemPack TEXT NOT NULL DEFAULT 'dnd5e',
+                imageFilePath TEXT
             );
             """.trimIndent(),
             0,
         )
 
         // Upgrade existing Spell tables lacking newer columns
-        for ((column, type) in listOf("systemPack" to "TEXT NOT NULL DEFAULT 'dnd5e'")) {
+        for ((column, type) in listOf(
+            "systemPack" to "TEXT NOT NULL DEFAULT 'dnd5e'",
+            "imageFilePath" to "TEXT",
+        )) {
             try {
                 driver.executeQuery(null, "SELECT $column FROM Spell LIMIT 1;", { QueryResult.Unit }, 0)
             } catch (_: Exception) {
@@ -134,7 +138,8 @@ object DatabaseHelper {
                 isFavorite INTEGER NOT NULL DEFAULT 0,
                 lastViewedAt INTEGER NOT NULL DEFAULT 0,
                 costJson TEXT,
-                systemPack TEXT NOT NULL DEFAULT 'dnd5e'
+                systemPack TEXT NOT NULL DEFAULT 'dnd5e',
+                imageFilePath TEXT
             );
             """.trimIndent(),
             0,
@@ -144,6 +149,7 @@ object DatabaseHelper {
         for ((column, type) in listOf(
             "costJson" to "TEXT",
             "systemPack" to "TEXT NOT NULL DEFAULT 'dnd5e'",
+            "imageFilePath" to "TEXT",
         )) {
             try {
                 driver.executeQuery(null, "SELECT $column FROM Item LIMIT 1;", { QueryResult.Unit }, 0)

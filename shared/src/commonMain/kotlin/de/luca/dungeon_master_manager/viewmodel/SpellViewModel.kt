@@ -114,7 +114,14 @@ class SpellViewModel(private val projectPath: String?) : ViewModel() {
     fun copySpell(spell: SpellRecord, toGlobal: Boolean): String {
         val copy = spell.copy(id = UUID.randomUUID().toString())
         launchWrite(strings.errors.couldNotSave(spell.name, "DB")) {
-            dbFor(toGlobal).insertSpellRecord(copy)
+            val copiedImg = CompendiumImageStorage.copyImageForScope(
+                relPath = spell.imageFilePath,
+                kind = CompendiumImageKind.SPELL,
+                fromGlobal = !toGlobal,
+                toGlobal = toGlobal,
+                projectPath = projectPath,
+            )
+            dbFor(toGlobal).insertSpellRecord(copy.copy(imageFilePath = copiedImg))
             NotificationCenter.success(
                 if (toGlobal) strings.entities.copiedToGlobal(spell.name) else strings.entities.copiedToCampaign(spell.name)
             )

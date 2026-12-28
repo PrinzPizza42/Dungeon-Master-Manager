@@ -50,6 +50,7 @@ suspend fun createEntityFromItem(
         type = "Item",
         color = null,
         notesFilePath = relativePath,
+        imageFilePath = item.imageFilePath?.let { "Images/$it" },
     )
     NotificationCenter.success(strings.compendium.entityCreatedFromItem(item.name))
     return entityId
