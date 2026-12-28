@@ -12,6 +12,7 @@ import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EntityInbox
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
 import de.luca.dungeon_master_manager.data.FollowWindowState
+import de.luca.dungeon_master_manager.data.ComparisonPopoutRequest
 import de.luca.dungeon_master_manager.data.ItemPopoutRequest
 import de.luca.dungeon_master_manager.data.SpellPopoutRequest
 import de.luca.dungeon_master_manager.data.sendReinforcements
@@ -43,6 +44,11 @@ private data class OpenItemPopoutWindow(
     val focusTrigger: Int = 0
 )
 
+private data class OpenComparisonPopoutWindow(
+    val request: ComparisonPopoutRequest,
+    val focusTrigger: Int = 0
+)
+
 fun main() {
     if (System.getProperty("skiko.renderApi") == null) {
         System.setProperty("skiko.renderApi", "OPENGL")
@@ -55,6 +61,7 @@ fun main() {
     val openEntityWindows = remember { mutableStateListOf<OpenEntityPopoutWindow>() }
     val openSpellWindows = remember { mutableStateListOf<OpenSpellPopoutWindow>() }
     val openItemWindows = remember { mutableStateListOf<OpenItemPopoutWindow>() }
+    val openComparisonWindows = remember { mutableStateListOf<OpenComparisonPopoutWindow>() }
     var fighterRequest by remember { mutableStateOf<FighterRequest?>(null) }
     var fighterFocusTrigger by remember { mutableIntStateOf(0) }
     var preparedFightsRequest by remember { mutableStateOf<FighterRequest?>(null) }
@@ -90,6 +97,16 @@ fun main() {
             openItemWindows[existingIndex] = existing.copy(focusTrigger = existing.focusTrigger + 1)
         } else {
             openItemWindows.add(OpenItemPopoutWindow(request))
+        }
+    }
+
+    val handleOpenComparisonPopout: (ComparisonPopoutRequest) -> Unit = { request ->
+        val existingIndex = openComparisonWindows.indexOfFirst { it.request.windowId == request.windowId }
+        if (existingIndex != -1) {
+            val existing = openComparisonWindows[existingIndex]
+            openComparisonWindows[existingIndex] = existing.copy(focusTrigger = existing.focusTrigger + 1)
+        } else {
+            openComparisonWindows.add(OpenComparisonPopoutWindow(request))
         }
     }
 
@@ -146,7 +163,8 @@ fun main() {
                 onTitleChange = { mainWindowTitle = it },
                 onOpenEntityPopout = handleOpenEntityPopout,
                 onOpenSpellPopout = handleOpenSpellPopout,
-                onOpenItemPopout = handleOpenItemPopout
+                onOpenItemPopout = handleOpenItemPopout,
+                onOpenComparisonPopout = handleOpenComparisonPopout
             )
         }
         ExitDialog(exitGuard, window)
@@ -270,6 +288,52 @@ fun main() {
                             windowState = itemState,
                             title = itemTitle,
                             onClose = { openItemWindows.removeAll { it.request == entry.request } },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    for (entry in openComparisonWindows) {
+        key(entry.request.windowId) {
+            val cmpState = rememberWindowState(width = 1080.dp, height = 760.dp)
+            val campaignName = if (entry.request.projectPath.isNotBlank()) {
+                File(entry.request.projectPath).name
+            } else strings.common.global
+            val kindLabel = when (entry.request.kind) {
+                de.luca.dungeon_master_manager.data.compendium.CompendiumCompareKind.ITEM -> strings.items.items
+                de.luca.dungeon_master_manager.data.compendium.CompendiumCompareKind.SPELL -> strings.spells.spells
+            }
+            val cmpTitle = strings.compendium.comparisonWindowTitle(kindLabel, campaignName)
+
+            Window(
+                onCloseRequest = { openComparisonWindows.removeAll { it.request.windowId == entry.request.windowId } },
+                title = cmpTitle,
+                state = cmpState,
+                undecorated = true,
+                icon = appIcon,
+            ) {
+                LaunchedEffect(window) {
+                    AppIconManager.applyToWindow(window)
+                }
+
+                GrimoireTheme {
+                    GrimoireWindowFrame(
+                        window = window,
+                        windowState = cmpState,
+                        focusTrigger = entry.focusTrigger,
+                        minWidth = 680.dp,
+                        minHeight = 480.dp,
+                    ) {
+                        de.luca.dungeon_master_manager.ui.compendium.ComparisonPopoutScreen(
+                            request = entry.request,
+                            window = window,
+                            windowState = cmpState,
+                            title = cmpTitle,
+                            onClose = { openComparisonWindows.removeAll { it.request.windowId == entry.request.windowId } },
+                            onOpenItemPopout = handleOpenItemPopout,
+                            onOpenSpellPopout = handleOpenSpellPopout,
                         )
                     }
                 }

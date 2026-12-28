@@ -17,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
+import de.luca.dungeon_master_manager.data.ComparisonPopoutRequest
 import de.luca.dungeon_master_manager.data.ItemPopoutRequest
 import de.luca.dungeon_master_manager.data.NotificationCenter
 import de.luca.dungeon_master_manager.data.ProjectInfo
@@ -43,6 +44,7 @@ fun App(
     onOpenEntityPopout: (EntityPopoutRequest) -> Unit = {},
     onOpenSpellPopout: (SpellPopoutRequest) -> Unit = {},
     onOpenItemPopout: (ItemPopoutRequest) -> Unit = {},
+    onOpenComparisonPopout: (ComparisonPopoutRequest) -> Unit = {},
 ) {
     var currentScreen by remember { mutableStateOf<Screen>(Screen.Launcher) }
 
@@ -102,6 +104,7 @@ fun App(
                                     onOpenEntityPopout = onOpenEntityPopout,
                                     onOpenSpellPopout = onOpenSpellPopout,
                                     onOpenItemPopout = onOpenItemPopout,
+                                    onOpenComparisonPopout = onOpenComparisonPopout,
                                 )
                             }
                         }
@@ -121,6 +124,7 @@ fun App(
                                 onOpenEntityPopout = onOpenEntityPopout,
                                 onOpenSpellPopout = onOpenSpellPopout,
                                 onOpenItemPopout = onOpenItemPopout,
+                                onOpenComparisonPopout = onOpenComparisonPopout,
                             )
                         }
                     }

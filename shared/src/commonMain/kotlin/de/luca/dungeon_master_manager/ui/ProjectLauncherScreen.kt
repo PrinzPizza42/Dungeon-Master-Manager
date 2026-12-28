@@ -42,6 +42,7 @@ fun ProjectLauncherScreen(
     onOpenEntityPopout: (de.luca.dungeon_master_manager.data.EntityPopoutRequest) -> Unit = {},
     onOpenSpellPopout: (de.luca.dungeon_master_manager.data.SpellPopoutRequest) -> Unit = {},
     onOpenItemPopout: (de.luca.dungeon_master_manager.data.ItemPopoutRequest) -> Unit = {},
+    onOpenComparisonPopout: (de.luca.dungeon_master_manager.data.ComparisonPopoutRequest) -> Unit = {},
     viewModel: ProjectLauncherViewModel = viewModel { ProjectLauncherViewModel() },
 ) {
     val projects by viewModel.projects.collectAsState()
@@ -318,6 +319,7 @@ fun ProjectLauncherScreen(
                     )
                 )
             },
+            onOpenComparisonPopout = onOpenComparisonPopout,
         )
     }
 
@@ -336,6 +338,7 @@ fun ProjectLauncherScreen(
                     )
                 )
             },
+            onOpenComparisonPopout = onOpenComparisonPopout,
         )
     }
 }

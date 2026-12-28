@@ -45,6 +45,7 @@ import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.data.CreatableFileType
 import de.luca.dungeon_master_manager.data.DocumentSaver
 import de.luca.dungeon_master_manager.data.EntityPopoutRequest
+import de.luca.dungeon_master_manager.data.ComparisonPopoutRequest
 import de.luca.dungeon_master_manager.data.ItemPopoutRequest
 import de.luca.dungeon_master_manager.data.SpellPopoutRequest
 import de.luca.dungeon_master_manager.data.FightMarker
@@ -103,6 +104,7 @@ fun ProjectEditorScreen(
     onOpenEntityPopout: (EntityPopoutRequest) -> Unit,
     onOpenSpellPopout: (SpellPopoutRequest) -> Unit = {},
     onOpenItemPopout: (ItemPopoutRequest) -> Unit = {},
+    onOpenComparisonPopout: (ComparisonPopoutRequest) -> Unit = {},
     window: Window? = null,
     windowState: androidx.compose.ui.window.WindowState? = null,
     onCloseRequest: () -> Unit = {},
@@ -705,6 +707,7 @@ fun ProjectEditorScreen(
                     )
                 )
             },
+            onOpenComparisonPopout = onOpenComparisonPopout,
         )
     }
 
@@ -723,6 +726,7 @@ fun ProjectEditorScreen(
                     )
                 )
             },
+            onOpenComparisonPopout = onOpenComparisonPopout,
             onCreateEntityFromItem = { entry ->
                 coroutineScope.launch {
                     de.luca.dungeon_master_manager.data.compendium.createEntityFromItem(
