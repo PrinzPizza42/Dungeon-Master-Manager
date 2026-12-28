@@ -47,7 +47,7 @@ fun GrimoireDivider(
             )
             Text(
                 text = " ◆ ",
-                color = GrimoireColors.GoldPrimary,
+                color = LocalCampaignAccent.current.primary,
                 fontSize = 11.sp,
                 modifier = Modifier.padding(horizontal = 6.dp)
             )
@@ -68,7 +68,7 @@ fun GrimoireCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(6.dp),
     borderColor: Color? = null,
-    borderHoverColor: Color = GrimoireColors.GoldPrimary,
+    borderHoverColor: Color = LocalCampaignAccent.current.primary,
     containerColor: Color = GrimoireColors.SurfaceCard,
     texture: DrawableResource? = null,
     textureAlpha: Float = 0.35f,
@@ -121,7 +121,7 @@ fun GrimoireFolioCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(8.dp),
     borderColor: Color? = null,
-    borderHoverColor: Color = GrimoireColors.GoldPrimary,
+    borderHoverColor: Color = LocalCampaignAccent.current.primary,
     containerColor: Color = GrimoireColors.SurfaceCard,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit

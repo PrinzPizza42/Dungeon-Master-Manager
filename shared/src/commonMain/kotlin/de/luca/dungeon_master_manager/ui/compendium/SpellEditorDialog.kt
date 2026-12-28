@@ -24,6 +24,7 @@ import androidx.compose.ui.window.DialogProperties
 import de.luca.dungeon_master_manager.data.compendium.*
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import java.util.UUID
 
@@ -68,11 +69,11 @@ fun SpellEditorDialog(
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = GrimoireColors.ParchmentLight,
         unfocusedTextColor = GrimoireColors.ParchmentLight,
-        focusedBorderColor = GrimoireColors.GoldPrimary,
+        focusedBorderColor = LocalCampaignAccent.current.primary,
         unfocusedBorderColor = GrimoireColors.BorderBronze,
-        focusedLabelColor = GrimoireColors.GoldPrimary,
+        focusedLabelColor = LocalCampaignAccent.current.primary,
         unfocusedLabelColor = GrimoireColors.ParchmentMuted,
-        cursorColor = GrimoireColors.GoldBright,
+        cursorColor = LocalCampaignAccent.current.bright,
         focusedContainerColor = GrimoireColors.SurfaceLow,
         unfocusedContainerColor = GrimoireColors.SurfaceLow,
     )
@@ -93,7 +94,7 @@ fun SpellEditorDialog(
             Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
                 Text(
                     text = if (isNew) ss.newSpell.removePrefix("+ ") else ss.editSpell,
-                    color = GrimoireColors.GoldBright,
+                    color = LocalCampaignAccent.current.bright,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -295,7 +296,7 @@ fun SpellEditorDialog(
                     GrimoireDivider()
                     Text(
                         text = ss.damageEffect,
-                        color = GrimoireColors.GoldPrimary,
+                        color = LocalCampaignAccent.current.primary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -380,7 +381,7 @@ fun SpellEditorDialog(
                             onSave(record, saveToGlobal)
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = GrimoireColors.GoldPrimary,
+                            containerColor = LocalCampaignAccent.current.primary,
                             contentColor = GrimoireColors.Background,
                             disabledContainerColor = GrimoireColors.SurfaceHover,
                             disabledContentColor = GrimoireColors.ParchmentDim,
@@ -409,7 +410,7 @@ private fun LabeledCheckbox(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = CheckboxDefaults.colors(
-                checkedColor = GrimoireColors.GoldPrimary,
+                checkedColor = LocalCampaignAccent.current.primary,
                 uncheckedColor = GrimoireColors.BorderBronze,
                 checkmarkColor = GrimoireColors.Background,
             ),

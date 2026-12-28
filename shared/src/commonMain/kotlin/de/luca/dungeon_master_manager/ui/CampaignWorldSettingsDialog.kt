@@ -30,6 +30,8 @@ import de.luca.dungeon_master_manager.ui.components.GrimoireVerticalScrollbar
 import de.luca.dungeon_master_manager.ui.components.rememberSmoothScrollEnabled
 import de.luca.dungeon_master_manager.ui.components.smoothMouseWheelScroll
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
+import de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import kotlinx.coroutines.launch
 
@@ -64,14 +66,18 @@ fun CampaignWorldSettingsDialog(
     var activeTab by remember { mutableStateOf(WorldSettingsTab.GENERAL) }
     var showSavePresetPrompt by remember { mutableStateOf(false) }
 
+    val previewAccentColor = draft.accentColorHex?.let { parseHexColor(it) }
+
+    GrimoireTheme(accentColor = previewAccentColor) {
+    val accent = LocalCampaignAccent.current
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = GrimoireColors.ParchmentLight,
         unfocusedTextColor = GrimoireColors.ParchmentLight,
-        focusedBorderColor = GrimoireColors.GoldPrimary,
+        focusedBorderColor = accent.primary,
         unfocusedBorderColor = GrimoireColors.BorderBronze,
-        focusedLabelColor = GrimoireColors.GoldPrimary,
+        focusedLabelColor = accent.primary,
         unfocusedLabelColor = GrimoireColors.ParchmentMuted,
-        cursorColor = GrimoireColors.GoldBright,
+        cursorColor = accent.bright,
         focusedContainerColor = GrimoireColors.SurfaceLow,
         unfocusedContainerColor = GrimoireColors.SurfaceLow,
     )
@@ -99,7 +105,7 @@ fun CampaignWorldSettingsDialog(
                 ) {
                     Text(
                         text = ws.dialogTitle,
-                        color = GrimoireColors.GoldBright,
+                        color = LocalCampaignAccent.current.bright,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -135,7 +141,7 @@ fun CampaignWorldSettingsDialog(
                                 HorizontalDivider(color = GrimoireColors.BorderBronzeSubtle)
                                 appSettings.savedWorldPresets.forEach { saved ->
                                     DropdownMenuItem(
-                                        text = { Text("★ ${saved.name}", color = GrimoireColors.GoldBright) },
+                                        text = { Text("★ ${saved.name}", color = LocalCampaignAccent.current.bright) },
                                         onClick = {
                                             draft = saved.settings
                                             presetMenu = false
@@ -149,11 +155,11 @@ fun CampaignWorldSettingsDialog(
                     TextButton(
                         onClick = { showSavePresetPrompt = true },
                         colors = ButtonDefaults.textButtonColors(
-                            contentColor = GrimoireColors.GoldPrimary,
+                            contentColor = LocalCampaignAccent.current.primary,
                             disabledContentColor = GrimoireColors.ParchmentDim,
                         ),
                     ) {
-                        Text(ws.saveAsPreset, color = GrimoireColors.GoldPrimary, fontSize = 12.sp)
+                        Text(ws.saveAsPreset, color = LocalCampaignAccent.current.primary, fontSize = 12.sp)
                     }
                 }
 
@@ -185,10 +191,10 @@ fun CampaignWorldSettingsDialog(
                     ) {
                         when (activeTab) {
                             WorldSettingsTab.GENERAL -> {
-                                Text(ws.accentColor, color = GrimoireColors.GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(ws.accentColor, color = LocalCampaignAccent.current.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     ACCENT_SWATCHES.forEach { (name, hex) ->
-                                        val col = parseHexColor(hex) ?: GrimoireColors.GoldPrimary
+                                        val col = parseHexColor(hex) ?: LocalCampaignAccent.current.primary
                                         val selected = draft.accentColorHex.equals(hex, ignoreCase = true) ||
                                             (draft.accentColorHex == null && hex == "#C69B4C")
                                         Row(
@@ -216,13 +222,13 @@ fun CampaignWorldSettingsDialog(
                                     }
                                 }
                                 colorElement(
-                                    currentColor = draft.accentColorHex?.let(::parseHexColor) ?: GrimoireColors.GoldPrimary,
+                                    currentColor = draft.accentColorHex?.let(::parseHexColor) ?: LocalCampaignAccent.current.primary,
                                     label = ws.customAccentPicker,
                                     onClick = { chosen -> draft = draft.copy(accentColorHex = chosen.toHexString()) },
                                 )
 
                                 GrimoireDivider()
-                                Text(ws.units, color = GrimoireColors.GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(ws.units, color = LocalCampaignAccent.current.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     OutlinedTextField(
                                         value = draft.weightUnit,
@@ -243,7 +249,7 @@ fun CampaignWorldSettingsDialog(
                                 }
 
                                 GrimoireDivider()
-                                Text(ws.enabledGlobalPacks, color = GrimoireColors.GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(ws.enabledGlobalPacks, color = LocalCampaignAccent.current.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 listOf(
                                     WorldPresets.PACK_DND5E to "D&D 5e",
                                     WorldPresets.PACK_CYBERPUNK to "Cyberpunk / Sci-Fi",
@@ -264,7 +270,7 @@ fun CampaignWorldSettingsDialog(
                                                 draft = draft.copy(enabledGlobalPacks = next)
                                             },
                                             colors = CheckboxDefaults.colors(
-                                                checkedColor = GrimoireColors.GoldPrimary,
+                                                checkedColor = LocalCampaignAccent.current.primary,
                                                 uncheckedColor = GrimoireColors.BorderBronze,
                                                 checkmarkColor = GrimoireColors.Background,
                                             ),
@@ -315,7 +321,7 @@ fun CampaignWorldSettingsDialog(
                                             newName = ""
                                         },
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = GrimoireColors.GoldPrimary,
+                                            containerColor = LocalCampaignAccent.current.primary,
                                             contentColor = GrimoireColors.Background,
                                             disabledContainerColor = GrimoireColors.SurfaceActive,
                                             disabledContentColor = GrimoireColors.ParchmentDim,
@@ -326,7 +332,7 @@ fun CampaignWorldSettingsDialog(
                                 }
 
                                 draft.damageTypes.forEachIndexed { idx, dt ->
-                                    val dotColor = parseHexColor(dt.colorHex) ?: GrimoireColors.GoldPrimary
+                                    val dotColor = parseHexColor(dt.colorHex) ?: LocalCampaignAccent.current.primary
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -409,7 +415,7 @@ fun CampaignWorldSettingsDialog(
                                             newSchoolName = ""
                                         },
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = GrimoireColors.GoldPrimary,
+                                            containerColor = LocalCampaignAccent.current.primary,
                                             contentColor = GrimoireColors.Background,
                                             disabledContainerColor = GrimoireColors.SurfaceActive,
                                             disabledContentColor = GrimoireColors.ParchmentDim,
@@ -440,7 +446,7 @@ fun CampaignWorldSettingsDialog(
                             }
 
                             WorldSettingsTab.ITEMS -> {
-                                Text(ws.currencies, color = GrimoireColors.GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(ws.currencies, color = LocalCampaignAccent.current.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 draft.currencies.forEachIndexed { idx, cur ->
                                     Row(
                                         modifier = Modifier
@@ -455,7 +461,7 @@ fun CampaignWorldSettingsDialog(
                                     }
                                 }
                                 GrimoireDivider()
-                                Text(ws.itemCategories, color = GrimoireColors.GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(ws.itemCategories, color = LocalCampaignAccent.current.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 draft.itemCategories.forEachIndexed { idx, cat ->
                                     Row(
                                         modifier = Modifier
@@ -496,7 +502,7 @@ fun CampaignWorldSettingsDialog(
                                             newEntityType = ""
                                         },
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = GrimoireColors.GoldPrimary,
+                                            containerColor = LocalCampaignAccent.current.primary,
                                             contentColor = GrimoireColors.Background,
                                             disabledContainerColor = GrimoireColors.SurfaceActive,
                                             disabledContentColor = GrimoireColors.ParchmentDim,
@@ -562,13 +568,13 @@ fun CampaignWorldSettingsDialog(
                     Button(
                         onClick = { onSave(draft) },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = GrimoireColors.GoldPrimary,
-                            contentColor = GrimoireColors.Background,
+                            containerColor = accent.primary,
+                            contentColor = accent.onPrimary,
                             disabledContainerColor = GrimoireColors.SurfaceActive,
                             disabledContentColor = GrimoireColors.ParchmentDim,
                         ),
                     ) {
-                        Text(strings.common.save, color = GrimoireColors.Background)
+                        Text(strings.common.save, color = accent.onPrimary)
                     }
                 }
             }
@@ -584,22 +590,24 @@ fun CampaignWorldSettingsDialog(
             onDismiss = { showSavePresetPrompt = false },
         )
     }
+    }
 }
 
 @Composable
 private fun WorldTabChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val accent = LocalCampaignAccent.current
     val shape = RoundedCornerShape(5.dp)
     Box(
         modifier = Modifier
             .clip(shape)
-            .background(if (selected) GrimoireColors.GoldContainer else GrimoireColors.SurfaceCard, shape)
-            .border(1.dp, if (selected) GrimoireColors.GoldPrimary else GrimoireColors.BorderBronze, shape)
+            .background(if (selected) accent.container else GrimoireColors.SurfaceCard, shape)
+            .border(1.dp, if (selected) accent.primary else GrimoireColors.BorderBronze, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         Text(
             text = label,
-            color = if (selected) GrimoireColors.OnGoldContainer else GrimoireColors.ParchmentMuted,
+            color = if (selected) accent.onContainer else GrimoireColors.ParchmentMuted,
             fontSize = 12.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )

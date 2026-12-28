@@ -27,6 +27,7 @@ import de.luca.dungeon_master_manager.data.compendium.ImportConflictStrategy
 import de.luca.dungeon_master_manager.data.compendium.ImportPreview
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -85,7 +86,7 @@ fun <T> CompendiumImportDialog(
                 ) {
                     Text(
                         text = title,
-                        color = GrimoireColors.GoldBright,
+                        color = LocalCampaignAccent.current.bright,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -110,12 +111,12 @@ fun <T> CompendiumImportDialog(
                             }
                         },
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = GrimoireColors.GoldPrimary,
+                            contentColor = LocalCampaignAccent.current.primary,
                             disabledContentColor = GrimoireColors.ParchmentDim,
                         ),
                         border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
                     ) {
-                        Text(cs.importChooseFile, color = GrimoireColors.GoldPrimary, fontSize = 12.sp)
+                        Text(cs.importChooseFile, color = LocalCampaignAccent.current.primary, fontSize = 12.sp)
                     }
                 }
 
@@ -142,9 +143,9 @@ fun <T> CompendiumImportDialog(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = GrimoireColors.ParchmentLight,
                         unfocusedTextColor = GrimoireColors.ParchmentLight,
-                        focusedBorderColor = GrimoireColors.GoldPrimary,
+                        focusedBorderColor = LocalCampaignAccent.current.primary,
                         unfocusedBorderColor = GrimoireColors.BorderBronze,
-                        cursorColor = GrimoireColors.GoldBright,
+                        cursorColor = LocalCampaignAccent.current.bright,
                         focusedContainerColor = GrimoireColors.SurfaceLow,
                         unfocusedContainerColor = GrimoireColors.SurfaceLow,
                     ),
@@ -157,7 +158,7 @@ fun <T> CompendiumImportDialog(
                         duplicates = preview.duplicateNames.size,
                         errors = preview.errors.size,
                     ),
-                    color = if (preview.errors.isNotEmpty()) GrimoireColors.OnErrorContainer else GrimoireColors.GoldPrimary,
+                    color = if (preview.errors.isNotEmpty()) GrimoireColors.OnErrorContainer else LocalCampaignAccent.current.primary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -209,7 +210,7 @@ fun <T> CompendiumImportDialog(
                             val isDup = label in preview.duplicateNames
                             Text(
                                 text = if (isDup) "⚠ $label (dup)" else "✓ $label",
-                                color = if (isDup) GrimoireColors.GoldBright else GrimoireColors.EmeraldSuccess,
+                                color = if (isDup) LocalCampaignAccent.current.bright else GrimoireColors.EmeraldSuccess,
                                 fontSize = 11.sp,
                             )
                         }
@@ -237,7 +238,7 @@ fun <T> CompendiumImportDialog(
                             onDismiss()
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = GrimoireColors.GoldPrimary,
+                            containerColor = LocalCampaignAccent.current.primary,
                             contentColor = GrimoireColors.Background,
                             disabledContainerColor = GrimoireColors.SurfaceHover,
                             disabledContentColor = GrimoireColors.ParchmentDim,
@@ -260,15 +261,15 @@ private fun StrategyChip(label: String, selected: Boolean, onClick: () -> Unit) 
     val shape = RoundedCornerShape(4.dp)
     Row(
         modifier = Modifier
-            .background(if (selected) GrimoireColors.GoldContainer else GrimoireColors.SurfaceCard, shape)
-            .border(1.dp, if (selected) GrimoireColors.GoldPrimary else GrimoireColors.BorderBronze, shape)
+            .background(if (selected) LocalCampaignAccent.current.container else GrimoireColors.SurfaceCard, shape)
+            .border(1.dp, if (selected) LocalCampaignAccent.current.primary else GrimoireColors.BorderBronze, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
-            color = if (selected) GrimoireColors.OnGoldContainer else GrimoireColors.ParchmentMuted,
+            color = if (selected) LocalCampaignAccent.current.onContainer else GrimoireColors.ParchmentMuted,
             fontSize = 11.sp,
         )
     }

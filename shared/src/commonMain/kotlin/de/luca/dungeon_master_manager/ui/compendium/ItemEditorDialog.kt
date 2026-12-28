@@ -25,6 +25,7 @@ import androidx.compose.ui.window.DialogProperties
 import de.luca.dungeon_master_manager.data.compendium.*
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import java.util.UUID
 
@@ -89,11 +90,11 @@ fun ItemEditorDialog(
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = GrimoireColors.ParchmentLight,
         unfocusedTextColor = GrimoireColors.ParchmentLight,
-        focusedBorderColor = GrimoireColors.GoldPrimary,
+        focusedBorderColor = LocalCampaignAccent.current.primary,
         unfocusedBorderColor = GrimoireColors.BorderBronze,
-        focusedLabelColor = GrimoireColors.GoldPrimary,
+        focusedLabelColor = LocalCampaignAccent.current.primary,
         unfocusedLabelColor = GrimoireColors.ParchmentMuted,
-        cursorColor = GrimoireColors.GoldBright,
+        cursorColor = LocalCampaignAccent.current.bright,
         focusedContainerColor = GrimoireColors.SurfaceLow,
         unfocusedContainerColor = GrimoireColors.SurfaceLow,
     )
@@ -114,7 +115,7 @@ fun ItemEditorDialog(
             Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
                 Text(
                     text = if (isNew) its.newItem.removePrefix("+ ") else its.editItem,
-                    color = GrimoireColors.GoldBright,
+                    color = LocalCampaignAccent.current.bright,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -310,11 +311,11 @@ fun ItemEditorDialog(
                                     onClick = { costRows = costRows + ("" to ItemCurrency.CP.name) },
                                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
                                     colors = ButtonDefaults.textButtonColors(
-                                        contentColor = GrimoireColors.GoldPrimary,
+                                        contentColor = LocalCampaignAccent.current.primary,
                                         disabledContentColor = GrimoireColors.ParchmentDim,
                                     ),
                                 ) {
-                                    Text(cs.addCurrency, color = GrimoireColors.GoldPrimary, fontSize = 11.sp)
+                                    Text(cs.addCurrency, color = LocalCampaignAccent.current.primary, fontSize = 11.sp)
                                 }
                                 val previewEntries = costRows.mapNotNull { (txt, curId) ->
                                     val amt = txt.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0.0 } ?: return@mapNotNull null
@@ -390,7 +391,7 @@ fun ItemEditorDialog(
                                 .padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(its.weaponStats, color = GrimoireColors.GoldPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(its.weaponStats, color = LocalCampaignAccent.current.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             Text(its.damage, color = GrimoireColors.ParchmentMuted, fontSize = 12.sp)
                             DamageProfileEditor(
                                 profile = weaponDamage,
@@ -469,10 +470,10 @@ fun ItemEditorDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(its.armorStats, color = GrimoireColors.GoldPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text(its.armorStats, color = LocalCampaignAccent.current.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 Text(
                                     "${its.armorClass}: ${previewArmor.formatAc(its.dexShort, "max.")}",
-                                    color = GrimoireColors.GoldBright,
+                                    color = LocalCampaignAccent.current.bright,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -627,7 +628,7 @@ fun ItemEditorDialog(
                             onSave(record, saveToGlobal)
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = GrimoireColors.GoldPrimary,
+                            containerColor = LocalCampaignAccent.current.primary,
                             contentColor = GrimoireColors.Background,
                             disabledContainerColor = GrimoireColors.SurfaceHover,
                             disabledContentColor = GrimoireColors.ParchmentDim,
@@ -656,7 +657,7 @@ private fun ItemCheckbox(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = CheckboxDefaults.colors(
-                checkedColor = GrimoireColors.GoldPrimary,
+                checkedColor = LocalCampaignAccent.current.primary,
                 uncheckedColor = GrimoireColors.BorderBronze,
                 checkmarkColor = GrimoireColors.Background,
             ),

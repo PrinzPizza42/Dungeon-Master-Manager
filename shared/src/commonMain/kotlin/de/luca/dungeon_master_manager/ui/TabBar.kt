@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import de.luca.dungeon_master_manager.data.EditorTab
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent
 
 /**
  * Horizontal tab bar for open tabs.
@@ -83,6 +84,7 @@ internal fun TabItem(
     onPopOut: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val accent = LocalCampaignAccent.current
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
 
@@ -99,7 +101,7 @@ internal fun TabItem(
 
     val targetTextColor = when {
         isActive -> GrimoireColors.ParchmentLight
-        isHovered -> GrimoireColors.GoldBright
+        isHovered -> accent.bright
         else -> GrimoireColors.ParchmentMuted
     }
     val textColor by animateColorAsState(
@@ -135,7 +137,7 @@ internal fun TabItem(
                 Icon(
                     imageVector = Icons.Default.OpenInFull,
                     contentDescription = strings.common.openAsWindow,
-                    tint = if (isActive) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentDim,
+                    tint = if (isActive) accent.primary else GrimoireColors.ParchmentDim,
                     modifier = Modifier.size(15.dp)
                 )
             }
@@ -172,7 +174,7 @@ internal fun TabItem(
                     .height(2.dp)
                     .align(Alignment.BottomCenter)
                     .graphicsLayer { alpha = indicatorAlpha }
-                    .background(GrimoireColors.GoldPrimary)
+                    .background(accent.primary)
             )
         }
     }

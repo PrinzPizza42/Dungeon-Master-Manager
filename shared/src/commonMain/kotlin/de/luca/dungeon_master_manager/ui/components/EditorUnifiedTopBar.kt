@@ -29,6 +29,7 @@ import de.luca.dungeon_master_manager.data.EditorTab
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.TabItem
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent
 import java.awt.Window
 
 /**
@@ -66,6 +67,7 @@ fun EditorUnifiedTopBar(
         WindowsDwmHelper.install(window)
     }
 
+    val accent = LocalCampaignAccent.current
     val isMaximized = windowState.placement == WindowPlacement.Maximized
     val toggleMaximize = {
         if (!WindowsDwmHelper.maximizeOrRestore(window, isMaximized)) {
@@ -95,7 +97,7 @@ fun EditorUnifiedTopBar(
             // Fantasy Emblem
             Text(
                 text = "⚜",
-                color = GrimoireColors.GoldPrimary,
+                color = accent.primary,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(end = 4.dp)
@@ -127,7 +129,7 @@ fun EditorUnifiedTopBar(
             Text(
                 text = projectName,
                 style = MaterialTheme.typography.bodyMedium,
-                color = GrimoireColors.GoldPrimary,
+                color = accent.primary,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -142,7 +144,7 @@ fun EditorUnifiedTopBar(
                     Icon(
                         imageVector = Icons.Default.Settings,
                         contentDescription = strings.world.dialogTitle,
-                        tint = GrimoireColors.GoldPrimary,
+                        tint = accent.primary,
                         modifier = Modifier.size(15.dp)
                     )
                 }
@@ -156,7 +158,7 @@ fun EditorUnifiedTopBar(
                     Icon(
                         imageVector = if (isExplorerVisible) Icons.Default.ChevronLeft else Icons.Default.ChevronRight,
                         contentDescription = if (isExplorerVisible) strings.files.hideExplorer else strings.files.showExplorer,
-                        tint = if (isExplorerVisible) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentMuted,
+                        tint = if (isExplorerVisible) accent.primary else GrimoireColors.ParchmentMuted,
                         modifier = Modifier.size(16.dp)
                     )
                 }

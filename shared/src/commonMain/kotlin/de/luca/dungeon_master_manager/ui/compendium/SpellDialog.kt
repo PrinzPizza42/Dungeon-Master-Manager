@@ -45,6 +45,7 @@ import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.rememberSpellViewModel
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import kotlinx.coroutines.launch
 
@@ -212,7 +213,7 @@ fun SpellManagerDialog(
                 ) {
                     Text(
                         text = if (isGlobalOnly) "✦ ${ss.globalSpells}" else "✦ ${ss.dialogTitle}",
-                        color = GrimoireColors.GoldBright,
+                        color = LocalCampaignAccent.current.bright,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -247,12 +248,12 @@ fun SpellManagerDialog(
                                 if (selected.size == 2) comparePair = selected[0] to selected[1]
                             },
                             colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = GrimoireColors.GoldBright,
+                                contentColor = LocalCampaignAccent.current.bright,
                                 disabledContentColor = GrimoireColors.ParchmentDim,
                             ),
-                            border = BorderStroke(1.dp, GrimoireColors.GoldPrimary),
+                            border = BorderStroke(1.dp, LocalCampaignAccent.current.primary),
                         ) {
-                            Text(cs.compareSelected, color = GrimoireColors.GoldBright, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(cs.compareSelected, color = LocalCampaignAccent.current.bright, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     if (isMultiSelect && multiSelectedKeys.isNotEmpty()) {
@@ -261,7 +262,7 @@ fun SpellManagerDialog(
                                 exportEntries = allEntries.filter { "${it.isGlobal}:${it.spell.id}" in multiSelectedKeys }
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = GrimoireColors.GoldPrimary,
+                                containerColor = LocalCampaignAccent.current.primary,
                                 contentColor = GrimoireColors.Background,
                                 disabledContainerColor = GrimoireColors.SurfaceHover,
                                 disabledContentColor = GrimoireColors.ParchmentDim,
@@ -290,7 +291,7 @@ fun SpellManagerDialog(
                     Button(
                         onClick = { showCreateEditor = true },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = GrimoireColors.GoldPrimary,
+                            containerColor = LocalCampaignAccent.current.primary,
                             contentColor = GrimoireColors.Background,
                             disabledContainerColor = GrimoireColors.SurfaceHover,
                             disabledContentColor = GrimoireColors.ParchmentDim,
@@ -796,9 +797,9 @@ fun SpellManagerDialog(
                                             },
                                             modifier = Modifier.weight(1.2f),
                                         )
-                                        Text(ss.castingTime, color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                        Text(ss.range, color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                        Text(cs.columnFlags, color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.7f))
+                                        Text(ss.castingTime, color = LocalCampaignAccent.current.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                        Text(ss.range, color = LocalCampaignAccent.current.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                        Text(cs.columnFlags, color = LocalCampaignAccent.current.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.7f))
                                     }
                                 }
                                 items(filteredEntries, key = { "${it.isGlobal}:${it.spell.id}" }) { entry ->
@@ -869,7 +870,7 @@ fun SpellManagerDialog(
                                                 if (entry.spell.isConcentration) add(ss.concentrationShort)
                                                 if (entry.spell.isRitual) add(ss.ritualShort)
                                             }.joinToString(" "),
-                                            color = GrimoireColors.GoldBright,
+                                            color = LocalCampaignAccent.current.bright,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.weight(0.7f),
@@ -965,7 +966,7 @@ fun SpellManagerDialog(
                                                         modifier = Modifier.size(18.dp),
                                                     )
                                                 } else if (entry.spell.isFavorite) {
-                                                    Text("★", color = GrimoireColors.GoldBright, fontSize = 14.sp)
+                                                    Text("★", color = LocalCampaignAccent.current.bright, fontSize = 14.sp)
                                                 }
                                             }
                                             Text(
@@ -1051,7 +1052,7 @@ fun SpellManagerDialog(
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             containerColor = GrimoireColors.SurfaceCard,
-            title = { Text(ss.deleteTitle, color = GrimoireColors.GoldBright) },
+            title = { Text(ss.deleteTitle, color = LocalCampaignAccent.current.bright) },
             text = { Text(ss.deleteQuestion(entry.spell.name), color = GrimoireColors.ParchmentLight) },
             confirmButton = {
                 Button(
@@ -1201,7 +1202,7 @@ private fun SpellCompactRow(
             .fillMaxWidth()
             .clip(shape)
             .background(if (selected) GrimoireColors.SurfaceActive else GrimoireColors.SurfaceCard, shape)
-            .border(1.dp, if (selected) GrimoireColors.GoldPrimary else GrimoireColors.BorderBronzeSubtle, shape)
+            .border(1.dp, if (selected) LocalCampaignAccent.current.primary else GrimoireColors.BorderBronzeSubtle, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1213,7 +1214,7 @@ private fun SpellCompactRow(
                 onCheckedChange = onCheckedChange,
                 modifier = Modifier.size(20.dp),
                 colors = CheckboxDefaults.colors(
-                    checkedColor = GrimoireColors.GoldPrimary,
+                    checkedColor = LocalCampaignAccent.current.primary,
                     uncheckedColor = GrimoireColors.BorderBronze,
                     checkmarkColor = GrimoireColors.Background,
                 ),
@@ -1250,14 +1251,14 @@ private fun SpellCompactRow(
             )
         }
         if (entry.spell.isConcentration) {
-            MiniBadge(ss.concentrationShort, GrimoireColors.GoldBright)
+            MiniBadge(ss.concentrationShort, LocalCampaignAccent.current.bright)
         }
         if (entry.spell.isRitual) {
             MiniBadge(ss.ritualShort, Color(0xFF7FAFD4))
         }
         Text(
             text = if (entry.spell.isFavorite) "★" else "☆",
-            color = if (entry.spell.isFavorite) GrimoireColors.GoldBright else GrimoireColors.ParchmentDim,
+            color = if (entry.spell.isFavorite) LocalCampaignAccent.current.bright else GrimoireColors.ParchmentDim,
             fontSize = 15.sp,
             modifier = Modifier.clickable(onClick = onToggleFavorite).padding(2.dp),
         )
@@ -1305,7 +1306,7 @@ fun SpellDetailCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = spell.name,
-                    color = GrimoireColors.GoldBright,
+                    color = LocalCampaignAccent.current.bright,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -1318,7 +1319,7 @@ fun SpellDetailCard(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 MiniBadge(if (entry.isGlobal) cs.global else cs.campaign, GrimoireColors.ParchmentMuted)
-                if (spell.isConcentration) MiniBadge(ss.concentration, GrimoireColors.GoldBright)
+                if (spell.isConcentration) MiniBadge(ss.concentration, LocalCampaignAccent.current.bright)
                 if (spell.isRitual) MiniBadge(ss.ritual, Color(0xFF7FAFD4))
             }
         }
@@ -1378,7 +1379,7 @@ fun SpellDetailCard(
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Text(ss.higherLevels, color = GrimoireColors.GoldPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(ss.higherLevels, color = LocalCampaignAccent.current.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(spell.higherLevels, color = GrimoireColors.ParchmentLight, fontSize = 13.sp, lineHeight = 19.sp)
             }
         }
@@ -1389,7 +1390,7 @@ fun SpellDetailCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 spell.classes.forEach { cls -> MiniBadge(cls, GrimoireColors.ParchmentMuted) }
-                spell.tags.forEach { tag -> MiniBadge("#$tag", GrimoireColors.GoldMuted) }
+                spell.tags.forEach { tag -> MiniBadge("#$tag", LocalCampaignAccent.current.muted) }
                 spell.source?.let { src -> MiniBadge(src, GrimoireColors.ParchmentDim) }
             }
         }
@@ -1430,14 +1431,14 @@ internal fun FilterChipSmall(
     Box(
         modifier = Modifier
             .clip(shape)
-            .background(if (selected) GrimoireColors.GoldContainer else GrimoireColors.SurfaceCard, shape)
-            .border(1.dp, if (selected) GrimoireColors.GoldPrimary else GrimoireColors.BorderBronzeSubtle, shape)
+            .background(if (selected) LocalCampaignAccent.current.container else GrimoireColors.SurfaceCard, shape)
+            .border(1.dp, if (selected) LocalCampaignAccent.current.primary else GrimoireColors.BorderBronzeSubtle, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
         Text(
             text = label,
-            color = if (selected) GrimoireColors.OnGoldContainer else GrimoireColors.ParchmentMuted,
+            color = if (selected) LocalCampaignAccent.current.onContainer else GrimoireColors.ParchmentMuted,
             fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
@@ -1463,7 +1464,7 @@ internal fun StatLine(label: String, value: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = "$label:",
-            color = GrimoireColors.GoldPrimary,
+            color = LocalCampaignAccent.current.primary,
             fontSize = 12.5.sp,
             fontWeight = FontWeight.SemiBold,
         )

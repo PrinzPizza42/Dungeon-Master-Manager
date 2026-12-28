@@ -78,6 +78,8 @@ import de.luca.dungeon_master_manager.ui.components.collectAllFolderOptions
 import de.luca.dungeon_master_manager.ui.components.smoothMouseWheelScroll
 import kotlin.math.roundToInt
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
+import de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
 import de.luca.dungeon_master_manager.viewmodel.ConflictAction
@@ -345,13 +347,10 @@ fun ProjectEditorScreen(
         }
     }
 
-    val accentPalette = worldSettings.accentColorHex
-        ?.let { de.luca.dungeon_master_manager.parseHexColor(it) }
-        ?.let { de.luca.dungeon_master_manager.ui.theme.CampaignAccentPalette.fromColor(it) }
-        ?: de.luca.dungeon_master_manager.ui.theme.CampaignAccentPalette.DefaultGold
+    val parsedAccentColor = worldSettings.accentColorHex?.let { de.luca.dungeon_master_manager.parseHexColor(it) }
+    GrimoireTheme(accentColor = parsedAccentColor) {
     androidx.compose.runtime.CompositionLocalProvider(
         de.luca.dungeon_master_manager.data.LocalWorldSettings provides worldSettings,
-        de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent provides accentPalette,
     ) {
     Box(
         modifier = Modifier
@@ -779,6 +778,7 @@ fun ProjectEditorScreen(
     } // end Box below EditorUnifiedTopBar
     } // end Column
     } // end CompositionLocalProvider(LocalWorldSettings)
+    } // end GrimoireTheme(accentColor)
 
     if (pendingConflict != null) {
         val prompt = pendingConflict!!
@@ -1062,14 +1062,15 @@ private fun handleFightRequest(
 
 @Composable
 private fun SidebarButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val accent = LocalCampaignAccent.current
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(
-            containerColor = GrimoireColors.GoldContainer,
-            contentColor = GrimoireColors.GoldBright
+            containerColor = accent.container,
+            contentColor = accent.bright
         ),
         shape = RoundedCornerShape(4.dp),
-        border = BorderStroke(1.dp, GrimoireColors.BorderGold),
+        border = BorderStroke(1.dp, accent.border),
         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
         modifier = modifier.height(32.dp)
     ) {
@@ -1204,7 +1205,7 @@ private fun EditorSidebar(
                         contentPadding = PaddingValues(0.dp),
                         modifier = Modifier.defaultMinSize(minWidth = 28.dp, minHeight = 28.dp).padding(end = 4.dp)
                     ) {
-                        Text("📁+", fontSize = 13.sp, color = GrimoireColors.GoldPrimary, fontWeight = FontWeight.Bold)
+                        Text("📁+", fontSize = 13.sp, color = LocalCampaignAccent.current.primary, fontWeight = FontWeight.Bold)
                     }
                     TextButton(
                         onClick = {
@@ -1215,7 +1216,7 @@ private fun EditorSidebar(
                         contentPadding = PaddingValues(0.dp),
                         modifier = Modifier.defaultMinSize(minWidth = 28.dp, minHeight = 28.dp).padding(end = 4.dp)
                     ) {
-                        Text("+", fontSize = 16.sp, color = GrimoireColors.GoldPrimary, fontWeight = FontWeight.Bold)
+                        Text("+", fontSize = 16.sp, color = LocalCampaignAccent.current.primary, fontWeight = FontWeight.Bold)
                     }
                     IconButton(
                         onClick = onToggleCollapse,
@@ -1235,7 +1236,7 @@ private fun EditorSidebar(
             val searchInteractionSource = remember { MutableInteractionSource() }
             val isSearchHovered by searchInteractionSource.collectIsHoveredAsState()
             val searchBorderColor by animateColorAsState(
-                targetValue = if (isSearchHovered) GrimoireColors.GoldMuted else GrimoireColors.BorderBronze,
+                targetValue = if (isSearchHovered) LocalCampaignAccent.current.muted else GrimoireColors.BorderBronze,
                 animationSpec = tween(120, easing = FastOutSlowInEasing),
                 label = "SidebarSearchBorder"
             )
@@ -1316,8 +1317,8 @@ private fun EditorSidebar(
                 val scrollState = rememberScrollState()
                 val rootBorderModifier = if (isRootHovered) {
                     Modifier
-                        .border(1.dp, GrimoireColors.GoldPrimary, RoundedCornerShape(4.dp))
-                        .background(GrimoireColors.GoldContainer.copy(alpha = 0.25f))
+                        .border(1.dp, LocalCampaignAccent.current.primary, RoundedCornerShape(4.dp))
+                        .background(LocalCampaignAccent.current.container.copy(alpha = 0.25f))
                 } else {
                     Modifier
                 }
@@ -1405,12 +1406,12 @@ private fun EditorSidebar(
                                 .align(Alignment.BottomCenter)
                                 .padding(bottom = 8.dp),
                             shape = RoundedCornerShape(12.dp),
-                            color = GrimoireColors.GoldContainer,
-                            border = BorderStroke(1.dp, GrimoireColors.BorderGold)
+                            color = LocalCampaignAccent.current.container,
+                            border = BorderStroke(1.dp, LocalCampaignAccent.current.border)
                         ) {
                             Text(
                                 text = strings.files.dropInProjectRoot,
-                                color = GrimoireColors.GoldBright,
+                                color = LocalCampaignAccent.current.bright,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -1423,7 +1424,7 @@ private fun EditorSidebar(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = GrimoireColors.GoldPrimary)
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = LocalCampaignAccent.current.primary)
                 }
             }
 

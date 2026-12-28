@@ -26,6 +26,7 @@ import de.luca.dungeon_master_manager.data.compendium.CompendiumScopeFilter
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.GrimoireModalOverlay
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent
 
 data class ActiveFilterChipItem(
     val label: String,
@@ -73,7 +74,7 @@ fun CompactFilterToolbar(
             Icon(
                 imageVector = Icons.Default.Search,
                 contentDescription = null,
-                tint = GrimoireColors.GoldMuted,
+                tint = LocalCampaignAccent.current.muted,
                 modifier = Modifier.size(16.dp),
             )
             Box(modifier = Modifier.weight(1f)) {
@@ -90,7 +91,7 @@ fun CompactFilterToolbar(
                     onValueChange = onQueryChange,
                     singleLine = true,
                     textStyle = TextStyle(color = GrimoireColors.ParchmentLight, fontSize = 12.sp),
-                    cursorBrush = SolidColor(GrimoireColors.GoldBright),
+                    cursorBrush = SolidColor(LocalCampaignAccent.current.bright),
                     modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
                 )
             }
@@ -129,7 +130,7 @@ fun CompactFilterToolbar(
                         CompendiumScopeFilter.GLOBAL to cs.global,
                     ).forEach { (sc, label) ->
                         DropdownMenuItem(
-                            text = { Text(label, color = if (scope == sc) GrimoireColors.GoldBright else GrimoireColors.ParchmentLight) },
+                            text = { Text(label, color = if (scope == sc) LocalCampaignAccent.current.bright else GrimoireColors.ParchmentLight) },
                             onClick = {
                                 onScopeChange(sc)
                                 scopeMenu = false
@@ -179,7 +180,7 @@ fun CompactFilterToolbar(
                 modifier = Modifier.background(GrimoireColors.SurfaceCard),
             ) {
                 DropdownMenuItem(
-                    text = { Text(cs.savePreset, color = GrimoireColors.GoldBright, fontWeight = FontWeight.SemiBold) },
+                    text = { Text(cs.savePreset, color = LocalCampaignAccent.current.bright, fontWeight = FontWeight.SemiBold) },
                     onClick = {
                         presetMenu = false
                         onRequestSavePreset()
@@ -228,11 +229,11 @@ fun CompactFilterToolbar(
                 onClick = onResetFilters,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                 colors = ButtonDefaults.textButtonColors(
-                    contentColor = GrimoireColors.GoldMuted,
+                    contentColor = LocalCampaignAccent.current.muted,
                     disabledContentColor = GrimoireColors.ParchmentDim,
                 ),
             ) {
-                Text(cs.resetFilters, color = GrimoireColors.GoldMuted, fontSize = 11.sp)
+                Text(cs.resetFilters, color = LocalCampaignAccent.current.muted, fontSize = 11.sp)
             }
         }
     }
@@ -249,15 +250,15 @@ private fun ToolbarDropdownChip(
         modifier = Modifier
             .height(36.dp)
             .clip(shape)
-            .background(if (active) GrimoireColors.GoldContainer else GrimoireColors.SurfaceCard, shape)
-            .border(1.dp, if (active) GrimoireColors.GoldPrimary else GrimoireColors.BorderBronze, shape)
+            .background(if (active) LocalCampaignAccent.current.container else GrimoireColors.SurfaceCard, shape)
+            .border(1.dp, if (active) LocalCampaignAccent.current.primary else GrimoireColors.BorderBronze, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            color = if (active) GrimoireColors.OnGoldContainer else GrimoireColors.ParchmentLight,
+            color = if (active) LocalCampaignAccent.current.onContainer else GrimoireColors.ParchmentLight,
             fontSize = 11.sp,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
@@ -282,8 +283,8 @@ fun ActiveFilterChipRow(
             Row(
                 modifier = Modifier
                     .clip(shape)
-                    .background(GrimoireColors.GoldContainer.copy(alpha = 0.85f), shape)
-                    .border(1.dp, GrimoireColors.GoldPrimary.copy(alpha = 0.7f), shape)
+                    .background(LocalCampaignAccent.current.container.copy(alpha = 0.85f), shape)
+                    .border(1.dp, LocalCampaignAccent.current.primary.copy(alpha = 0.7f), shape)
                     .clickable(onClick = chip.onRemove)
                     .padding(horizontal = 8.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -291,13 +292,13 @@ fun ActiveFilterChipRow(
             ) {
                 Text(
                     text = chip.label,
-                    color = GrimoireColors.OnGoldContainer,
+                    color = LocalCampaignAccent.current.onContainer,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                 )
                 Text(
                     text = "×",
-                    color = GrimoireColors.OnGoldContainer,
+                    color = LocalCampaignAccent.current.onContainer,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -318,7 +319,7 @@ fun FilterSectionBlock(
     ) {
         Text(
             text = title,
-            color = GrimoireColors.GoldPrimary,
+            color = LocalCampaignAccent.current.primary,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
         )
@@ -380,7 +381,7 @@ private fun CompactRangeField(
             onValueChange = onValueChange,
             singleLine = true,
             textStyle = TextStyle(color = GrimoireColors.ParchmentLight, fontSize = 11.sp),
-            cursorBrush = SolidColor(GrimoireColors.GoldBright),
+            cursorBrush = SolidColor(LocalCampaignAccent.current.bright),
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -409,7 +410,7 @@ fun SavePresetDialog(
             ) {
                 Text(
                     text = cs.savePresetTitle,
-                    color = GrimoireColors.GoldBright,
+                    color = LocalCampaignAccent.current.bright,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -421,11 +422,11 @@ fun SavePresetDialog(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = GrimoireColors.ParchmentLight,
                         unfocusedTextColor = GrimoireColors.ParchmentLight,
-                        focusedBorderColor = GrimoireColors.GoldPrimary,
+                        focusedBorderColor = LocalCampaignAccent.current.primary,
                         unfocusedBorderColor = GrimoireColors.BorderBronze,
-                        focusedLabelColor = GrimoireColors.GoldPrimary,
+                        focusedLabelColor = LocalCampaignAccent.current.primary,
                         unfocusedLabelColor = GrimoireColors.ParchmentMuted,
-                        cursorColor = GrimoireColors.GoldBright,
+                        cursorColor = LocalCampaignAccent.current.bright,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -446,7 +447,7 @@ fun SavePresetDialog(
                         enabled = name.isNotBlank(),
                         onClick = { onSave(name.trim()) },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = GrimoireColors.GoldPrimary,
+                            containerColor = LocalCampaignAccent.current.primary,
                             contentColor = GrimoireColors.Background,
                             disabledContainerColor = GrimoireColors.SurfaceActive,
                             disabledContentColor = GrimoireColors.ParchmentDim,

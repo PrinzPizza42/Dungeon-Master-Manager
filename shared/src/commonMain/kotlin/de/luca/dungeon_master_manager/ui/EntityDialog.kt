@@ -52,6 +52,7 @@ import de.luca.dungeon_master_manager.ui.components.rememberEntityImage
 import de.luca.dungeon_master_manager.ui.components.smoothMouseWheelScroll
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import de.luca.dungeon_master_manager.ui.theme.parseEntityColor
 import de.luca.dungeonmastermanager.database.Entity
@@ -130,7 +131,7 @@ fun EntityManagerDialog(
                     Text(
                         strings.entities.dialogTitle,
                         style = MaterialTheme.typography.titleLarge,
-                        color = GrimoireColors.GoldPrimary
+                        color = LocalCampaignAccent.current.primary
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -146,7 +147,7 @@ fun EntityManagerDialog(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.List,
                                 contentDescription = strings.entities.listView,
-                                tint = if (viewMode == EntityViewMode.LIST) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentMuted
+                                tint = if (viewMode == EntityViewMode.LIST) LocalCampaignAccent.current.primary else GrimoireColors.ParchmentMuted
                             )
                         }
                         IconButton(
@@ -159,7 +160,7 @@ fun EntityManagerDialog(
                             Icon(
                                 imageVector = Icons.Default.GridView,
                                 contentDescription = strings.entities.galleryView,
-                                tint = if (viewMode == EntityViewMode.GRID) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentMuted
+                                tint = if (viewMode == EntityViewMode.GRID) LocalCampaignAccent.current.primary else GrimoireColors.ParchmentMuted
                             )
                         }
                         Spacer(Modifier.width(6.dp))
@@ -177,11 +178,11 @@ fun EntityManagerDialog(
                     PrimaryTabRow(
                         selectedTabIndex = selectedTab,
                         containerColor = GrimoireColors.SurfaceLow,
-                        contentColor = GrimoireColors.GoldPrimary,
+                        contentColor = LocalCampaignAccent.current.primary,
                         indicator = {
                             TabRowDefaults.PrimaryIndicator(
                                 modifier = Modifier.tabIndicatorOffset(selectedTab),
-                                color = GrimoireColors.GoldPrimary
+                                color = LocalCampaignAccent.current.primary
                             )
                         }
                     ) {
@@ -191,7 +192,7 @@ fun EntityManagerDialog(
                             text = {
                                 Text(
                                     strings.entities.projectEntities,
-                                    color = if (selectedTab == 0) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentMuted,
+                                    color = if (selectedTab == 0) LocalCampaignAccent.current.primary else GrimoireColors.ParchmentMuted,
                                     fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal
                                 )
                             }
@@ -202,7 +203,7 @@ fun EntityManagerDialog(
                             text = {
                                 Text(
                                     strings.entities.globalEntities,
-                                    color = if (selectedTab == 1) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentMuted,
+                                    color = if (selectedTab == 1) LocalCampaignAccent.current.primary else GrimoireColors.ParchmentMuted,
                                     fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal
                                 )
                             }
@@ -238,11 +239,11 @@ fun EntityManagerDialog(
                         } else null,
                         modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = GrimoireColors.GoldPrimary,
+                            focusedBorderColor = LocalCampaignAccent.current.primary,
                             unfocusedBorderColor = GrimoireColors.BorderBronze,
                             focusedTextColor = GrimoireColors.ParchmentLight,
                             unfocusedTextColor = GrimoireColors.ParchmentLight,
-                            cursorColor = GrimoireColors.GoldPrimary,
+                            cursorColor = LocalCampaignAccent.current.primary,
                         )
                     )
                     FlowRow(
@@ -307,7 +308,7 @@ fun EntityManagerDialog(
                                         Text(
                                             text = strings.entities.typeName(type).uppercase(),
                                             style = MaterialTheme.typography.titleSmall,
-                                            color = GrimoireColors.GoldPrimary,
+                                            color = LocalCampaignAccent.current.primary,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 1.sp,
                                             modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)
@@ -356,7 +357,7 @@ fun EntityManagerDialog(
                                         Text(
                                             text = strings.entities.typeName(type).uppercase(),
                                             style = MaterialTheme.typography.titleSmall,
-                                            color = GrimoireColors.GoldPrimary,
+                                            color = LocalCampaignAccent.current.primary,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 1.sp,
                                             modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)
@@ -406,7 +407,7 @@ fun EntityManagerDialog(
                             showCreateDialog = true 
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = GrimoireColors.GoldPrimary,
+                            containerColor = LocalCampaignAccent.current.primary,
                             contentColor = GrimoireColors.Background
                         ),
                         shape = RoundedCornerShape(6.dp)
@@ -491,7 +492,7 @@ private fun EntityRow(
     GrimoireCard(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         shape = RoundedCornerShape(6.dp),
-        borderHoverColor = GrimoireColors.GoldPrimary
+        borderHoverColor = LocalCampaignAccent.current.primary
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -545,11 +546,11 @@ private fun EntityRow(
             }
             if (onOpen != null) {
                 TextButton(onClick = onOpen) {
-                    Text(strings.common.open, color = GrimoireColors.GoldPrimary, fontWeight = FontWeight.Bold)
+                    Text(strings.common.open, color = LocalCampaignAccent.current.primary, fontWeight = FontWeight.Bold)
                 }
             }
             TextButton(onClick = { onEdit(entity) }) {
-                Text(strings.common.edit, color = GrimoireColors.GoldPrimary)
+                Text(strings.common.edit, color = LocalCampaignAccent.current.primary)
             }
             if (canCopy) {
                 TextButton(onClick = { onCopy(entity) }) {
@@ -589,7 +590,7 @@ private fun EntityGridCard(
         modifier = Modifier.fillMaxWidth(),
         onClick = cardClickAction,
         shape = RoundedCornerShape(8.dp),
-        borderHoverColor = GrimoireColors.GoldPrimary
+        borderHoverColor = LocalCampaignAccent.current.primary
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
             // Portrait / Monogram Token Box
@@ -691,7 +692,7 @@ private fun EntityGridCard(
                     Icon(
                         imageVector = Icons.Default.Edit,
                         contentDescription = strings.common.edit,
-                        tint = GrimoireColors.GoldPrimary,
+                        tint = LocalCampaignAccent.current.primary,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -759,7 +760,7 @@ fun CreateEntityDialog(
             Text(
                 strings.entities.editorTitle(isNew = initialEntity == null, isGlobal = isGlobal),
                 style = MaterialTheme.typography.titleLarge,
-                color = GrimoireColors.GoldPrimary
+                color = LocalCampaignAccent.current.primary
             ) 
         },
         containerColor = GrimoireColors.SurfaceCard,
@@ -795,7 +796,7 @@ fun CreateEntityDialog(
                             onClick = { type = t },
                             label = { Text(strings.entities.typeName(t)) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = GrimoireColors.GoldPrimary,
+                                selectedContainerColor = LocalCampaignAccent.current.primary,
                                 selectedLabelColor = GrimoireColors.Background,
                                 containerColor = GrimoireColors.SurfaceLow,
                                 labelColor = GrimoireColors.ParchmentLight
@@ -803,7 +804,7 @@ fun CreateEntityDialog(
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = type == t,
-                                borderColor = if (type == t) GrimoireColors.GoldPrimary else GrimoireColors.BorderBronze
+                                borderColor = if (type == t) LocalCampaignAccent.current.primary else GrimoireColors.BorderBronze
                             )
                         )
                     }
@@ -860,7 +861,7 @@ fun CreateEntityDialog(
                                 }
                             },
                             border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = GrimoireColors.GoldPrimary)
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalCampaignAccent.current.primary)
                         ) {
                             Text(if (imagePath.isNullOrBlank()) strings.entities.selectImage else strings.entities.changeImage)
                         }
@@ -888,7 +889,7 @@ fun CreateEntityDialog(
                         placeholder = { Text(strings.entities.noFileSelected, color = GrimoireColors.ParchmentDim) },
                         readOnly = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = GrimoireColors.GoldPrimary,
+                            focusedBorderColor = LocalCampaignAccent.current.primary,
                             unfocusedBorderColor = GrimoireColors.BorderBronze,
                             focusedTextColor = GrimoireColors.ParchmentLight,
                             unfocusedTextColor = GrimoireColors.ParchmentLight,
@@ -898,7 +899,7 @@ fun CreateEntityDialog(
                     OutlinedButton(
                         onClick = { showFileSelector = true },
                         border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = GrimoireColors.GoldPrimary)
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalCampaignAccent.current.primary)
                     ) {
                         Text(strings.entities.browse)
                     }
@@ -913,7 +914,7 @@ fun CreateEntityDialog(
                     }
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = GrimoireColors.GoldPrimary,
+                    containerColor = LocalCampaignAccent.current.primary,
                     contentColor = GrimoireColors.Background
                 )
             ) { Text(if (initialEntity != null) strings.common.save else strings.common.create) }
@@ -949,7 +950,7 @@ private fun EntityTextField(value: String, onValueChange: (String) -> Unit, labe
         singleLine = true,
         modifier = modifier,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = GrimoireColors.GoldPrimary,
+            focusedBorderColor = LocalCampaignAccent.current.primary,
             unfocusedBorderColor = GrimoireColors.BorderBronze,
             focusedTextColor = GrimoireColors.ParchmentLight,
             unfocusedTextColor = GrimoireColors.ParchmentLight,
@@ -974,7 +975,7 @@ fun NotesFilePickerDialog(
             Text(
                 strings.entities.selectNotesFile,
                 style = MaterialTheme.typography.titleLarge,
-                color = GrimoireColors.GoldPrimary
+                color = LocalCampaignAccent.current.primary
             ) 
         },
         containerColor = GrimoireColors.SurfaceCard,
@@ -989,10 +990,10 @@ fun NotesFilePickerDialog(
                         }?.let(onFileSelected)
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = GrimoireColors.GoldContainer,
-                        contentColor = GrimoireColors.GoldBright
+                        containerColor = LocalCampaignAccent.current.container,
+                        contentColor = LocalCampaignAccent.current.bright
                     ),
-                    border = BorderStroke(1.dp, GrimoireColors.BorderGold)
+                    border = BorderStroke(1.dp, LocalCampaignAccent.current.border)
                 ) {
                     Text(strings.entities.createTemplateIn("${entityType}s/"))
                 }
@@ -1008,7 +1009,7 @@ fun NotesFilePickerDialog(
                         }
                     },
                     border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = GrimoireColors.GoldPrimary)
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalCampaignAccent.current.primary)
                 ) {
                     Text(strings.entities.importMarkdown)
                 }
@@ -1034,7 +1035,7 @@ fun NotesFilePickerDialog(
                             ) {
                                 Text(
                                     text = file,
-                                    color = if (isRelevant) GrimoireColors.GoldPrimary else GrimoireColors.ParchmentLight,
+                                    color = if (isRelevant) LocalCampaignAccent.current.primary else GrimoireColors.ParchmentLight,
                                     fontWeight = if (isRelevant) FontWeight.Bold else FontWeight.Normal
                                 )
                             }

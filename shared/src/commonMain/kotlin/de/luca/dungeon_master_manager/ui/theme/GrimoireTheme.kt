@@ -17,6 +17,7 @@ import de.luca.dungeon_master_manager.toHsv
 
 data class CampaignAccentPalette(
     val primary: Color,
+    val onPrimary: Color,
     val bright: Color,
     val muted: Color,
     val container: Color,
@@ -26,6 +27,7 @@ data class CampaignAccentPalette(
     companion object {
         val DefaultGold = CampaignAccentPalette(
             primary = GrimoireColors.GoldPrimary,
+            onPrimary = GrimoireColors.Background,
             bright = GrimoireColors.GoldBright,
             muted = GrimoireColors.GoldMuted,
             container = GrimoireColors.GoldContainer,
@@ -45,6 +47,12 @@ data class CampaignAccentPalette(
             val primaryVal = value.coerceIn(0.45f, 0.88f)
             val primarySat = saturation.coerceIn(0f, 0.85f)
             val primary = Color.hsv(hue, primarySat, primaryVal)
+            val lPrimary = primary.luminance()
+            val darkOnPrimary = GrimoireColors.Background
+            val lDark = darkOnPrimary.luminance()
+            val contrastDark = (maxOf(lPrimary, lDark) + 0.05f) / (minOf(lPrimary, lDark) + 0.05f)
+            val contrastLight = (1.05f) / (lPrimary + 0.05f)
+            val onPrimary = if (contrastDark >= contrastLight) darkOnPrimary else Color.White
             val bright = Color.hsv(hue, (primarySat * 0.85f).coerceIn(0f, 1f), (primaryVal + 0.14f).coerceIn(0.6f, 0.96f))
             val muted = Color.hsv(hue, (primarySat * 0.72f).coerceIn(0f, 1f), (primaryVal * 0.78f).coerceIn(0.38f, 0.72f))
             val container = Color.hsv(hue, (primarySat * 0.55f).coerceIn(0f, 1f), 0.22f)
@@ -52,6 +60,7 @@ data class CampaignAccentPalette(
             val border = Color.hsv(hue, (primarySat * 0.5f).coerceIn(0f, 1f), 0.42f)
             return CampaignAccentPalette(
                 primary = primary,
+                onPrimary = onPrimary,
                 bright = bright,
                 muted = muted,
                 container = container,
@@ -95,6 +104,7 @@ fun GrimoireTheme(
     val colorScheme = if (accentColor != null) {
         GrimoireColorScheme.copy(
             primary = accentPalette.primary,
+            onPrimary = accentPalette.onPrimary,
             primaryContainer = accentPalette.container,
             onPrimaryContainer = accentPalette.onContainer,
         )

@@ -45,6 +45,7 @@ import de.luca.dungeon_master_manager.ui.components.GrimoireKeyBadge
 import de.luca.dungeon_master_manager.ui.components.openWithSystem
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import de.luca.dungeon_master_manager.ui.theme.parseEntityColor
 import kotlinx.coroutines.delay
@@ -405,7 +406,7 @@ fun FileSearchOverlay(
                             fontWeight = FontWeight.Normal
                         ),
                         singleLine = true,
-                        cursorBrush = SolidColor(GrimoireColors.GoldPrimary),
+                        cursorBrush = SolidColor(LocalCampaignAccent.current.primary),
                         decorationBox = { innerTextField ->
                             Box(contentAlignment = Alignment.CenterStart) {
                                 if (query.isEmpty()) {
@@ -689,12 +690,12 @@ private fun SearchResultRow(
     onDoubleClick: () -> Unit
 ) {
     val animBg by animateColorAsState(
-        targetValue = if (isSelected) GrimoireColors.GoldContainer.copy(alpha = 0.5f) else Color.Transparent,
+        targetValue = if (isSelected) LocalCampaignAccent.current.container.copy(alpha = 0.5f) else Color.Transparent,
         animationSpec = tween(100, easing = FastOutSlowInEasing),
         label = "RowBg"
     )
     val animBorder by animateColorAsState(
-        targetValue = if (isSelected) GrimoireColors.GoldPrimary else Color.Transparent,
+        targetValue = if (isSelected) LocalCampaignAccent.current.primary else Color.Transparent,
         animationSpec = tween(100, easing = FastOutSlowInEasing),
         label = "RowBorder"
     )
@@ -750,7 +751,7 @@ private fun SearchResultRow(
                 Text(
                     text = ".${item.extension}",
                     fontSize = 10.sp,
-                    color = GrimoireColors.GoldMuted,
+                    color = LocalCampaignAccent.current.muted,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -765,7 +766,7 @@ private fun SearchResultRow(
                 Text(
                     text = "H$level",
                     fontSize = 10.sp,
-                    color = GrimoireColors.GoldMuted,
+                    color = LocalCampaignAccent.current.muted,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -779,7 +780,7 @@ private fun SearchResultRow(
                 Text(
                     text = strings.common.marker,
                     fontSize = 10.sp,
-                    color = GrimoireColors.GoldPrimary,
+                    color = LocalCampaignAccent.current.primary,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -793,7 +794,7 @@ private fun SearchResultRow(
                 Text(
                     text = strings.finder.mapNoteBadge,
                     fontSize = 10.sp,
-                    color = GrimoireColors.GoldPrimary,
+                    color = LocalCampaignAccent.current.primary,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -921,7 +922,7 @@ private fun SearchItemLeadingIcon(
                 text = hashText,
                 fontSize = fontSize,
                 letterSpacing = letterSpacing,
-                color = GrimoireColors.GoldPrimary,
+                color = LocalCampaignAccent.current.primary,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false
@@ -1014,7 +1015,7 @@ private fun SearchPreviewPane(
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = GrimoireColors.GoldBright,
+                    color = LocalCampaignAccent.current.bright,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -1023,14 +1024,14 @@ private fun SearchPreviewPane(
                 Box(
                     modifier = Modifier
                         .background(GrimoireColors.SurfaceLow, RoundedCornerShape(4.dp))
-                        .border(1.dp, GrimoireColors.GoldPrimary.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+                        .border(1.dp, LocalCampaignAccent.current.primary.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = "$hashes H$level",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = GrimoireColors.GoldPrimary
+                        color = LocalCampaignAccent.current.primary
                     )
                 }
             }
@@ -1038,7 +1039,7 @@ private fun SearchPreviewPane(
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.titleSmall,
-                color = GrimoireColors.GoldBright,
+                color = LocalCampaignAccent.current.bright,
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -1092,7 +1093,7 @@ private fun SearchPreviewPane(
                 } else {
                     CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
-                        color = GrimoireColors.GoldPrimary,
+                        color = LocalCampaignAccent.current.primary,
                         strokeWidth = 2.dp
                     )
                 }
@@ -1219,7 +1220,7 @@ private fun SearchPreviewPane(
             Text(
                 text = strings.finder.mapMarker,
                 style = MaterialTheme.typography.bodySmall,
-                color = GrimoireColors.GoldPrimary,
+                color = LocalCampaignAccent.current.primary,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp
             )
@@ -1236,7 +1237,7 @@ private fun SearchPreviewPane(
             Text(
                 text = strings.finder.mapNote,
                 style = MaterialTheme.typography.bodySmall,
-                color = GrimoireColors.GoldPrimary,
+                color = LocalCampaignAccent.current.primary,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp
             )
@@ -1277,7 +1278,7 @@ private fun HighlightedText(
             if (i in highlightSet) {
                 withStyle(
                     SpanStyle(
-                        color = GrimoireColors.GoldBright,
+                        color = LocalCampaignAccent.current.bright,
                         fontWeight = FontWeight.Bold
                     )
                 ) {
@@ -1328,6 +1329,7 @@ private fun SearchLoadingBar(
             enter = fadeIn(animationSpec = tween(80)),
             exit = fadeOut(animationSpec = tween(120))
         ) {
+            val accent = LocalCampaignAccent.current
             Spacer(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1338,9 +1340,9 @@ private fun SearchLoadingBar(
                             brush = Brush.horizontalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    GrimoireColors.GoldPrimary.copy(alpha = 0.4f),
-                                    GrimoireColors.GoldBright,
-                                    GrimoireColors.GoldPrimary.copy(alpha = 0.4f),
+                                    accent.primary.copy(alpha = 0.4f),
+                                    accent.bright,
+                                    accent.primary.copy(alpha = 0.4f),
                                     Color.Transparent
                                 ),
                                 startX = startX,
@@ -1363,17 +1365,17 @@ private fun ScopePill(
     val isHovered by interactionSource.collectIsHoveredAsState()
 
     val targetBg = when {
-        isSelected -> GrimoireColors.GoldContainer
+        isSelected -> LocalCampaignAccent.current.container
         isHovered -> GrimoireColors.SurfaceHover
         else -> GrimoireColors.SurfaceLow
     }
     val targetBorder = when {
-        isSelected -> GrimoireColors.GoldPrimary
+        isSelected -> LocalCampaignAccent.current.primary
         isHovered -> GrimoireColors.BorderBronze
         else -> GrimoireColors.BorderBronzeSubtle
     }
     val targetText = when {
-        isSelected -> GrimoireColors.GoldBright
+        isSelected -> LocalCampaignAccent.current.bright
         isHovered -> GrimoireColors.ParchmentLight
         else -> GrimoireColors.ParchmentMuted
     }
@@ -1432,7 +1434,7 @@ private fun ActionBadgeButton(
         Text(
             text = label,
             fontSize = 11.sp,
-            color = if (isHovered) GrimoireColors.GoldBright else GrimoireColors.ParchmentLight
+            color = if (isHovered) LocalCampaignAccent.current.bright else GrimoireColors.ParchmentLight
         )
     }
 }

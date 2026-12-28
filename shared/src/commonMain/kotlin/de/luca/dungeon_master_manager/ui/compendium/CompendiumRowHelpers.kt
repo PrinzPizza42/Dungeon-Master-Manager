@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent
 
 /**
  * Clickable table header cell showing a subtle ascending (▲) or descending (▼) sort indicator.
@@ -103,7 +104,7 @@ fun CompendiumEntryContextMenu(
             )
         }
         DropdownMenuItem(
-            text = { Text(cs.copyAsMarkdown, color = GrimoireColors.GoldBright) },
+            text = { Text(cs.copyAsMarkdown, color = LocalCampaignAccent.current.bright) },
             onClick = { onDismiss(); onCopyForDiscord() },
         )
         DropdownMenuItem(

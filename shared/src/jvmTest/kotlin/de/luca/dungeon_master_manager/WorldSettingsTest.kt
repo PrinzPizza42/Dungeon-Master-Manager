@@ -1,5 +1,6 @@
 package de.luca.dungeon_master_manager
 
+import androidx.compose.ui.graphics.luminance
 import de.luca.dungeon_master_manager.data.DamageTypeDef
 import de.luca.dungeon_master_manager.data.ProjectConfig
 import de.luca.dungeon_master_manager.data.WorldPresets
@@ -68,5 +69,22 @@ class WorldSettingsTest {
         assertTrue(fromWhite.primary.red <= 0.9f)
         assertTrue(fromBlack.bright.red > fromBlack.primary.red)
         assertTrue(fromBlack.container.red < fromBlack.primary.red)
+    }
+
+    @Test
+    fun campaignAccentPaletteComputesContrastSafeOnPrimary() {
+        val hexes = listOf("#00D4FF", "#1A1A40", "#C69B4C", "#FFFFFF", "#000000")
+        for (hex in hexes) {
+            val color = parseHexColor(hex)!!
+            val palette = de.luca.dungeon_master_manager.ui.theme.CampaignAccentPalette.fromColor(color)
+            val lPrimary = palette.primary.luminance()
+            val lOnPrimary = palette.onPrimary.luminance()
+            val contrast = (maxOf(lPrimary, lOnPrimary) + 0.05f) / (minOf(lPrimary, lOnPrimary) + 0.05f)
+            assertTrue("Contrast for $hex ($contrast) must be >= 3.0", contrast >= 3.0f)
+        }
+        val cyan = de.luca.dungeon_master_manager.ui.theme.CampaignAccentPalette.fromColor(parseHexColor("#00D4FF")!!)
+        assertEquals(de.luca.dungeon_master_manager.ui.theme.GrimoireColors.Background, cyan.onPrimary)
+        val deepBlue = de.luca.dungeon_master_manager.ui.theme.CampaignAccentPalette.fromColor(parseHexColor("#1A1A40")!!)
+        assertEquals(androidx.compose.ui.graphics.Color.White, deepBlue.onPrimary)
     }
 }

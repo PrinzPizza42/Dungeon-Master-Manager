@@ -30,6 +30,7 @@ import de.luca.dungeon_master_manager.data.compendium.*
 import de.luca.dungeon_master_manager.data.writeTextAtomically
 import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -101,7 +102,7 @@ fun CompendiumExportDialog(
                 ) {
                     Text(
                         text = "${cs.exportTitle} (${cards.size})",
-                        color = GrimoireColors.GoldBright,
+                        color = LocalCampaignAccent.current.bright,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -135,14 +136,14 @@ fun CompendiumExportDialog(
                                     checked = includeSource,
                                     onCheckedChange = onIncludeSourceChange,
                                     colors = CheckboxDefaults.colors(
-                                        checkedColor = GrimoireColors.GoldPrimary,
+                                        checkedColor = LocalCampaignAccent.current.primary,
                                         uncheckedColor = GrimoireColors.BorderBronze,
                                         checkmarkColor = GrimoireColors.Background,
                                     ),
                                 )
                                 Text(
                                     text = cs.includeSource,
-                                    color = if (includeSource) GrimoireColors.GoldBright else GrimoireColors.ParchmentMuted,
+                                    color = if (includeSource) LocalCampaignAccent.current.bright else GrimoireColors.ParchmentMuted,
                                     fontSize = 12.sp,
                                 )
                             }
@@ -212,7 +213,7 @@ fun CompendiumExportDialog(
                                     NotificationCenter.success(cs.copiedToClipboard)
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = GrimoireColors.GoldPrimary,
+                                    containerColor = LocalCampaignAccent.current.primary,
                                     contentColor = GrimoireColors.Background,
                                     disabledContainerColor = GrimoireColors.SurfaceHover,
                                     disabledContentColor = GrimoireColors.ParchmentDim,
@@ -252,7 +253,7 @@ fun CompendiumExportDialog(
                                     checked = printerFriendly,
                                     onCheckedChange = { printerFriendly = it },
                                     colors = CheckboxDefaults.colors(
-                                        checkedColor = GrimoireColors.GoldPrimary,
+                                        checkedColor = LocalCampaignAccent.current.primary,
                                         uncheckedColor = GrimoireColors.BorderBronze,
                                         checkmarkColor = GrimoireColors.Background,
                                     ),
@@ -276,7 +277,7 @@ fun CompendiumExportDialog(
                                     checked = includeImages,
                                     onCheckedChange = { includeImages = it },
                                     colors = CheckboxDefaults.colors(
-                                        checkedColor = GrimoireColors.GoldPrimary,
+                                        checkedColor = LocalCampaignAccent.current.primary,
                                         uncheckedColor = GrimoireColors.BorderBronze,
                                         checkmarkColor = GrimoireColors.Background,
                                     ),
@@ -334,7 +335,7 @@ fun CompendiumExportDialog(
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = GrimoireColors.GoldPrimary,
+                                    containerColor = LocalCampaignAccent.current.primary,
                                     contentColor = GrimoireColors.Background,
                                     disabledContainerColor = GrimoireColors.SurfaceHover,
                                     disabledContentColor = GrimoireColors.ParchmentDim,
@@ -418,7 +419,7 @@ fun CompendiumExportDialog(
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = GrimoireColors.GoldPrimary,
+                                    containerColor = LocalCampaignAccent.current.primary,
                                     contentColor = GrimoireColors.Background,
                                     disabledContainerColor = GrimoireColors.SurfaceHover,
                                     disabledContentColor = GrimoireColors.ParchmentDim,
@@ -448,10 +449,10 @@ internal fun ExportTabChip(
     Box(
         modifier = Modifier
             .clip(shape)
-            .background(if (selected) GrimoireColors.GoldContainer else GrimoireColors.SurfaceCard, shape)
+            .background(if (selected) LocalCampaignAccent.current.container else GrimoireColors.SurfaceCard, shape)
             .border(
                 1.dp,
-                if (selected) GrimoireColors.GoldPrimary else GrimoireColors.BorderBronze,
+                if (selected) LocalCampaignAccent.current.primary else GrimoireColors.BorderBronze,
                 shape,
             )
             .clickable(onClick = onClick)
@@ -459,7 +460,7 @@ internal fun ExportTabChip(
     ) {
         Text(
             text = label,
-            color = if (selected) GrimoireColors.OnGoldContainer else GrimoireColors.ParchmentMuted,
+            color = if (selected) LocalCampaignAccent.current.onContainer else GrimoireColors.ParchmentMuted,
             fontSize = 12.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )

@@ -11,15 +11,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import de.luca.dungeon_master_manager.data.AppSettingsRepository
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent
 
-fun grimoireScrollbarStyle(): ScrollbarStyle = ScrollbarStyle(
-    minimalHeight = 28.dp,
-    thickness = 8.dp,
-    shape = RoundedCornerShape(4.dp),
-    hoverDurationMillis = 180,
-    unhoverColor = GrimoireColors.BorderBronze.copy(alpha = 0.72f),
-    hoverColor = GrimoireColors.GoldMuted,
-)
+@Composable
+fun grimoireScrollbarStyle(): ScrollbarStyle {
+    val accent = LocalCampaignAccent.current
+    return ScrollbarStyle(
+        minimalHeight = 28.dp,
+        thickness = 8.dp,
+        shape = RoundedCornerShape(4.dp),
+        hoverDurationMillis = 180,
+        unhoverColor = GrimoireColors.BorderBronze.copy(alpha = 0.72f),
+        hoverColor = accent.muted,
+    )
+}
 
 @Composable
 fun GrimoireVerticalScrollbar(

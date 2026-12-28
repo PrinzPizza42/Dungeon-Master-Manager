@@ -46,6 +46,7 @@ import de.luca.dungeon_master_manager.i18n.strings
 import de.luca.dungeon_master_manager.ui.components.rememberItemViewModel
 import de.luca.dungeon_master_manager.ui.theme.GrimoireCard
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
+import de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent
 import de.luca.dungeon_master_manager.ui.theme.GrimoireDivider
 import kotlinx.coroutines.launch
 
@@ -214,7 +215,7 @@ fun ItemManagerDialog(
                 ) {
                     Text(
                         text = if (isGlobalOnly) "🛡 ${its.globalItems}" else "🛡 ${its.dialogTitle}",
-                        color = GrimoireColors.GoldBright,
+                        color = LocalCampaignAccent.current.bright,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -244,12 +245,12 @@ fun ItemManagerDialog(
                                 if (selected.size == 2) comparePair = selected[0] to selected[1]
                             },
                             colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = GrimoireColors.GoldBright,
+                                contentColor = LocalCampaignAccent.current.bright,
                                 disabledContentColor = GrimoireColors.ParchmentDim,
                             ),
-                            border = BorderStroke(1.dp, GrimoireColors.GoldPrimary),
+                            border = BorderStroke(1.dp, LocalCampaignAccent.current.primary),
                         ) {
-                            Text(cs.compareSelected, color = GrimoireColors.GoldBright, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(cs.compareSelected, color = LocalCampaignAccent.current.bright, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     if (isMultiSelect && multiSelectedKeys.isNotEmpty()) {
@@ -258,7 +259,7 @@ fun ItemManagerDialog(
                                 exportEntries = allEntries.filter { "${it.isGlobal}:${it.item.id}" in multiSelectedKeys }
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = GrimoireColors.GoldPrimary,
+                                containerColor = LocalCampaignAccent.current.primary,
                                 contentColor = GrimoireColors.Background,
                             ),
                         ) {
@@ -280,7 +281,7 @@ fun ItemManagerDialog(
                     Button(
                         onClick = { showCreateEditor = true },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = GrimoireColors.GoldPrimary,
+                            containerColor = LocalCampaignAccent.current.primary,
                             contentColor = GrimoireColors.Background,
                         ),
                     ) {
@@ -791,7 +792,7 @@ fun ItemManagerDialog(
                                             },
                                             modifier = Modifier.weight(1.1f),
                                         )
-                                        Text(cs.columnStats, color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.4f))
+                                        Text(cs.columnStats, color = LocalCampaignAccent.current.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.4f))
                                         SortableHeaderCell(
                                             label = its.cost,
                                             ascending = when (filter.sortOrder) {
@@ -957,7 +958,7 @@ fun ItemManagerDialog(
                                                         modifier = Modifier.size(18.dp),
                                                     )
                                                 } else if (item.isFavorite) {
-                                                    Text("★", color = GrimoireColors.GoldBright, fontSize = 14.sp)
+                                                    Text("★", color = LocalCampaignAccent.current.bright, fontSize = 14.sp)
                                                 }
                                             }
                                             Text(
@@ -966,7 +967,7 @@ fun ItemManagerDialog(
                                                 fontSize = 11.sp,
                                             )
                                             item.armorStats?.let {
-                                                Text("${its.armorClass}: ${it.formatAc(its.dexShort, "max.")}", color = GrimoireColors.GoldBright, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                                Text("${its.armorClass}: ${it.formatAc(its.dexShort, "max.")}", color = LocalCampaignAccent.current.bright, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                             }
                                             item.weaponStats?.takeIf { !it.damage.isEmpty() }?.let {
                                                 DamagePills(it.damage, compact = true, enableRoller = false)
@@ -1039,7 +1040,7 @@ fun ItemManagerDialog(
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             containerColor = GrimoireColors.SurfaceCard,
-            title = { Text(its.deleteTitle, color = GrimoireColors.GoldBright) },
+            title = { Text(its.deleteTitle, color = LocalCampaignAccent.current.bright) },
             text = { Text(its.deleteQuestion(entry.item.name), color = GrimoireColors.ParchmentLight) },
             confirmButton = {
                 Button(
@@ -1153,14 +1154,14 @@ fun ItemManagerDialog(
                         checked = unidentifiedMode,
                         onCheckedChange = { unidentifiedMode = it },
                         colors = CheckboxDefaults.colors(
-                            checkedColor = GrimoireColors.GoldPrimary,
+                            checkedColor = LocalCampaignAccent.current.primary,
                             uncheckedColor = GrimoireColors.BorderBronze,
                             checkmarkColor = GrimoireColors.Background,
                         ),
                     )
                     Text(
                         text = cs.unidentifiedMode,
-                        color = if (unidentifiedMode) GrimoireColors.GoldBright else GrimoireColors.ParchmentMuted,
+                        color = if (unidentifiedMode) LocalCampaignAccent.current.bright else GrimoireColors.ParchmentMuted,
                         fontSize = 12.sp,
                     )
                 }
@@ -1243,7 +1244,7 @@ private fun ItemCompactRow(
             .fillMaxWidth()
             .clip(shape)
             .background(if (selected) GrimoireColors.SurfaceActive else GrimoireColors.SurfaceCard, shape)
-            .border(1.dp, if (selected) GrimoireColors.GoldPrimary else GrimoireColors.BorderBronzeSubtle, shape)
+            .border(1.dp, if (selected) LocalCampaignAccent.current.primary else GrimoireColors.BorderBronzeSubtle, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1270,14 +1271,14 @@ private fun ItemCompactRow(
             Text(sub, color = GrimoireColors.ParchmentDim, fontSize = 11.sp, maxLines = 1)
         }
         item.armorStats?.let {
-            MiniBadge("${its.armorClass} ${it.formatAc(its.dexShort, "max.")}", GrimoireColors.GoldBright)
+            MiniBadge("${its.armorClass} ${it.formatAc(its.dexShort, "max.")}", LocalCampaignAccent.current.bright)
         }
         if (item.isMagical) {
             MiniBadge("✦", Color(0xFFB388EB))
         }
         Text(
             text = if (item.isFavorite) "★" else "☆",
-            color = if (item.isFavorite) GrimoireColors.GoldBright else GrimoireColors.ParchmentDim,
+            color = if (item.isFavorite) LocalCampaignAccent.current.bright else GrimoireColors.ParchmentDim,
             fontSize = 15.sp,
             modifier = Modifier.clickable(onClick = onToggleFavorite).padding(2.dp),
         )
@@ -1323,7 +1324,7 @@ fun ItemDetailCard(
                 onClick = { showLightbox = true },
             )
             Column(modifier = Modifier.weight(1f)) {
-                Text(item.name, color = GrimoireColors.GoldBright, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(item.name, color = LocalCampaignAccent.current.bright, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = "${item.subCategory?.takeIf { it.isNotBlank() } ?: its.categoryName(item.category)} · ${its.rarityName(item.rarity)}",
                     color = accent,
@@ -1334,7 +1335,7 @@ fun ItemDetailCard(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MiniBadge(if (entry.isGlobal) cs.global else cs.campaign, GrimoireColors.ParchmentMuted)
                 if (item.isMagical) MiniBadge(its.magical, Color(0xFFB388EB))
-                if (item.requiresAttunement) MiniBadge(its.attunement, GrimoireColors.GoldBright)
+                if (item.requiresAttunement) MiniBadge(its.attunement, LocalCampaignAccent.current.bright)
             }
         }
 
@@ -1370,7 +1371,7 @@ fun ItemDetailCard(
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Text(its.armorStats, color = GrimoireColors.GoldPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(its.armorStats, color = LocalCampaignAccent.current.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 StatLine(its.armorClass, armor.formatAc(its.dexShort, "max."))
                 armor.minStrength?.let { StatLine(its.minStrength, it.toString()) }
                 if (armor.stealthDisadvantage) StatLine(its.stealthDisadvantage, "✓")
@@ -1386,7 +1387,7 @@ fun ItemDetailCard(
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(its.weaponStats, color = GrimoireColors.GoldPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(its.weaponStats, color = LocalCampaignAccent.current.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 if (!weapon.damage.isEmpty()) {
                     DamagePills(weapon.damage, enableRoller = true)
                 }
@@ -1430,7 +1431,7 @@ fun ItemDetailCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                item.tags.forEach { tag -> MiniBadge("#$tag", GrimoireColors.GoldMuted) }
+                item.tags.forEach { tag -> MiniBadge("#$tag", LocalCampaignAccent.current.muted) }
                 item.source?.let { src -> MiniBadge(src, GrimoireColors.ParchmentDim) }
             }
         }
