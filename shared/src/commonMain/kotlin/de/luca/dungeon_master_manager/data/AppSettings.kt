@@ -1,6 +1,22 @@
 package de.luca.dungeon_master_manager.data
 
+import de.luca.dungeon_master_manager.data.compendium.ItemFilterState
+import de.luca.dungeon_master_manager.data.compendium.SpellFilterState
 import kotlinx.serialization.Serializable
+
+@Serializable
+data class SavedSpellPreset(
+    val id: String,
+    val name: String,
+    val filter: SpellFilterState,
+)
+
+@Serializable
+data class SavedItemPreset(
+    val id: String,
+    val name: String,
+    val filter: ItemFilterState,
+)
 
 @Serializable
 data class AppSettings(
@@ -18,4 +34,6 @@ data class AppSettings(
     val pdfProgramPath: String? = null,
     val shortcuts: Map<String, String> = KeybindingRegistry.defaultShortcuts(),
     val isSmoothScrollingEnabled: Boolean = true,
+    val savedSpellPresets: List<SavedSpellPreset> = emptyList(),
+    val savedItemPresets: List<SavedItemPreset> = emptyList(),
 )

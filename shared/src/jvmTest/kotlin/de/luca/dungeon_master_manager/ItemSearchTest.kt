@@ -62,4 +62,32 @@ class ItemSearchTest {
         val firstWeightDesc = weightDesc.firstNotNullOf { it.item.weightLb }
         assertTrue(firstWeightDesc >= firstWeightAsc)
     }
+
+    @Test
+    fun supportsPriceRangeArmorAcWeaponPropertyAndDamageFilters() {
+        val price5to100 = filterAndRankItems(entries, ItemFilterState(priceMinBase = 500.0, priceMaxBase = 10000.0))
+        assertTrue(price5to100.isNotEmpty())
+        assertTrue(price5to100.all { (it.item.cost?.totalBaseUnits() ?: -1.0) in 500.0..10000.0 })
+
+        val finesse = filterAndRankItems(entries, ItemFilterState(weaponProperties = setOf("Finesse")))
+        assertTrue(finesse.isNotEmpty())
+        assertTrue(finesse.all { e -> e.item.weaponStats?.properties?.any { it.equals("Finesse", ignoreCase = true) } == true })
+
+        val ac14Plus = filterAndRankItems(entries, ItemFilterState(armorAcMin = 14))
+        assertTrue(ac14Plus.isNotEmpty())
+        assertTrue(ac14Plus.all { (it.item.armorStats?.let { a -> a.baseAc + a.magicAcBonus } ?: 0) >= 14 })
+
+        val fireHighAvg = filterAndRankItems(
+            entries,
+            ItemFilterState(damageTypes = setOf("FIRE"), damageMetric = DamageFilterMetric.AVERAGE, damageMin = 10.0),
+        )
+        assertTrue(fireHighAvg.any { it.item.name.contains("Flammenzunge") })
+
+        // Old settings.json without preset fields loads cleanly
+        val legacyJson = """{"language":"de","isBatterySaverMode":false,"editorFontSize":16}"""
+        val decoded = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+            .decodeFromString<de.luca.dungeon_master_manager.data.AppSettings>(legacyJson)
+        assertTrue(decoded.savedSpellPresets.isEmpty())
+        assertTrue(decoded.savedItemPresets.isEmpty())
+    }
 }

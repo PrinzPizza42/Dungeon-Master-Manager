@@ -124,6 +124,36 @@ object AppSettingsRepository {
         setShortcut(actionId, default)
     }
 
+    suspend fun saveSpellPreset(name: String, filter: de.luca.dungeon_master_manager.data.compendium.SpellFilterState) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        val preset = SavedSpellPreset(
+            id = java.util.UUID.randomUUID().toString(),
+            name = trimmed,
+            filter = filter,
+        )
+        updateSettings { it.copy(savedSpellPresets = it.savedSpellPresets + preset) }
+    }
+
+    suspend fun deleteSpellPreset(id: String) {
+        updateSettings { it.copy(savedSpellPresets = it.savedSpellPresets.filterNot { p -> p.id == id }) }
+    }
+
+    suspend fun saveItemPreset(name: String, filter: de.luca.dungeon_master_manager.data.compendium.ItemFilterState) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        val preset = SavedItemPreset(
+            id = java.util.UUID.randomUUID().toString(),
+            name = trimmed,
+            filter = filter,
+        )
+        updateSettings { it.copy(savedItemPresets = it.savedItemPresets + preset) }
+    }
+
+    suspend fun deleteItemPreset(id: String) {
+        updateSettings { it.copy(savedItemPresets = it.savedItemPresets.filterNot { p -> p.id == id }) }
+    }
+
     suspend fun updateSettings(transform: (AppSettings) -> AppSettings) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val current = _settings.value

@@ -1,13 +1,16 @@
 package de.luca.dungeon_master_manager.data.compendium
 
 import de.luca.dungeon_master_manager.data.FuzzyMatcher
+import kotlinx.serialization.Serializable
 
+@Serializable
 enum class CompendiumScopeFilter {
     ALL,
     CAMPAIGN,
     GLOBAL,
 }
 
+@Serializable
 enum class SpellSortOrder {
     LEVEL_ASC,
     LEVEL_DESC,
@@ -18,30 +21,99 @@ enum class SpellSortOrder {
     RECENT,
 }
 
+@Serializable
+enum class DamageFilterMetric {
+    MIN,
+    AVERAGE,
+    MAX,
+}
+
+@Serializable
+enum class ComponentFilterMode {
+    ANY,
+    REQUIRED,
+    EXCLUDED,
+}
+
+@Serializable
 data class SpellFilterState(
     val query: String = "",
     val scope: CompendiumScopeFilter = CompendiumScopeFilter.ALL,
     val levels: Set<Int> = emptySet(),
+    val levelMin: Int? = null,
+    val levelMax: Int? = null,
     val school: SpellSchool? = null,
+    val schools: Set<String> = emptySet(),
     val className: String? = null,
+    val classes: Set<String> = emptySet(),
     val tag: String? = null,
+    val tags: Set<String> = emptySet(),
+    val sources: Set<String> = emptySet(),
+    val includeNoSource: Boolean = false,
+    val damageTypes: Set<String> = emptySet(),
+    val damageMetric: DamageFilterMetric = DamageFilterMetric.AVERAGE,
+    val damageMin: Double? = null,
+    val damageMax: Double? = null,
+    val hasDamageOnly: Boolean = false,
+    val castingTimeQuery: String? = null,
+    val filterV: ComponentFilterMode = ComponentFilterMode.ANY,
+    val filterS: ComponentFilterMode = ComponentFilterMode.ANY,
+    val filterM: ComponentFilterMode = ComponentFilterMode.ANY,
     val concentrationOnly: Boolean = false,
     val ritualOnly: Boolean = false,
     val noVerbalOnly: Boolean = false,
     val favoritesOnly: Boolean = false,
     val sortOrder: SpellSortOrder = SpellSortOrder.LEVEL_ASC,
 ) {
+    val activeFilterCount: Int
+        get() = buildList {
+            if (scope != CompendiumScopeFilter.ALL) add(1)
+            if (levels.isNotEmpty() || levelMin != null || levelMax != null) add(1)
+            if (school != null || schools.isNotEmpty()) add(1)
+            if (className != null || classes.isNotEmpty()) add(1)
+            if (tag != null || tags.isNotEmpty()) add(1)
+            if (sources.isNotEmpty() || includeNoSource) add(1)
+            if (damageTypes.isNotEmpty()) add(1)
+            if (damageMin != null || damageMax != null) add(1)
+            if (hasDamageOnly) add(1)
+            if (!castingTimeQuery.isNullOrBlank()) add(1)
+            if (filterV != ComponentFilterMode.ANY || filterS != ComponentFilterMode.ANY || filterM != ComponentFilterMode.ANY) add(1)
+            if (concentrationOnly) add(1)
+            if (ritualOnly) add(1)
+            if (noVerbalOnly) add(1)
+            if (favoritesOnly) add(1)
+        }.size
+
     val hasActiveFilters: Boolean
-        get() = query.isNotBlank() ||
-            scope != CompendiumScopeFilter.ALL ||
-            levels.isNotEmpty() ||
-            school != null ||
-            className != null ||
-            tag != null ||
-            concentrationOnly ||
-            ritualOnly ||
-            noVerbalOnly ||
-            favoritesOnly
+        get() = query.isNotBlank() || activeFilterCount > 0
+}
+
+fun DamageProfile.metricValue(metric: DamageFilterMetric): Double {
+    val stats = stats()
+    return when (metric) {
+        DamageFilterMetric.MIN -> stats.min.toDouble()
+        DamageFilterMetric.AVERAGE -> stats.average
+        DamageFilterMetric.MAX -> stats.max.toDouble()
+    }
+}
+
+fun DamageProfile.matchesDamageTypeFilter(wantedTypes: Set<String>): Boolean {
+    if (wantedTypes.isEmpty()) return true
+    val wantedNorm = wantedTypes.map(::normalizeForSearch).toSet()
+    val norm = normalize()
+    return norm.components.any { comp ->
+        val candidates = buildList {
+            add(normalizeForSearch(comp.type.name))
+            comp.customTypeName?.takeIf { it.isNotBlank() }?.let { add(normalizeForSearch(it)) }
+        }
+        candidates.any { it in wantedNorm }
+    }
+}
+
+fun matchesComponentFilter(hasComponent: Boolean, mode: ComponentFilterMode): Boolean = when (mode) {
+    ComponentFilterMode.ANY -> true
+    ComponentFilterMode.REQUIRED -> hasComponent
+    ComponentFilterMode.EXCLUDED -> !hasComponent
 }
 
 /** Lowercases and folds German umlauts and eszett so queries like "laehmung" match "Lähmung". */
@@ -261,15 +333,58 @@ fun filterAndRankSpells(
         }
 
         if (effectiveLevels.isNotEmpty() && s.level !in effectiveLevels) return@mapNotNull null
+        if (filter.levelMin != null && s.level < filter.levelMin) return@mapNotNull null
+        if (filter.levelMax != null && s.level > filter.levelMax) return@mapNotNull null
         if (effectiveSchool != null && s.school != effectiveSchool) return@mapNotNull null
+        if (filter.schools.isNotEmpty()) {
+            val wantedSchools = filter.schools.map(::normalizeForSearch).toSet()
+            if (normalizeForSearch(s.school.name) !in wantedSchools) return@mapNotNull null
+        }
         if (effectiveConc != null && s.isConcentration != effectiveConc) return@mapNotNull null
         if (effectiveRitual != null && s.isRitual != effectiveRitual) return@mapNotNull null
         if (filter.noVerbalOnly && s.componentV) return@mapNotNull null
+        if (!matchesComponentFilter(s.componentV, filter.filterV)) return@mapNotNull null
+        if (!matchesComponentFilter(s.componentS, filter.filterS)) return@mapNotNull null
+        if (!matchesComponentFilter(s.componentM, filter.filterM)) return@mapNotNull null
         if (filter.favoritesOnly && !s.isFavorite) return@mapNotNull null
+
+        if (!filter.castingTimeQuery.isNullOrBlank()) {
+            val ctNorm = normalizeForSearch(s.castingTime)
+            val wantedCt = normalizeForSearch(filter.castingTimeQuery)
+            if (wantedCt == "longer") {
+                if (ctNorm.contains("aktion") || ctNorm.contains("action") || ctNorm.contains("reaktion") || ctNorm.contains("reaction")) {
+                    if (!ctNorm.contains("min") && !ctNorm.contains("stund") && !ctNorm.contains("hour") && !ctNorm.contains("tag") && !ctNorm.contains("day")) {
+                        return@mapNotNull null
+                    }
+                }
+            } else if (!ctNorm.contains(wantedCt)) {
+                return@mapNotNull null
+            }
+        }
+
+        if (filter.hasDamageOnly && s.damageProfile.isEmpty()) return@mapNotNull null
+        if (filter.damageTypes.isNotEmpty() && !s.damageProfile.matchesDamageTypeFilter(filter.damageTypes)) return@mapNotNull null
+        if (filter.damageMin != null || filter.damageMax != null) {
+            if (s.damageProfile.isEmpty()) return@mapNotNull null
+            val metricVal = s.damageProfile.metricValue(filter.damageMetric)
+            if (filter.damageMin != null && metricVal < filter.damageMin) return@mapNotNull null
+            if (filter.damageMax != null && metricVal > filter.damageMax) return@mapNotNull null
+        }
+
+        if (filter.sources.isNotEmpty() || filter.includeNoSource) {
+            val srcBlank = s.source.isNullOrBlank()
+            val matchesNoSource = filter.includeNoSource && srcBlank
+            val matchesNamedSource = !srcBlank && filter.sources.any { normalizeForSearch(it) == normalizeForSearch(s.source!!) }
+            if (!matchesNoSource && !matchesNamedSource) return@mapNotNull null
+        }
 
         if (filter.className != null) {
             val wanted = normalizeForSearch(filter.className)
             if (s.classes.none { normalizeForSearch(it) == wanted }) return@mapNotNull null
+        }
+        if (filter.classes.isNotEmpty()) {
+            val wantedSet = filter.classes.map(::normalizeForSearch).toSet()
+            if (s.classes.none { normalizeForSearch(it) in wantedSet }) return@mapNotNull null
         }
         if (parsed.inlineClass != null) {
             if (s.classes.none { normalizeForSearch(it).contains(parsed.inlineClass) }) return@mapNotNull null
@@ -277,6 +392,10 @@ fun filterAndRankSpells(
         if (filter.tag != null) {
             val wanted = normalizeForSearch(filter.tag)
             if (s.tags.none { normalizeForSearch(it) == wanted }) return@mapNotNull null
+        }
+        if (filter.tags.isNotEmpty()) {
+            val wantedSet = filter.tags.map(::normalizeForSearch).toSet()
+            if (s.tags.none { normalizeForSearch(it) in wantedSet }) return@mapNotNull null
         }
         if (parsed.inlineTag != null) {
             if (s.tags.none { normalizeForSearch(it).contains(parsed.inlineTag) }) return@mapNotNull null

@@ -1,5 +1,8 @@
 package de.luca.dungeon_master_manager.data.compendium
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 enum class ItemSortOrder {
     NAME_ASC,
     NAME_DESC,
@@ -14,30 +17,56 @@ enum class ItemSortOrder {
     RECENT,
 }
 
+@Serializable
 data class ItemFilterState(
     val query: String = "",
     val scope: CompendiumScopeFilter = CompendiumScopeFilter.ALL,
     val categories: Set<ItemCategory> = emptySet(),
+    val categoryIds: Set<String> = emptySet(),
+    val subCategories: Set<String> = emptySet(),
     val rarity: ItemRarity? = null,
+    val rarities: Set<String> = emptySet(),
     val magicalOnly: Boolean = false,
     val attunementOnly: Boolean = false,
     val stealthOkOnly: Boolean = false,
     val weaponProperty: String? = null,
+    val weaponProperties: Set<String> = emptySet(),
+    val armorAcMin: Int? = null,
+    val armorAcMax: Int? = null,
+    val maxStrengthAllowed: Int? = null,
+    val priceMinBase: Double? = null,
+    val priceMaxBase: Double? = null,
+    val damageTypes: Set<String> = emptySet(),
+    val damageMetric: DamageFilterMetric = DamageFilterMetric.AVERAGE,
+    val damageMin: Double? = null,
+    val damageMax: Double? = null,
     val tag: String? = null,
+    val tags: Set<String> = emptySet(),
+    val sources: Set<String> = emptySet(),
+    val includeNoSource: Boolean = false,
     val favoritesOnly: Boolean = false,
     val sortOrder: ItemSortOrder = ItemSortOrder.NAME_ASC,
 ) {
+    val activeFilterCount: Int
+        get() = buildList {
+            if (scope != CompendiumScopeFilter.ALL) add(1)
+            if (categories.isNotEmpty() || categoryIds.isNotEmpty()) add(1)
+            if (subCategories.isNotEmpty()) add(1)
+            if (rarity != null || rarities.isNotEmpty()) add(1)
+            if (magicalOnly) add(1)
+            if (attunementOnly) add(1)
+            if (stealthOkOnly) add(1)
+            if (weaponProperty != null || weaponProperties.isNotEmpty()) add(1)
+            if (armorAcMin != null || armorAcMax != null || maxStrengthAllowed != null) add(1)
+            if (priceMinBase != null || priceMaxBase != null) add(1)
+            if (damageTypes.isNotEmpty() || damageMin != null || damageMax != null) add(1)
+            if (tag != null || tags.isNotEmpty()) add(1)
+            if (sources.isNotEmpty() || includeNoSource) add(1)
+            if (favoritesOnly) add(1)
+        }.size
+
     val hasActiveFilters: Boolean
-        get() = query.isNotBlank() ||
-            scope != CompendiumScopeFilter.ALL ||
-            categories.isNotEmpty() ||
-            rarity != null ||
-            magicalOnly ||
-            attunementOnly ||
-            stealthOkOnly ||
-            weaponProperty != null ||
-            tag != null ||
-            favoritesOnly
+        get() = query.isNotBlank() || activeFilterCount > 0
 }
 
 private val INLINE_ITEM_TOKEN_REGEX = Regex("""(\w+):(\S+)""")
@@ -171,16 +200,63 @@ fun filterAndRankItems(
 
         if (parsed.inlineCategory != null && effectiveCategories.isEmpty()) return@mapNotNull null
         if (effectiveCategories.isNotEmpty() && item.category !in effectiveCategories) return@mapNotNull null
+        if (filter.categoryIds.isNotEmpty()) {
+            val wantedCats = filter.categoryIds.map(::normalizeForSearch).toSet()
+            if (normalizeForSearch(item.category.name) !in wantedCats) return@mapNotNull null
+        }
+        if (filter.subCategories.isNotEmpty()) {
+            val wantedSubs = filter.subCategories.map(::normalizeForSearch).toSet()
+            if (item.subCategory.isNullOrBlank() || normalizeForSearch(item.subCategory) !in wantedSubs) return@mapNotNull null
+        }
         if (effectiveRarity != null && item.rarity != effectiveRarity) return@mapNotNull null
+        if (filter.rarities.isNotEmpty()) {
+            val wantedRar = filter.rarities.map(::normalizeForSearch).toSet()
+            if (normalizeForSearch(item.rarity.name) !in wantedRar) return@mapNotNull null
+        }
         if (effectiveMagical != null && item.isMagical != effectiveMagical) return@mapNotNull null
         if (effectiveAttunement != null && item.requiresAttunement != effectiveAttunement) return@mapNotNull null
         if (filter.favoritesOnly && !item.isFavorite) return@mapNotNull null
         if (filter.stealthOkOnly && item.armorStats?.stealthDisadvantage == true) return@mapNotNull null
 
+        if (filter.armorAcMin != null || filter.armorAcMax != null || filter.maxStrengthAllowed != null) {
+            val armor = item.armorStats ?: return@mapNotNull null
+            val totalAc = armor.baseAc + armor.magicAcBonus
+            if (filter.armorAcMin != null && totalAc < filter.armorAcMin) return@mapNotNull null
+            if (filter.armorAcMax != null && totalAc > filter.armorAcMax) return@mapNotNull null
+            if (filter.maxStrengthAllowed != null && (armor.minStrength ?: 0) > filter.maxStrengthAllowed) return@mapNotNull null
+        }
+
+        if (filter.priceMinBase != null || filter.priceMaxBase != null) {
+            val baseUnits = item.cost?.totalBaseUnits() ?: return@mapNotNull null
+            if (filter.priceMinBase != null && baseUnits < filter.priceMinBase) return@mapNotNull null
+            if (filter.priceMaxBase != null && baseUnits > filter.priceMaxBase) return@mapNotNull null
+        }
+
+        if (filter.damageTypes.isNotEmpty() || filter.damageMin != null || filter.damageMax != null) {
+            val dmg = item.weaponStats?.damage ?: return@mapNotNull null
+            if (dmg.isEmpty()) return@mapNotNull null
+            if (filter.damageTypes.isNotEmpty() && !dmg.matchesDamageTypeFilter(filter.damageTypes)) return@mapNotNull null
+            val metricVal = dmg.metricValue(filter.damageMetric)
+            if (filter.damageMin != null && metricVal < filter.damageMin) return@mapNotNull null
+            if (filter.damageMax != null && metricVal > filter.damageMax) return@mapNotNull null
+        }
+
+        if (filter.sources.isNotEmpty() || filter.includeNoSource) {
+            val srcBlank = item.source.isNullOrBlank()
+            val matchesNoSource = filter.includeNoSource && srcBlank
+            val matchesNamedSource = !srcBlank && filter.sources.any { normalizeForSearch(it) == normalizeForSearch(item.source!!) }
+            if (!matchesNoSource && !matchesNamedSource) return@mapNotNull null
+        }
+
         if (filter.weaponProperty != null) {
             val wanted = normalizeForSearch(filter.weaponProperty)
             val props = item.weaponStats?.properties.orEmpty()
             if (props.none { normalizeForSearch(it) == wanted }) return@mapNotNull null
+        }
+        if (filter.weaponProperties.isNotEmpty()) {
+            val wantedSet = filter.weaponProperties.map(::normalizeForSearch).toSet()
+            val props = item.weaponStats?.properties.orEmpty()
+            if (props.none { normalizeForSearch(it) in wantedSet }) return@mapNotNull null
         }
         if (parsed.inlineProp != null) {
             val props = item.weaponStats?.properties.orEmpty()
@@ -189,6 +265,10 @@ fun filterAndRankItems(
         if (filter.tag != null) {
             val wanted = normalizeForSearch(filter.tag)
             if (item.tags.none { normalizeForSearch(it) == wanted }) return@mapNotNull null
+        }
+        if (filter.tags.isNotEmpty()) {
+            val wantedSet = filter.tags.map(::normalizeForSearch).toSet()
+            if (item.tags.none { normalizeForSearch(it) in wantedSet }) return@mapNotNull null
         }
         if (parsed.inlineTag != null) {
             if (item.tags.none { normalizeForSearch(it).contains(parsed.inlineTag) }) return@mapNotNull null

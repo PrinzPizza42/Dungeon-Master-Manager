@@ -141,4 +141,40 @@ class SpellSearchTest {
         val byNameDesc = filterAndRankSpells(entries, SpellFilterState(sortOrder = SpellSortOrder.NAME_DESC))
         assertEquals(byName.reversed().map { it.spell.name }, byNameDesc.map { it.spell.name })
     }
+
+    @Test
+    fun supportsRangeTagSourceDamageAndComponentFilters() {
+        val level1to3 = filterAndRankSpells(entries, SpellFilterState(levelMin = 1, levelMax = 3))
+        assertTrue(level1to3.all { it.spell.level in 1..3 })
+        assertTrue(level1to3.none { it.spell.level == 0 })
+
+        val withDmg = entries.map { e ->
+            when (e.spell.name) {
+                "Feuerball" -> e.copy(spell = e.spell.copy(damageProfile = DamageParser.parse("8W6 Feuer").getOrThrow()))
+                "Feuerblitz" -> e.copy(spell = e.spell.copy(damageProfile = DamageParser.parse("1W10 Feuer").getOrThrow()))
+                else -> e
+            }
+        }
+        val fireDmg = filterAndRankSpells(withDmg, SpellFilterState(damageTypes = setOf("FIRE")))
+        assertTrue(fireDmg.any { it.spell.name == "Feuerball" })
+        assertTrue(fireDmg.any { it.spell.name == "Feuerblitz" })
+
+        val highMaxDmg = filterAndRankSpells(
+            withDmg,
+            SpellFilterState(damageMetric = DamageFilterMetric.MAX, damageMin = 20.0, damageMax = 50.0),
+        )
+        assertTrue(highMaxDmg.any { it.spell.name == "Feuerball" }) // max 48
+        assertTrue(highMaxDmg.none { it.spell.name == "Feuerblitz" }) // max 10
+
+        val withSource = entries.mapIndexed { idx, e ->
+            if (idx == 0) e.copy(spell = e.spell.copy(source = "PHB", tags = listOf("AoE", "Fire")))
+            else e.copy(spell = e.spell.copy(source = null))
+        }
+        val onlyPhb = filterAndRankSpells(withSource, SpellFilterState(sources = setOf("PHB")))
+        assertEquals(1, onlyPhb.size)
+        val noSource = filterAndRankSpells(withSource, SpellFilterState(includeNoSource = true))
+        assertEquals(withSource.size - 1, noSource.size)
+        val byTags = filterAndRankSpells(withSource, SpellFilterState(tags = setOf("AoE")))
+        assertEquals(1, byTags.size)
+    }
 }
