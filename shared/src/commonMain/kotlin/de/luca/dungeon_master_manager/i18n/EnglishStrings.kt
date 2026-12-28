@@ -923,6 +923,7 @@ object EnglishStrings : Strings {
             "Imported: $inserted · Updated: $updated · Skipped: $skipped"
         override val createAsEntity = "Create as Entity"
         override fun entityCreatedFromItem(name: String) = "Created campaign entity '$name'."
+        override val includeSource = "Include source"
     }
 
     override val spells = object : SpellStrings {

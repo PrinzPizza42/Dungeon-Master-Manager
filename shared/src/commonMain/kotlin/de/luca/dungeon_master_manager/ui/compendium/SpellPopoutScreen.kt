@@ -125,12 +125,14 @@ fun SpellPopoutScreen(
                 }
 
                 if (showExportDialog) {
+                    var includeSource by remember { mutableStateOf(false) }
                     val dmgStrings = strings.damage
                     val ss = strings.spells
                     val isGerman = strings.locale.language == "de"
-                    val card = remember(entry, I18n.language) {
+                    val card = remember(entry, includeSource, I18n.language) {
                         entry.spell.toExportableCard(
                             useGerman = isGerman,
+                            includeSource = includeSource,
                             dieLetter = dmgStrings.dieLetter,
                             damageTypeLabel = { type, custom -> custom ?: dmgStrings.typeName(type) },
                             scalingLabel = { scaling -> dmgStrings.scalingName(scaling) },
@@ -142,6 +144,8 @@ fun SpellPopoutScreen(
                         suggestedFileBaseName = entry.spell.name,
                         jsonProvider = { exportSpellsToJson(listOf(entry.spell)) },
                         onDismiss = { showExportDialog = false },
+                        includeSource = includeSource,
+                        onIncludeSourceChange = { includeSource = it },
                     )
                 }
 

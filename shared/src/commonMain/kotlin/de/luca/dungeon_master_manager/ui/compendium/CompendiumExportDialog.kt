@@ -47,6 +47,8 @@ fun CompendiumExportDialog(
     jsonProvider: () -> String,
     onDismiss: () -> Unit,
     extraHeaderContent: @Composable (() -> Unit)? = null,
+    includeSource: Boolean = false,
+    onIncludeSourceChange: ((Boolean) -> Unit)? = null,
     fileSaver: ((title: String, defaultFileName: String) -> File?)? = null,
 ) {
     val cs = strings.compendium
@@ -113,8 +115,38 @@ fun CompendiumExportDialog(
                     }
                 }
 
-                if (extraHeaderContent != null) {
-                    extraHeaderContent()
+                if (onIncludeSourceChange != null || extraHeaderContent != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (onIncludeSourceChange != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { onIncludeSourceChange(!includeSource) }
+                                    .padding(vertical = 2.dp, horizontal = 4.dp),
+                            ) {
+                                Checkbox(
+                                    checked = includeSource,
+                                    onCheckedChange = onIncludeSourceChange,
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = GrimoireColors.GoldPrimary,
+                                        uncheckedColor = GrimoireColors.BorderBronze,
+                                        checkmarkColor = GrimoireColors.Background,
+                                    ),
+                                )
+                                Text(
+                                    text = cs.includeSource,
+                                    color = if (includeSource) GrimoireColors.GoldBright else GrimoireColors.ParchmentMuted,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                        }
+                        extraHeaderContent?.invoke()
+                    }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

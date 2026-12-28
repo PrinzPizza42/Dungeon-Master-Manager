@@ -46,6 +46,7 @@ private val exportJson = Json {
  */
 fun SpellRecord.toExportableCard(
     useGerman: Boolean = true,
+    includeSource: Boolean = false,
     dieLetter: String = if (useGerman) "W" else "d",
     damageTypeLabel: (DamageType, String?) -> String = { type, custom -> custom ?: type.name.lowercase().replaceFirstChar { it.uppercase() } },
     scalingLabel: (AbilityScaling) -> String = { it.name },
@@ -99,7 +100,7 @@ fun SpellRecord.toExportableCard(
 
     val footer = buildList {
         if (classes.isNotEmpty()) add(classes.joinToString(", "))
-        if (!source.isNullOrBlank()) add(source)
+        if (includeSource && !source.isNullOrBlank()) add(source)
     }.joinToString(" · ").ifBlank { null }
 
     return ExportableCard(
@@ -204,6 +205,7 @@ fun exportSpellsToJson(spells: List<SpellRecord>): String = exportJson.encodeToS
 fun ItemRecord.toExportableCard(
     useGerman: Boolean = true,
     includeDmNotes: Boolean = false,
+    includeSource: Boolean = false,
     dieLetter: String = if (useGerman) "W" else "d",
     damageTypeLabel: (DamageType, String?) -> String = { type, custom -> custom ?: type.name.lowercase().replaceFirstChar { it.uppercase() } },
     scalingLabel: (AbilityScaling) -> String = { it.name },
@@ -270,7 +272,7 @@ fun ItemRecord.toExportableCard(
 
     val footer = buildList {
         if (tags.isNotEmpty()) add(tags.joinToString(", "))
-        if (!source.isNullOrBlank()) add(source)
+        if (includeSource && !source.isNullOrBlank()) add(source)
     }.joinToString(" · ").ifBlank { null }
 
     return ExportableCard(

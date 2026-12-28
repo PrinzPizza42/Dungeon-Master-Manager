@@ -122,12 +122,14 @@ fun ItemPopoutScreen(
                 if (showExportDialog) {
                     var includeDmNotes by remember { mutableStateOf(false) }
                     val dmgStrings = strings.damage
+                    var includeSource by remember { mutableStateOf(false) }
                     val its = strings.items
                     val isGerman = strings.locale.language == "de"
-                    val card = remember(entry, includeDmNotes, I18n.language) {
+                    val card = remember(entry, includeDmNotes, includeSource, I18n.language) {
                         entry.item.toExportableCard(
                             useGerman = isGerman,
                             includeDmNotes = includeDmNotes,
+                            includeSource = includeSource,
                             dieLetter = dmgStrings.dieLetter,
                             damageTypeLabel = { type, custom -> custom ?: dmgStrings.typeName(type) },
                             scalingLabel = { scaling -> dmgStrings.scalingName(scaling) },
@@ -141,6 +143,8 @@ fun ItemPopoutScreen(
                         suggestedFileBaseName = entry.item.name,
                         jsonProvider = { exportItemsToJson(listOf(entry.item), includeDmNotes = includeDmNotes) },
                         onDismiss = { showExportDialog = false },
+                        includeSource = includeSource,
+                        onIncludeSourceChange = { includeSource = it },
                         extraHeaderContent = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,

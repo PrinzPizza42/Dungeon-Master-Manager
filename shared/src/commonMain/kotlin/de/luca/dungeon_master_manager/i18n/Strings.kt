@@ -871,6 +871,7 @@ interface CompendiumStrings {
     fun importDone(inserted: Int, updated: Int, skipped: Int): String
     val createAsEntity: String
     fun entityCreatedFromItem(name: String): String
+    val includeSource: String
 }
 
 interface SpellStrings {

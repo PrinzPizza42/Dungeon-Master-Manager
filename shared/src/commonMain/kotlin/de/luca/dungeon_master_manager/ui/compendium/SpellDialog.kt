@@ -839,12 +839,14 @@ fun SpellManagerDialog(
     }
 
     exportEntries?.let { entriesToExport ->
+        var includeSource by remember { mutableStateOf(false) }
         val dmgStrings = strings.damage
         val isGerman = strings.locale.language == "de"
-        val cards = remember(entriesToExport, I18n.language) {
+        val cards = remember(entriesToExport, includeSource, I18n.language) {
             entriesToExport.map {
                 it.spell.toExportableCard(
                     useGerman = isGerman,
+                    includeSource = includeSource,
                     dieLetter = dmgStrings.dieLetter,
                     damageTypeLabel = { type, custom -> custom ?: dmgStrings.typeName(type) },
                     scalingLabel = { scaling -> dmgStrings.scalingName(scaling) },
@@ -857,6 +859,8 @@ fun SpellManagerDialog(
             suggestedFileBaseName = if (entriesToExport.size == 1) entriesToExport.first().spell.name else "spells",
             jsonProvider = { exportSpellsToJson(entriesToExport.map { it.spell }) },
             onDismiss = { exportEntries = null },
+            includeSource = includeSource,
+            onIncludeSourceChange = { includeSource = it },
         )
     }
 

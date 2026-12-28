@@ -107,4 +107,42 @@ class CompendiumExportTest {
         assertFalse(exportItemsToJson(listOf(flammenzunge), includeDmNotes = false).contains(secretWord))
         assertTrue(exportItemsToJson(listOf(flammenzunge), includeDmNotes = true).contains(secretWord))
     }
+
+    @Test
+    fun exportOmitsSourceByDefaultAndIncludesWhenOptedIn() = runBlocking {
+        val spell = sampleSpells.first().copy(source = "PHB")
+        val item = DefaultItems.examples.first { it.name == "Kettenpanzer" }.copy(source = "DMG")
+
+        val defaultCards = listOf(
+            spell.toExportableCard(useGerman = true),
+            item.toExportableCard(useGerman = true),
+        )
+        for (format in TextExportFormat.entries) {
+            val text = formatCardsAsText(defaultCards, format)
+            assertFalse("Spell source PHB leaked in $format", text.contains("PHB"))
+            assertFalse("Item source DMG leaked in $format", text.contains("DMG"))
+        }
+        val defaultPdf = File(tempFolder.root, "no_source.pdf")
+        CompendiumPdfExporter.writeCardsPdf(defaultCards, defaultPdf, PdfExportOptions(PdfExportLayout.HANDOUT_A4, true))
+        Loader.loadPDF(defaultPdf).use { doc ->
+            val text = PDFTextStripper().getText(doc)
+            assertFalse("Spell source PHB leaked in PDF", text.contains("PHB"))
+            assertFalse("Item source DMG leaked in PDF", text.contains("DMG"))
+        }
+
+        val withSourceCards = listOf(
+            spell.toExportableCard(useGerman = true, includeSource = true),
+            item.toExportableCard(useGerman = true, includeSource = true),
+        )
+        val mdWithSource = formatCardsAsText(withSourceCards, TextExportFormat.MARKDOWN)
+        assertTrue(mdWithSource.contains("PHB"))
+        assertTrue(mdWithSource.contains("DMG"))
+        val withSourcePdf = File(tempFolder.root, "with_source.pdf")
+        CompendiumPdfExporter.writeCardsPdf(withSourceCards, withSourcePdf, PdfExportOptions(PdfExportLayout.HANDOUT_A4, true))
+        Loader.loadPDF(withSourcePdf).use { doc ->
+            val text = PDFTextStripper().getText(doc)
+            assertTrue(text.contains("PHB"))
+            assertTrue(text.contains("DMG"))
+        }
+    }
 }

@@ -738,13 +738,15 @@ fun ItemManagerDialog(
 
     exportEntries?.let { entriesToExport ->
         var includeDmNotes by remember { mutableStateOf(false) }
+        var includeSource by remember { mutableStateOf(false) }
         val dmgStrings = strings.damage
         val isGerman = strings.locale.language == "de"
-        val cards = remember(entriesToExport, includeDmNotes, I18n.language) {
+        val cards = remember(entriesToExport, includeDmNotes, includeSource, I18n.language) {
             entriesToExport.map {
                 it.item.toExportableCard(
                     useGerman = isGerman,
                     includeDmNotes = includeDmNotes,
+                    includeSource = includeSource,
                     dieLetter = dmgStrings.dieLetter,
                     damageTypeLabel = { type, custom -> custom ?: dmgStrings.typeName(type) },
                     scalingLabel = { scaling -> dmgStrings.scalingName(scaling) },
@@ -759,6 +761,8 @@ fun ItemManagerDialog(
             suggestedFileBaseName = if (entriesToExport.size == 1) entriesToExport.first().item.name else "items",
             jsonProvider = { exportItemsToJson(entriesToExport.map { it.item }, includeDmNotes = includeDmNotes) },
             onDismiss = { exportEntries = null },
+            includeSource = includeSource,
+            onIncludeSourceChange = { includeSource = it },
             extraHeaderContent = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

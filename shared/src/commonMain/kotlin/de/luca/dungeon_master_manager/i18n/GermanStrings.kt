@@ -935,6 +935,7 @@ object GermanStrings : Strings {
             "Importiert: $inserted · Aktualisiert: $updated · Übersprungen: $skipped"
         override val createAsEntity = "Als Entity anlegen"
         override fun entityCreatedFromItem(name: String) = "Kampagnen-Entity '$name' angelegt."
+        override val includeSource = "Quelle einbeziehen"
     }
 
     override val spells = object : SpellStrings {
