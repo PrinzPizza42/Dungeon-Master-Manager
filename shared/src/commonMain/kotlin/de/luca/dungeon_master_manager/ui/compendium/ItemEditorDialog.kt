@@ -48,8 +48,15 @@ fun ItemEditorDialog(
     var isMagical by remember { mutableStateOf(initialItem?.isMagical ?: false) }
     var requiresAttunement by remember { mutableStateOf(initialItem?.requiresAttunement ?: false) }
     var attunementRequirement by remember { mutableStateOf(initialItem?.attunementRequirement.orEmpty()) }
-    var costAmountText by remember { mutableStateOf(initialItem?.cost?.amount?.toString().orEmpty()) }
-    var costCurrency by remember { mutableStateOf(initialItem?.cost?.currency ?: ItemCurrency.GP) }
+    var costRows by remember {
+        mutableStateOf(
+            initialItem?.cost?.entries?.takeIf { it.isNotEmpty() }?.map { entry ->
+                val text = if (entry.amount % 1.0 == 0.0) entry.amount.toLong().toString()
+                else entry.amount.toString().replace('.', ',')
+                text to entry.currencyId
+            } ?: listOf("" to ItemCurrency.GP.name)
+        )
+    }
     var weightText by remember { mutableStateOf(initialItem?.weightLb?.toString().orEmpty()) }
     var tagsText by remember { mutableStateOf(initialItem?.tags?.joinToString(", ").orEmpty()) }
     var description by remember { mutableStateOf(initialItem?.description.orEmpty()) }
@@ -222,40 +229,91 @@ fun ItemEditorDialog(
                             colors = fieldColors,
                             modifier = Modifier.weight(1f),
                         )
-                        OutlinedTextField(
-                            value = costAmountText,
-                            onValueChange = { costAmountText = it.filter { ch -> ch.isDigit() } },
-                            label = { Text(its.cost) },
-                            singleLine = true,
-                            colors = fieldColors,
-                            modifier = Modifier.width(110.dp),
-                        )
-                        var curMenu by remember { mutableStateOf(false) }
-                        Box {
-                            OutlinedButton(
-                                onClick = { curMenu = true },
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = GrimoireColors.ParchmentLight,
-                                    disabledContentColor = GrimoireColors.ParchmentDim,
-                                ),
-                                border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
-                                modifier = Modifier.padding(top = 8.dp),
-                            ) {
-                                Text(its.currencyName(costCurrency), color = GrimoireColors.ParchmentLight)
-                                Icon(Icons.Default.ArrowDropDown, contentDescription = its.currency, tint = GrimoireColors.ParchmentMuted)
-                            }
-                            DropdownMenu(
-                                expanded = curMenu,
-                                onDismissRequest = { curMenu = false },
-                                modifier = Modifier.background(GrimoireColors.SurfaceCard),
-                            ) {
-                                ItemCurrency.entries.forEach { cur ->
-                                    DropdownMenuItem(
-                                        text = { Text(its.currencyName(cur), color = GrimoireColors.ParchmentLight) },
-                                        onClick = {
-                                            costCurrency = cur
-                                            curMenu = false
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                            costRows.forEachIndexed { idx, (amountText, currencyId) ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    OutlinedTextField(
+                                        value = amountText,
+                                        onValueChange = { raw ->
+                                            val filtered = raw.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' }
+                                            costRows = costRows.toMutableList().also { it[idx] = filtered to currencyId }
                                         },
+                                        label = { Text(its.cost) },
+                                        singleLine = true,
+                                        colors = fieldColors,
+                                        modifier = Modifier.width(110.dp),
+                                    )
+                                    var curMenu by remember(idx) { mutableStateOf(false) }
+                                    Box {
+                                        OutlinedButton(
+                                            onClick = { curMenu = true },
+                                            colors = ButtonDefaults.outlinedButtonColors(
+                                                contentColor = GrimoireColors.ParchmentLight,
+                                                disabledContentColor = GrimoireColors.ParchmentDim,
+                                            ),
+                                            border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
+                                            modifier = Modifier.padding(top = 6.dp),
+                                        ) {
+                                            val curEnum = ItemCurrency.fromStored(currencyId)
+                                            Text(its.currencyName(curEnum), color = GrimoireColors.ParchmentLight)
+                                            Icon(Icons.Default.ArrowDropDown, contentDescription = its.currency, tint = GrimoireColors.ParchmentMuted)
+                                        }
+                                        DropdownMenu(
+                                            expanded = curMenu,
+                                            onDismissRequest = { curMenu = false },
+                                            modifier = Modifier.background(GrimoireColors.SurfaceCard),
+                                        ) {
+                                            ItemCurrency.entries.forEach { cur ->
+                                                DropdownMenuItem(
+                                                    text = { Text(its.currencyName(cur), color = GrimoireColors.ParchmentLight) },
+                                                    onClick = {
+                                                        costRows = costRows.toMutableList().also { it[idx] = amountText to cur.name }
+                                                        curMenu = false
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (costRows.size > 1) {
+                                        TextButton(
+                                            onClick = { costRows = costRows.toMutableList().also { it.removeAt(idx) } },
+                                            colors = ButtonDefaults.textButtonColors(
+                                                contentColor = GrimoireColors.CrimsonError,
+                                                disabledContentColor = GrimoireColors.ParchmentDim,
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                        ) {
+                                            Text("×", color = GrimoireColors.CrimsonError, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                TextButton(
+                                    onClick = { costRows = costRows + ("" to ItemCurrency.CP.name) },
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                    colors = ButtonDefaults.textButtonColors(
+                                        contentColor = GrimoireColors.GoldPrimary,
+                                        disabledContentColor = GrimoireColors.ParchmentDim,
+                                    ),
+                                ) {
+                                    Text(cs.addCurrency, color = GrimoireColors.GoldPrimary, fontSize = 11.sp)
+                                }
+                                val previewEntries = costRows.mapNotNull { (txt, curId) ->
+                                    val amt = txt.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0.0 } ?: return@mapNotNull null
+                                    CurrencyAmount(amt, curId)
+                                }
+                                if (previewEntries.isNotEmpty()) {
+                                    Text(
+                                        text = ItemCost(previewEntries).format { its.currencyName(it) },
+                                        color = GrimoireColors.ParchmentMuted,
+                                        fontSize = 11.sp,
                                     )
                                 }
                             }
@@ -504,9 +562,10 @@ fun ItemEditorDialog(
                     Button(
                         enabled = canSave,
                         onClick = {
-                            val parsedCost = costAmountText.toIntOrNull()?.takeIf { it >= 0 }?.let {
-                                ItemCost(it, costCurrency)
-                            }
+                            val parsedCost = costRows.mapNotNull { (txt, curId) ->
+                                val amt = txt.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0.0 } ?: return@mapNotNull null
+                                CurrencyAmount(amt, curId)
+                            }.takeIf { it.isNotEmpty() }?.let { ItemCost(it) }
                             val parsedWeight = weightText.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0.0 }
                             val weaponStats = if (hasWeaponStats) {
                                 WeaponStats(
