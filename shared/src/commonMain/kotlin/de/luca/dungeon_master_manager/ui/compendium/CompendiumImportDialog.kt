@@ -57,9 +57,9 @@ fun <T> CompendiumImportDialog(
         parser(rawText, existingNames)
     }
 
-    Dialog(
+    de.luca.dungeon_master_manager.ui.components.GrimoireModalOverlay(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        zIndex = 25f,
     ) {
         Surface(
             modifier = Modifier

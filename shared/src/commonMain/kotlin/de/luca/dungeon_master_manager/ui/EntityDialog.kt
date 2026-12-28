@@ -110,9 +110,9 @@ fun EntityManagerDialog(
     var entityToEdit by remember { mutableStateOf<Entity?>(null) }
     var entityToDelete by remember { mutableStateOf<Entity?>(null) }
 
-    Dialog(
+    de.luca.dungeon_master_manager.ui.components.GrimoireModalOverlay(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        zIndex = 10f,
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(0.85f).fillMaxHeight(0.85f),

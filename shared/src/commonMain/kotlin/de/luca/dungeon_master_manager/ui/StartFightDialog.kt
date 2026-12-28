@@ -193,9 +193,10 @@ fun StartFightDialog(
         onStart(encounter.toFight(players, candidates, projectPath))
     }
 
-    Dialog(
+    de.luca.dungeon_master_manager.ui.components.GrimoireModalOverlay(
         onDismissRequest = { if (draft.isClean()) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)
+        dismissOnClickOutside = false,
+        zIndex = 10f,
     ) {
         Surface(
             modifier = Modifier

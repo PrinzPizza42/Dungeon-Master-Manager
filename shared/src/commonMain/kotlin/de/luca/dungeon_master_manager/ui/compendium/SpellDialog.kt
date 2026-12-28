@@ -120,9 +120,9 @@ fun SpellManagerDialog(
         searchFocus.requestFocus()
     }
 
-    Dialog(
+    de.luca.dungeon_master_manager.ui.components.GrimoireModalOverlay(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        zIndex = 10f,
     ) {
         Surface(
             modifier = Modifier
@@ -746,7 +746,10 @@ fun SpellManagerDialog(
 
     detailPopupEntry?.let { entry ->
         val current = allEntries.firstOrNull { it.isGlobal == entry.isGlobal && it.spell.id == entry.spell.id } ?: entry
-        Dialog(onDismissRequest = { detailPopupEntry = null }) {
+        de.luca.dungeon_master_manager.ui.components.GrimoireModalOverlay(
+            onDismissRequest = { detailPopupEntry = null },
+            zIndex = 18f,
+        ) {
             Surface(
                 modifier = Modifier.widthIn(min = 480.dp, max = 660.dp).fillMaxHeight(0.8f),
                 shape = RoundedCornerShape(10.dp),

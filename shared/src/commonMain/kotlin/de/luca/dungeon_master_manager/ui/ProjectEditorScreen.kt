@@ -420,6 +420,8 @@ fun ProjectEditorScreen(
             )
         }
 
+        // Main content area BELOW topbar so window dragging/controls stay reachable even with overlays open
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         // Main content: sidebar + editor
         Row(modifier = Modifier.fillMaxSize()) {
             // Sidebar with smooth horizontal slide
@@ -650,7 +652,6 @@ fun ProjectEditorScreen(
                 modifier = Modifier.fillMaxSize()
             )
         }
-    }
 
     if (showSettingsDialog) {
         SettingsDialog(onDismiss = { showSettingsDialog = false })
@@ -751,6 +752,8 @@ fun ProjectEditorScreen(
             }
         )
     }
+    } // end Box below EditorUnifiedTopBar
+    } // end Column
 
     if (pendingConflict != null) {
         val prompt = pendingConflict!!

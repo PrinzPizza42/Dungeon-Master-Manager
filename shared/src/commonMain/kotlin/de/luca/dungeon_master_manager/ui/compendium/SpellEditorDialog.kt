@@ -71,9 +71,9 @@ fun SpellEditorDialog(
         unfocusedContainerColor = GrimoireColors.SurfaceLow,
     )
 
-    Dialog(
+    de.luca.dungeon_master_manager.ui.components.GrimoireModalOverlay(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        zIndex = 20f,
     ) {
         Surface(
             modifier = Modifier

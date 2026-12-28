@@ -70,9 +70,9 @@ fun CompendiumExportDialog(
         return File(dir, withExt)
     }
 
-    Dialog(
+    de.luca.dungeon_master_manager.ui.components.GrimoireModalOverlay(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        zIndex = 25f,
     ) {
         Surface(
             modifier = Modifier

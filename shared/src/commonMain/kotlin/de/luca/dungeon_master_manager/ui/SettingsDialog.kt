@@ -107,7 +107,10 @@ fun SettingsDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    de.luca.dungeon_master_manager.ui.components.GrimoireModalOverlay(
+        onDismissRequest = onDismiss,
+        zIndex = 10f,
+    ) {
         GrimoireCard(
             modifier = Modifier
                 .widthIn(min = 520.dp, max = 700.dp)
@@ -494,10 +497,13 @@ fun SettingsDialog(
 
     // Conflict Resolution Confirmation Dialog
     pendingConflict?.let { conflict ->
-        Dialog(onDismissRequest = {
-            pendingConflict = null
-            recordingActionId = null
-        }) {
+        de.luca.dungeon_master_manager.ui.components.GrimoireModalOverlay(
+            onDismissRequest = {
+                pendingConflict = null
+                recordingActionId = null
+            },
+            zIndex = 20f,
+        ) {
             GrimoireCard(
                 modifier = Modifier
                     .widthIn(min = 400.dp, max = 500.dp)
