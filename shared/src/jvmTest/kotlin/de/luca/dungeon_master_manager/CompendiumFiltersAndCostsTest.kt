@@ -55,6 +55,7 @@ class CompendiumFiltersAndCostsTest {
                 waitForText("⚙ Filter ▾")
                 click("⚙ Filter ▾")
                 waitForText("Grad-Spanne")
+                frames()
                 click("1–3")
                 waitForText("Grad 1–3")
                 click("Grad 1–3")

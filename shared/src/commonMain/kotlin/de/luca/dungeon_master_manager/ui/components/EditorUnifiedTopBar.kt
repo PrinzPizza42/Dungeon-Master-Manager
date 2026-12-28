@@ -47,7 +47,7 @@ import java.awt.Window
  */
 @Composable
 fun EditorUnifiedTopBar(
-    window: Window,
+    window: Window?,
     windowState: WindowState,
     projectName: String,
     tabs: List<EditorTab>,
@@ -64,13 +64,13 @@ fun EditorUnifiedTopBar(
     onToggleExplorer: (() -> Unit)? = null,
 ) {
     LaunchedEffect(window) {
-        WindowsDwmHelper.install(window)
+        if (window != null) WindowsDwmHelper.install(window)
     }
 
     val accent = LocalCampaignAccent.current
     val isMaximized = windowState.placement == WindowPlacement.Maximized
     val toggleMaximize = {
-        if (!WindowsDwmHelper.maximizeOrRestore(window, isMaximized)) {
+        if (window == null || !WindowsDwmHelper.maximizeOrRestore(window, isMaximized)) {
             windowState.placement = if (isMaximized) WindowPlacement.Floating else WindowPlacement.Maximized
         }
     }
@@ -229,10 +229,14 @@ fun EditorUnifiedTopBar(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .windowDraggable(
-                                window = window,
-                                windowState = windowState,
-                                onDoubleTap = toggleMaximize
+                            .then(
+                                if (window != null) {
+                                    Modifier.windowDraggable(
+                                        window = window,
+                                        windowState = windowState,
+                                        onDoubleTap = toggleMaximize
+                                    )
+                                } else Modifier
                             )
                     )
                 }
@@ -241,25 +245,31 @@ fun EditorUnifiedTopBar(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .windowDraggable(
-                            window = window,
-                            windowState = windowState,
-                            onDoubleTap = toggleMaximize
+                        .then(
+                            if (window != null) {
+                                Modifier.windowDraggable(
+                                    window = window,
+                                    windowState = windowState,
+                                    onDoubleTap = toggleMaximize
+                                )
+                            } else Modifier
                         )
                 )
             }
         }
 
         // --- Right Section: Window Controls (Permanently Pinned to CenterEnd!) ---
-        Row(
-            modifier = Modifier.align(Alignment.CenterEnd),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            WindowControlButtons(
-                window = window,
-                windowState = windowState,
-                onCloseRequest = onCloseRequest
-            )
+        if (window != null) {
+            Row(
+                modifier = Modifier.align(Alignment.CenterEnd),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                WindowControlButtons(
+                    window = window,
+                    windowState = windowState,
+                    onCloseRequest = onCloseRequest
+                )
+            }
         }
 
         // Bottom hairline border
