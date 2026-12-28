@@ -876,6 +876,32 @@ interface CompendiumStrings {
     val columnFlags: String
     val copyForDiscord: String
     val exportPdf: String
+    val filters: String
+    val presets: String
+    val savePreset: String
+    val savePresetTitle: String
+    val presetNameHint: String
+    val noPresets: String
+    val sources: String
+    val noSource: String
+    val damageTypes: String
+    val damageRange: String
+    val metricMin: String
+    val metricAvg: String
+    val metricMax: String
+    val rangeFrom: String
+    val rangeTo: String
+    val priceRange: String
+    val armorFilters: String
+    val minAc: String
+    val maxAc: String
+    val maxStrength: String
+    val weaponProperties: String
+    val castingTimeFilter: String
+    val levelRange: String
+    val compareSelected: String
+    val compareTitle: String
+    val addCurrency: String
 }
 
 interface SpellStrings {

@@ -117,6 +117,7 @@ class OverlayAndUxPolishTest {
 
                 // 3. Export hides source by default and includes it after opting in
                 click("Split")
+                click("Alle ▾")
                 click("Kampagne")
                 waitForText("Arkane Quelle")
                 click("Arkane Quelle")

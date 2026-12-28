@@ -100,6 +100,16 @@ fun SpellManagerDialog(
     val availableClasses = remember(allEntries) {
         allEntries.flatMap { it.spell.classes }.map { it.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
     }
+    val availableTags = remember(allEntries) {
+        allEntries.flatMap { it.spell.tags }.map { it.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
+    }
+    val availableSources = remember(allEntries) {
+        allEntries.mapNotNull { it.spell.source?.trim()?.takeIf { s -> s.isNotEmpty() } }.distinct().sorted()
+    }
+    var filtersExpanded by remember { mutableStateOf(false) }
+    var showSavePresetDialog by remember { mutableStateOf(false) }
+    var dmgMinText by remember { mutableStateOf("") }
+    var dmgMaxText by remember { mutableStateOf("") }
 
     var selectedKey by remember { mutableStateOf<String?>(null) }
     val selectedEntry = remember(filteredEntries, selectedKey) {
@@ -280,184 +290,301 @@ fun SpellManagerDialog(
 
                 Spacer(Modifier.height(10.dp))
 
-                // Search bar
-                OutlinedTextField(
-                    value = filter.query,
-                    onValueChange = { filter = filter.copy(query = it) },
-                    placeholder = { Text(ss.searchHint, color = GrimoireColors.ParchmentDim, fontSize = 13.sp) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = GrimoireColors.GoldPrimary) },
-                    trailingIcon = {
-                        if (filter.query.isNotEmpty()) {
-                            IconButton(onClick = { filter = filter.copy(query = "") }) {
-                                Icon(Icons.Default.Close, contentDescription = strings.common.clear, tint = GrimoireColors.ParchmentMuted)
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = GrimoireColors.ParchmentLight,
-                        unfocusedTextColor = GrimoireColors.ParchmentLight,
-                        focusedBorderColor = GrimoireColors.GoldPrimary,
-                        unfocusedBorderColor = GrimoireColors.BorderBronze,
-                        cursorColor = GrimoireColors.GoldBright,
-                        focusedContainerColor = GrimoireColors.SurfaceLow,
-                        unfocusedContainerColor = GrimoireColors.SurfaceLow,
-                    ),
-                    modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                // Filter bar
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (!isGlobalOnly) {
-                        FilterChipSmall(cs.all, filter.scope == CompendiumScopeFilter.ALL) {
-                            filter = filter.copy(scope = CompendiumScopeFilter.ALL)
-                        }
-                        FilterChipSmall(cs.campaign, filter.scope == CompendiumScopeFilter.CAMPAIGN) {
-                            filter = filter.copy(scope = CompendiumScopeFilter.CAMPAIGN)
-                        }
-                        FilterChipSmall(cs.global, filter.scope == CompendiumScopeFilter.GLOBAL) {
-                            filter = filter.copy(scope = CompendiumScopeFilter.GLOBAL)
-                        }
-                    }
-
-                    (0..9).forEach { lvl ->
-                        FilterChipSmall(ss.levelShort(lvl), lvl in filter.levels) {
-                            val next = if (lvl in filter.levels) filter.levels - lvl else filter.levels + lvl
-                            filter = filter.copy(levels = next)
-                        }
-                    }
-
-                    FilterChipSmall(ss.concentration, filter.concentrationOnly) {
-                        filter = filter.copy(concentrationOnly = !filter.concentrationOnly)
-                    }
-                    FilterChipSmall(ss.ritual, filter.ritualOnly) {
-                        filter = filter.copy(ritualOnly = !filter.ritualOnly)
-                    }
-                    FilterChipSmall(ss.noVerbal, filter.noVerbalOnly) {
-                        filter = filter.copy(noVerbalOnly = !filter.noVerbalOnly)
-                    }
-                    FilterChipSmall("★ ${cs.favoritesOnly}", filter.favoritesOnly) {
-                        filter = filter.copy(favoritesOnly = !filter.favoritesOnly)
-                    }
-
-                    // School dropdown
-                    var schoolMenu by remember { mutableStateOf(false) }
-                    Box {
-                        FilterChipSmall(
-                            label = filter.school?.let { ss.schoolName(it) } ?: ss.school,
-                            selected = filter.school != null,
-                            onClick = { schoolMenu = true },
-                        )
-                        DropdownMenu(
-                            expanded = schoolMenu,
-                            onDismissRequest = { schoolMenu = false },
-                            modifier = Modifier.background(GrimoireColors.SurfaceCard),
-                        ) {
+                val sortLabel = when (filter.sortOrder) {
+                    SpellSortOrder.LEVEL_ASC -> "${ss.sortLevel} ▲"
+                    SpellSortOrder.LEVEL_DESC -> "${ss.sortLevel} ▼"
+                    SpellSortOrder.NAME_ASC -> "${ss.sortName} ▲"
+                    SpellSortOrder.NAME_DESC -> "${ss.sortName} ▼"
+                    SpellSortOrder.SCHOOL_ASC -> "${ss.sortSchool} ▲"
+                    SpellSortOrder.SCHOOL_DESC -> "${ss.sortSchool} ▼"
+                    SpellSortOrder.RECENT -> ss.sortRecent
+                }
+                val isNonDefaultFilter = filter.hasActiveFilters &&
+                    !(isGlobalOnly && filter.scope == CompendiumScopeFilter.GLOBAL && filter.copy(scope = CompendiumScopeFilter.ALL).hasActiveFilters.not())
+                CompactFilterToolbar(
+                    query = filter.query,
+                    onQueryChange = { filter = filter.copy(query = it) },
+                    searchPlaceholder = ss.searchHint,
+                    searchFocus = searchFocus,
+                    scope = filter.scope,
+                    onScopeChange = { filter = filter.copy(scope = it) },
+                    showScopeFilter = !isGlobalOnly,
+                    sortLabel = sortLabel,
+                    sortContent = { dismiss ->
+                        listOf(
+                            SpellSortOrder.LEVEL_ASC to "${ss.sortLevel} ▲",
+                            SpellSortOrder.LEVEL_DESC to "${ss.sortLevel} ▼",
+                            SpellSortOrder.NAME_ASC to "${ss.sortName} ▲",
+                            SpellSortOrder.NAME_DESC to "${ss.sortName} ▼",
+                            SpellSortOrder.SCHOOL_ASC to "${ss.sortSchool} ▲",
+                            SpellSortOrder.SCHOOL_DESC to "${ss.sortSchool} ▼",
+                            SpellSortOrder.RECENT to ss.sortRecent,
+                        ).forEach { (order, label) ->
                             DropdownMenuItem(
-                                text = { Text(cs.all, color = GrimoireColors.ParchmentLight) },
+                                text = { Text(label, color = GrimoireColors.ParchmentLight) },
                                 onClick = {
-                                    filter = filter.copy(school = null)
-                                    schoolMenu = false
+                                    filter = filter.copy(sortOrder = order)
+                                    dismiss()
                                 },
                             )
-                            SpellSchool.entries.forEach { sc ->
-                                DropdownMenuItem(
-                                    text = { Text(ss.schoolName(sc), color = spellSchoolColor(sc)) },
-                                    onClick = {
-                                        filter = filter.copy(school = sc)
-                                        schoolMenu = false
-                                    },
-                                )
-                            }
                         }
-                    }
+                    },
+                    activeFilterCount = filter.activeFilterCount,
+                    filtersExpanded = filtersExpanded,
+                    onToggleFilters = { filtersExpanded = !filtersExpanded },
+                    presetItems = settings.savedSpellPresets.map { it.id to it.name },
+                    onApplyPreset = { id ->
+                        settings.savedSpellPresets.firstOrNull { it.id == id }?.let { preset ->
+                            filter = preset.filter
+                            dmgMinText = preset.filter.damageMin?.toString().orEmpty()
+                            dmgMaxText = preset.filter.damageMax?.toString().orEmpty()
+                        }
+                    },
+                    onDeletePreset = { id ->
+                        scope.launch { AppSettingsRepository.deleteSpellPreset(id) }
+                    },
+                    onRequestSavePreset = { showSavePresetDialog = true },
+                    hasActiveFilters = isNonDefaultFilter,
+                    onResetFilters = {
+                        filter = SpellFilterState(scope = if (isGlobalOnly) CompendiumScopeFilter.GLOBAL else CompendiumScopeFilter.ALL)
+                        dmgMinText = ""
+                        dmgMaxText = ""
+                    },
+                )
 
-                    if (availableClasses.isNotEmpty()) {
-                        var classMenu by remember { mutableStateOf(false) }
-                        Box {
-                            FilterChipSmall(
-                                label = filter.className ?: ss.classes,
-                                selected = filter.className != null,
-                                onClick = { classMenu = true },
-                            )
-                            DropdownMenu(
-                                expanded = classMenu,
-                                onDismissRequest = { classMenu = false },
-                                modifier = Modifier.background(GrimoireColors.SurfaceCard),
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(cs.all, color = GrimoireColors.ParchmentLight) },
-                                    onClick = {
-                                        filter = filter.copy(className = null)
-                                        classMenu = false
-                                    },
-                                )
-                                availableClasses.forEach { cls ->
-                                    DropdownMenuItem(
-                                        text = { Text(cls, color = GrimoireColors.ParchmentLight) },
-                                        onClick = {
-                                            filter = filter.copy(className = cls)
-                                            classMenu = false
+                val activeChips = buildList {
+                    if (!isGlobalOnly && filter.scope != CompendiumScopeFilter.ALL) {
+                        val lbl = if (filter.scope == CompendiumScopeFilter.CAMPAIGN) cs.campaign else cs.global
+                        add(ActiveFilterChipItem(lbl) { filter = filter.copy(scope = CompendiumScopeFilter.ALL) })
+                    }
+                    if (filter.levelMin != null || filter.levelMax != null) {
+                        add(ActiveFilterChipItem("${ss.level} ${filter.levelMin ?: 0}–${filter.levelMax ?: 9}") {
+                            filter = filter.copy(levelMin = null, levelMax = null)
+                        })
+                    }
+                    if (filter.levels.isNotEmpty()) {
+                        add(ActiveFilterChipItem("${ss.level}: ${filter.levels.sorted().joinToString(",")}") {
+                            filter = filter.copy(levels = emptySet())
+                        })
+                    }
+                    filter.schools.forEach { scId ->
+                        add(ActiveFilterChipItem(scId) { filter = filter.copy(schools = filter.schools - scId) })
+                    }
+                    filter.school?.let { sc ->
+                        add(ActiveFilterChipItem(ss.schoolName(sc)) { filter = filter.copy(school = null) })
+                    }
+                    filter.classes.forEach { cls ->
+                        add(ActiveFilterChipItem(cls) { filter = filter.copy(classes = filter.classes - cls) })
+                    }
+                    filter.tags.forEach { t ->
+                        add(ActiveFilterChipItem("#$t") { filter = filter.copy(tags = filter.tags - t) })
+                    }
+                    filter.sources.forEach { s ->
+                        add(ActiveFilterChipItem(s) { filter = filter.copy(sources = filter.sources - s) })
+                    }
+                    if (filter.includeNoSource) {
+                        add(ActiveFilterChipItem(cs.noSource) { filter = filter.copy(includeNoSource = false) })
+                    }
+                    filter.damageTypes.forEach { dt ->
+                        add(ActiveFilterChipItem(dt) { filter = filter.copy(damageTypes = filter.damageTypes - dt) })
+                    }
+                    if (filter.damageMin != null || filter.damageMax != null) {
+                        val mLbl = when (filter.damageMetric) {
+                            DamageFilterMetric.MIN -> cs.metricMin
+                            DamageFilterMetric.AVERAGE -> cs.metricAvg
+                            DamageFilterMetric.MAX -> cs.metricMax
+                        }
+                        add(ActiveFilterChipItem("$mLbl: ${filter.damageMin ?: "0"}–${filter.damageMax ?: "∞"}") {
+                            filter = filter.copy(damageMin = null, damageMax = null)
+                            dmgMinText = ""
+                            dmgMaxText = ""
+                        })
+                    }
+                    if (filter.hasDamageOnly) {
+                        add(ActiveFilterChipItem(cs.damageRange) { filter = filter.copy(hasDamageOnly = false) })
+                    }
+                    if (filter.concentrationOnly) {
+                        add(ActiveFilterChipItem(ss.concentration) { filter = filter.copy(concentrationOnly = false) })
+                    }
+                    if (filter.ritualOnly) {
+                        add(ActiveFilterChipItem(ss.ritual) { filter = filter.copy(ritualOnly = false) })
+                    }
+                    if (filter.noVerbalOnly) {
+                        add(ActiveFilterChipItem(ss.noVerbal) { filter = filter.copy(noVerbalOnly = false) })
+                    }
+                    if (filter.favoritesOnly) {
+                        add(ActiveFilterChipItem("★ ${cs.favoritesOnly}") { filter = filter.copy(favoritesOnly = false) })
+                    }
+                }
+                if (activeChips.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    ActiveFilterChipRow(activeChips)
+                }
+
+                androidx.compose.animation.AnimatedVisibility(visible = filtersExpanded) {
+                    val drawerScroll = rememberScrollState()
+                    val smoothScroll = rememberSmoothScrollEnabled()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 260.dp)
+                            .padding(top = 8.dp)
+                            .background(GrimoireColors.SurfaceLow, RoundedCornerShape(8.dp))
+                            .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(8.dp)),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .smoothMouseWheelScroll(drawerScroll, enabled = smoothScroll)
+                                .verticalScroll(drawerScroll)
+                                .padding(top = 10.dp, bottom = 10.dp, start = 12.dp, end = 18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            FilterSectionBlock(cs.levelRange) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    FilterChipSmall(cs.all, filter.levelMin == null && filter.levelMax == null) {
+                                        filter = filter.copy(levelMin = null, levelMax = null, levels = emptySet())
+                                    }
+                                    FilterChipSmall(ss.cantrip, filter.levelMin == 0 && filter.levelMax == 0) {
+                                        filter = filter.copy(levelMin = 0, levelMax = 0, levels = emptySet())
+                                    }
+                                    FilterChipSmall("1–3", filter.levelMin == 1 && filter.levelMax == 3) {
+                                        filter = filter.copy(levelMin = 1, levelMax = 3, levels = emptySet())
+                                    }
+                                    FilterChipSmall("4–6", filter.levelMin == 4 && filter.levelMax == 6) {
+                                        filter = filter.copy(levelMin = 4, levelMax = 6, levels = emptySet())
+                                    }
+                                    FilterChipSmall("7–9", filter.levelMin == 7 && filter.levelMax == 9) {
+                                        filter = filter.copy(levelMin = 7, levelMax = 9, levels = emptySet())
+                                    }
+                                }
+                            }
+                            FilterSectionBlock(ss.school) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    SpellSchool.entries.forEach { sc ->
+                                        val selected = sc.name in filter.schools || filter.school == sc
+                                        FilterChipSmall(ss.schoolName(sc), selected) {
+                                            val next = if (sc.name in filter.schools) filter.schools - sc.name else filter.schools + sc.name
+                                            filter = filter.copy(schools = next, school = null)
+                                        }
+                                    }
+                                }
+                            }
+                            if (availableClasses.isNotEmpty()) {
+                                FilterSectionBlock(ss.classes) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        availableClasses.forEach { cls ->
+                                            FilterChipSmall(cls, cls in filter.classes) {
+                                                val next = if (cls in filter.classes) filter.classes - cls else filter.classes + cls
+                                                filter = filter.copy(classes = next)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (availableTags.isNotEmpty()) {
+                                FilterSectionBlock(ss.tags) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        availableTags.forEach { t ->
+                                            FilterChipSmall("#$t", t in filter.tags) {
+                                                val next = if (t in filter.tags) filter.tags - t else filter.tags + t
+                                                filter = filter.copy(tags = next)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            FilterSectionBlock(cs.sources) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    availableSources.forEach { s ->
+                                        FilterChipSmall(s, s in filter.sources) {
+                                            val next = if (s in filter.sources) filter.sources - s else filter.sources + s
+                                            filter = filter.copy(sources = next)
+                                        }
+                                    }
+                                    FilterChipSmall(cs.noSource, filter.includeNoSource) {
+                                        filter = filter.copy(includeNoSource = !filter.includeNoSource)
+                                    }
+                                }
+                            }
+                            FilterSectionBlock(cs.damageTypes) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    DamageType.entries.filter { it != DamageType.CUSTOM }.forEach { dt ->
+                                        FilterChipSmall(strings.damage.typeName(dt), dt.name in filter.damageTypes) {
+                                            val next = if (dt.name in filter.damageTypes) filter.damageTypes - dt.name else filter.damageTypes + dt.name
+                                            filter = filter.copy(damageTypes = next)
+                                        }
+                                    }
+                                }
+                            }
+                            FilterSectionBlock(cs.damageRange) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    FilterChipSmall(cs.metricMin, filter.damageMetric == DamageFilterMetric.MIN) {
+                                        filter = filter.copy(damageMetric = DamageFilterMetric.MIN)
+                                    }
+                                    FilterChipSmall(cs.metricAvg, filter.damageMetric == DamageFilterMetric.AVERAGE) {
+                                        filter = filter.copy(damageMetric = DamageFilterMetric.AVERAGE)
+                                    }
+                                    FilterChipSmall(cs.metricMax, filter.damageMetric == DamageFilterMetric.MAX) {
+                                        filter = filter.copy(damageMetric = DamageFilterMetric.MAX)
+                                    }
+                                    NumericRangeInput(
+                                        minText = dmgMinText,
+                                        maxText = dmgMaxText,
+                                        onMinChange = {
+                                            dmgMinText = it
+                                            filter = filter.copy(damageMin = it.trim().replace(',', '.').toDoubleOrNull())
+                                        },
+                                        onMaxChange = {
+                                            dmgMaxText = it
+                                            filter = filter.copy(damageMax = it.trim().replace(',', '.').toDoubleOrNull())
                                         },
                                     )
                                 }
                             }
-                        }
-                    }
-
-                    // Sort dropdown
-                    var sortMenu by remember { mutableStateOf(false) }
-                    Box {
-                        val sortLabel = when (filter.sortOrder) {
-                            SpellSortOrder.LEVEL_ASC -> "${ss.sortLevel} ▲"
-                            SpellSortOrder.LEVEL_DESC -> "${ss.sortLevel} ▼"
-                            SpellSortOrder.NAME_ASC -> "${ss.sortName} ▲"
-                            SpellSortOrder.NAME_DESC -> "${ss.sortName} ▼"
-                            SpellSortOrder.SCHOOL_ASC -> "${ss.sortSchool} ▲"
-                            SpellSortOrder.SCHOOL_DESC -> "${ss.sortSchool} ▼"
-                            SpellSortOrder.RECENT -> ss.sortRecent
-                        }
-                        FilterChipSmall("${cs.sortLabel}: $sortLabel", false) { sortMenu = true }
-                        DropdownMenu(
-                            expanded = sortMenu,
-                            onDismissRequest = { sortMenu = false },
-                            modifier = Modifier.background(GrimoireColors.SurfaceCard),
-                        ) {
-                            listOf(
-                                SpellSortOrder.LEVEL_ASC to ss.sortLevel,
-                                SpellSortOrder.NAME_ASC to ss.sortName,
-                                SpellSortOrder.SCHOOL_ASC to ss.sortSchool,
-                                SpellSortOrder.RECENT to ss.sortRecent,
-                            ).forEach { (order, label) ->
-                                DropdownMenuItem(
-                                    text = { Text(label, color = GrimoireColors.ParchmentLight) },
-                                    onClick = {
-                                        filter = filter.copy(sortOrder = order)
-                                        sortMenu = false
-                                    },
-                                )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                FilterChipSmall(ss.concentration, filter.concentrationOnly) {
+                                    filter = filter.copy(concentrationOnly = !filter.concentrationOnly)
+                                }
+                                FilterChipSmall(ss.ritual, filter.ritualOnly) {
+                                    filter = filter.copy(ritualOnly = !filter.ritualOnly)
+                                }
+                                FilterChipSmall(ss.noVerbal, filter.noVerbalOnly) {
+                                    filter = filter.copy(noVerbalOnly = !filter.noVerbalOnly)
+                                }
+                                FilterChipSmall("★ ${cs.favoritesOnly}", filter.favoritesOnly) {
+                                    filter = filter.copy(favoritesOnly = !filter.favoritesOnly)
+                                }
                             }
                         }
-                    }
-
-                    if (filter.hasActiveFilters && !(isGlobalOnly && filter.scope == CompendiumScopeFilter.GLOBAL && filter.copy(scope = CompendiumScopeFilter.ALL).hasActiveFilters.not())) {
-                        TextButton(
-                            onClick = {
-                                filter = SpellFilterState(
-                                    scope = if (isGlobalOnly) CompendiumScopeFilter.GLOBAL else CompendiumScopeFilter.ALL
-                                )
-                            },
-                            colors = ButtonDefaults.textButtonColors(contentColor = GrimoireColors.CrimsonError),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        ) {
-                            Text(cs.resetFilters, color = GrimoireColors.CrimsonError, fontSize = 11.sp)
-                        }
+                        GrimoireVerticalScrollbar(
+                            adapter = rememberScrollbarAdapter(drawerScroll),
+                            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp, horizontal = 2.dp),
+                        )
                     }
                 }
 
@@ -981,6 +1108,16 @@ fun SpellManagerDialog(
             onDismiss = { exportEntries = null },
             includeSource = includeSource,
             onIncludeSourceChange = { includeSource = it },
+        )
+    }
+
+    if (showSavePresetDialog) {
+        SavePresetDialog(
+            onSave = { presetName ->
+                scope.launch { AppSettingsRepository.saveSpellPreset(presetName, filter) }
+                showSavePresetDialog = false
+            },
+            onDismiss = { showSavePresetDialog = false },
         )
     }
 
