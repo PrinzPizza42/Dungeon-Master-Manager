@@ -10,8 +10,11 @@ enum class CompendiumScopeFilter {
 
 enum class SpellSortOrder {
     LEVEL_ASC,
+    LEVEL_DESC,
     NAME_ASC,
+    NAME_DESC,
     SCHOOL_ASC,
+    SCHOOL_DESC,
     RECENT,
 }
 
@@ -295,8 +298,14 @@ fun filterAndRankSpells(
     val comparator = when (filter.sortOrder) {
         SpellSortOrder.LEVEL_ASC -> compareBy<Pair<SpellEntry, Int>> { it.first.spell.level }
             .thenBy { normalizeForSearch(it.first.spell.name) }
+        SpellSortOrder.LEVEL_DESC -> compareByDescending<Pair<SpellEntry, Int>> { it.first.spell.level }
+            .thenBy { normalizeForSearch(it.first.spell.name) }
         SpellSortOrder.NAME_ASC -> compareBy<Pair<SpellEntry, Int>> { normalizeForSearch(it.first.spell.name) }
+        SpellSortOrder.NAME_DESC -> compareByDescending<Pair<SpellEntry, Int>> { normalizeForSearch(it.first.spell.name) }
         SpellSortOrder.SCHOOL_ASC -> compareBy<Pair<SpellEntry, Int>> { normalizeForSearch(schoolLabel(it.first.spell.school)) }
+            .thenBy { it.first.spell.level }
+            .thenBy { normalizeForSearch(it.first.spell.name) }
+        SpellSortOrder.SCHOOL_DESC -> compareByDescending<Pair<SpellEntry, Int>> { normalizeForSearch(schoolLabel(it.first.spell.school)) }
             .thenBy { it.first.spell.level }
             .thenBy { normalizeForSearch(it.first.spell.name) }
         SpellSortOrder.RECENT -> compareByDescending<Pair<SpellEntry, Int>> { it.first.spell.lastViewedAt }

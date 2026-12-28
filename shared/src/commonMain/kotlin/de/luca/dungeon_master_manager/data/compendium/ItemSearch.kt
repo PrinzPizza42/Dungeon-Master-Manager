@@ -2,10 +2,14 @@ package de.luca.dungeon_master_manager.data.compendium
 
 enum class ItemSortOrder {
     NAME_ASC,
+    NAME_DESC,
     CATEGORY_ASC,
+    CATEGORY_DESC,
     COST_ASC,
     COST_DESC,
     WEIGHT_ASC,
+    WEIGHT_DESC,
+    RARITY_ASC,
     RARITY_DESC,
     RECENT,
 }
@@ -216,13 +220,20 @@ fun filterAndRankItems(
 
     val comparator = when (filter.sortOrder) {
         ItemSortOrder.NAME_ASC -> compareBy<Pair<ItemEntry, Int>> { normalizeForSearch(it.first.item.name) }
+        ItemSortOrder.NAME_DESC -> compareByDescending<Pair<ItemEntry, Int>> { normalizeForSearch(it.first.item.name) }
         ItemSortOrder.CATEGORY_ASC -> compareBy<Pair<ItemEntry, Int>> { normalizeForSearch(categoryLabel(it.first.item.category)) }
+            .thenBy { normalizeForSearch(it.first.item.name) }
+        ItemSortOrder.CATEGORY_DESC -> compareByDescending<Pair<ItemEntry, Int>> { normalizeForSearch(categoryLabel(it.first.item.category)) }
             .thenBy { normalizeForSearch(it.first.item.name) }
         ItemSortOrder.COST_ASC -> compareBy<Pair<ItemEntry, Int>> { it.first.item.cost?.totalCopper ?: Long.MAX_VALUE }
             .thenBy { normalizeForSearch(it.first.item.name) }
         ItemSortOrder.COST_DESC -> compareByDescending<Pair<ItemEntry, Int>> { it.first.item.cost?.totalCopper ?: -1L }
             .thenBy { normalizeForSearch(it.first.item.name) }
         ItemSortOrder.WEIGHT_ASC -> compareBy<Pair<ItemEntry, Int>> { it.first.item.weightLb ?: Double.MAX_VALUE }
+            .thenBy { normalizeForSearch(it.first.item.name) }
+        ItemSortOrder.WEIGHT_DESC -> compareByDescending<Pair<ItemEntry, Int>> { it.first.item.weightLb ?: -1.0 }
+            .thenBy { normalizeForSearch(it.first.item.name) }
+        ItemSortOrder.RARITY_ASC -> compareBy<Pair<ItemEntry, Int>> { it.first.item.rarity.ordinal }
             .thenBy { normalizeForSearch(it.first.item.name) }
         ItemSortOrder.RARITY_DESC -> compareByDescending<Pair<ItemEntry, Int>> { it.first.item.rarity.ordinal }
             .thenBy { normalizeForSearch(it.first.item.name) }

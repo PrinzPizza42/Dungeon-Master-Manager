@@ -49,4 +49,17 @@ class ItemSearchTest {
         val matches = filterAndRankItems(entries, ItemFilterState(query = "Ignis"))
         assertEquals(listOf("Flammenzunge (Langschwert)"), matches.map { it.item.name })
     }
+
+    @Test
+    fun supportsAscendingAndDescendingSortOrders() {
+        val nameAsc = filterAndRankItems(entries, ItemFilterState(sortOrder = ItemSortOrder.NAME_ASC))
+        val nameDesc = filterAndRankItems(entries, ItemFilterState(sortOrder = ItemSortOrder.NAME_DESC))
+        assertEquals(nameAsc.reversed().map { it.item.name }, nameDesc.map { it.item.name })
+
+        val weightAsc = filterAndRankItems(entries, ItemFilterState(sortOrder = ItemSortOrder.WEIGHT_ASC))
+        val weightDesc = filterAndRankItems(entries, ItemFilterState(sortOrder = ItemSortOrder.WEIGHT_DESC))
+        val firstWeightAsc = weightAsc.firstNotNullOf { it.item.weightLb }
+        val firstWeightDesc = weightDesc.firstNotNullOf { it.item.weightLb }
+        assertTrue(firstWeightDesc >= firstWeightAsc)
+    }
 }

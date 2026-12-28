@@ -134,5 +134,11 @@ class SpellSearchTest {
 
         val bySchool = filterAndRankSpells(entries, SpellFilterState(sortOrder = SpellSortOrder.SCHOOL_ASC))
         assertEquals("Gegenzauber", bySchool.first().spell.name) // ABJURATION first
+
+        val byLevelDesc = filterAndRankSpells(entries, SpellFilterState(sortOrder = SpellSortOrder.LEVEL_DESC))
+        assertTrue(byLevelDesc.first().spell.level >= byLevelDesc.last().spell.level)
+
+        val byNameDesc = filterAndRankSpells(entries, SpellFilterState(sortOrder = SpellSortOrder.NAME_DESC))
+        assertEquals(byName.reversed().map { it.spell.name }, byNameDesc.map { it.spell.name })
     }
 }

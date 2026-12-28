@@ -109,6 +109,23 @@ fun ItemManagerDialog(
     var showImportDialog by remember { mutableStateOf(false) }
 
     val anySubDialogOpen = showCreateEditor || editingEntry != null || pendingDelete != null || exportEntries != null || detailPopupEntry != null || showImportDialog
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val copyItemForDiscord: (ItemEntry) -> Unit = { entry ->
+        val dmgStrings = strings.damage
+        val isGerman = strings.locale.language == "de"
+        val card = entry.item.toExportableCard(
+            useGerman = isGerman,
+            includeDmNotes = false,
+            dieLetter = dmgStrings.dieLetter,
+            damageTypeLabel = { type, custom -> custom ?: dmgStrings.typeName(type) },
+            scalingLabel = { scaling -> dmgStrings.scalingName(scaling) },
+            categoryLabel = { cat -> its.categoryName(cat) },
+            rarityLabel = { r -> its.rarityName(r) },
+            currencyLabel = { c -> its.currencyName(c) },
+        )
+        clipboard.setText(androidx.compose.ui.text.AnnotatedString(formatCardsAsText(listOf(card), TextExportFormat.DISCORD)))
+        de.luca.dungeon_master_manager.data.NotificationCenter.success(cs.copiedToClipboard)
+    }
     val viewMode = settings.itemViewMode
     val searchFocus = remember { FocusRequester() }
 
@@ -339,12 +356,16 @@ fun ItemManagerDialog(
                     var sortMenu by remember { mutableStateOf(false) }
                     Box {
                         val sortLabel = when (filter.sortOrder) {
-                            ItemSortOrder.NAME_ASC -> its.sortName
-                            ItemSortOrder.CATEGORY_ASC -> its.sortCategory
+                            ItemSortOrder.NAME_ASC -> "${its.sortName} ▲"
+                            ItemSortOrder.NAME_DESC -> "${its.sortName} ▼"
+                            ItemSortOrder.CATEGORY_ASC -> "${its.sortCategory} ▲"
+                            ItemSortOrder.CATEGORY_DESC -> "${its.sortCategory} ▼"
                             ItemSortOrder.COST_ASC -> its.sortCostAsc
                             ItemSortOrder.COST_DESC -> its.sortCostDesc
-                            ItemSortOrder.WEIGHT_ASC -> its.sortWeight
-                            ItemSortOrder.RARITY_DESC -> its.sortRarity
+                            ItemSortOrder.WEIGHT_ASC -> "${its.sortWeight} ▲"
+                            ItemSortOrder.WEIGHT_DESC -> "${its.sortWeight} ▼"
+                            ItemSortOrder.RARITY_ASC -> "${its.sortRarity} ▲"
+                            ItemSortOrder.RARITY_DESC -> "${its.sortRarity} ▼"
                             ItemSortOrder.RECENT -> its.sortRecent
                         }
                         FilterChipSmall("${cs.sortLabel}: $sortLabel", false) { sortMenu = true }
@@ -418,22 +439,44 @@ fun ItemManagerDialog(
                                     ) {
                                         items(filteredEntries, key = { "${it.isGlobal}:${it.item.id}" }) { entry ->
                                             val key = "${entry.isGlobal}:${entry.item.id}"
-                                            ItemCompactRow(
-                                                entry = entry,
-                                                selected = selectedEntry != null && key == "${selectedEntry.isGlobal}:${selectedEntry.item.id}",
-                                                showCheckbox = isMultiSelect,
-                                                checked = key in multiSelectedKeys,
-                                                onCheckedChange = { checked ->
-                                                    multiSelectedKeys = if (checked) multiSelectedKeys + key else multiSelectedKeys - key
-                                                },
-                                                onClick = {
-                                                    selectedKey = key
-                                                    itemVm.markViewed(entry.isGlobal, entry.item.id)
-                                                },
-                                                onToggleFavorite = {
-                                                    itemVm.toggleFavorite(entry.isGlobal, entry.item.id, !entry.item.isFavorite)
-                                                },
-                                            )
+                                            var menuExpanded by remember { mutableStateOf(false) }
+                                            Box {
+                                                ItemCompactRow(
+                                                    entry = entry,
+                                                    selected = selectedEntry != null && key == "${selectedEntry.isGlobal}:${selectedEntry.item.id}",
+                                                    showCheckbox = isMultiSelect,
+                                                    checked = key in multiSelectedKeys,
+                                                    onCheckedChange = { checked ->
+                                                        multiSelectedKeys = if (checked) multiSelectedKeys + key else multiSelectedKeys - key
+                                                    },
+                                                    onClick = {
+                                                        selectedKey = key
+                                                        itemVm.markViewed(entry.isGlobal, entry.item.id)
+                                                    },
+                                                    onToggleFavorite = {
+                                                        itemVm.toggleFavorite(entry.isGlobal, entry.item.id, !entry.item.isFavorite)
+                                                    },
+                                                    modifier = Modifier.onSecondaryClick { menuExpanded = true },
+                                                )
+                                                CompendiumEntryContextMenu(
+                                                    expanded = menuExpanded,
+                                                    onDismiss = { menuExpanded = false },
+                                                    isFavorite = entry.item.isFavorite,
+                                                    isGlobal = entry.isGlobal,
+                                                    canCopyScope = !isGlobalOnly && projectPath != null,
+                                                    onEdit = { editingEntry = entry },
+                                                    onPopout = onOpenItemPopout?.let { cb -> { cb(entry) } },
+                                                    onCopyForDiscord = { copyItemForDiscord(entry) },
+                                                    onExport = { exportEntries = listOf(entry) },
+                                                    onDuplicate = {
+                                                        val newId = itemVm.duplicateItem(entry.isGlobal, entry.item)
+                                                        selectedKey = "${entry.isGlobal}:$newId"
+                                                    },
+                                                    onCopyScope = { itemVm.copyItem(entry.item, toGlobal = !entry.isGlobal) },
+                                                    onToggleFavorite = { itemVm.toggleFavorite(entry.isGlobal, entry.item.id, !entry.item.isFavorite) },
+                                                    onDelete = { pendingDelete = entry },
+                                                )
+                                            }
                                         }
                                     }
                                     GrimoireVerticalScrollbar(
@@ -504,29 +547,93 @@ fun ItemManagerDialog(
                                             .fillMaxWidth()
                                             .background(GrimoireColors.SurfaceLow, RoundedCornerShape(4.dp))
                                             .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Text(strings.common.name, color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(2f))
-                                        Text(its.category, color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.1f))
-                                        Text("Stats", color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.4f))
-                                        Text(its.cost, color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.9f))
-                                        Text(its.weightLb, color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.7f))
-                                        Text(its.rarity, color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                        SortableHeaderCell(
+                                            label = strings.common.name,
+                                            ascending = when (filter.sortOrder) {
+                                                ItemSortOrder.NAME_ASC -> true
+                                                ItemSortOrder.NAME_DESC -> false
+                                                else -> null
+                                            },
+                                            onClick = {
+                                                val next = if (filter.sortOrder == ItemSortOrder.NAME_ASC) ItemSortOrder.NAME_DESC else ItemSortOrder.NAME_ASC
+                                                filter = filter.copy(sortOrder = next)
+                                            },
+                                            modifier = Modifier.weight(2f),
+                                        )
+                                        SortableHeaderCell(
+                                            label = its.category,
+                                            ascending = when (filter.sortOrder) {
+                                                ItemSortOrder.CATEGORY_ASC -> true
+                                                ItemSortOrder.CATEGORY_DESC -> false
+                                                else -> null
+                                            },
+                                            onClick = {
+                                                val next = if (filter.sortOrder == ItemSortOrder.CATEGORY_ASC) ItemSortOrder.CATEGORY_DESC else ItemSortOrder.CATEGORY_ASC
+                                                filter = filter.copy(sortOrder = next)
+                                            },
+                                            modifier = Modifier.weight(1.1f),
+                                        )
+                                        Text(cs.columnStats, color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.4f))
+                                        SortableHeaderCell(
+                                            label = its.cost,
+                                            ascending = when (filter.sortOrder) {
+                                                ItemSortOrder.COST_ASC -> true
+                                                ItemSortOrder.COST_DESC -> false
+                                                else -> null
+                                            },
+                                            onClick = {
+                                                val next = if (filter.sortOrder == ItemSortOrder.COST_ASC) ItemSortOrder.COST_DESC else ItemSortOrder.COST_ASC
+                                                filter = filter.copy(sortOrder = next)
+                                            },
+                                            modifier = Modifier.weight(0.9f),
+                                        )
+                                        SortableHeaderCell(
+                                            label = its.weightLb,
+                                            ascending = when (filter.sortOrder) {
+                                                ItemSortOrder.WEIGHT_ASC -> true
+                                                ItemSortOrder.WEIGHT_DESC -> false
+                                                else -> null
+                                            },
+                                            onClick = {
+                                                val next = if (filter.sortOrder == ItemSortOrder.WEIGHT_ASC) ItemSortOrder.WEIGHT_DESC else ItemSortOrder.WEIGHT_ASC
+                                                filter = filter.copy(sortOrder = next)
+                                            },
+                                            modifier = Modifier.weight(0.7f),
+                                        )
+                                        SortableHeaderCell(
+                                            label = its.rarity,
+                                            ascending = when (filter.sortOrder) {
+                                                ItemSortOrder.RARITY_ASC -> true
+                                                ItemSortOrder.RARITY_DESC -> false
+                                                else -> null
+                                            },
+                                            onClick = {
+                                                val next = if (filter.sortOrder == ItemSortOrder.RARITY_DESC) ItemSortOrder.RARITY_ASC else ItemSortOrder.RARITY_DESC
+                                                filter = filter.copy(sortOrder = next)
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                        )
                                     }
                                 }
                                 items(filteredEntries, key = { "${it.isGlobal}:${it.item.id}" }) { entry ->
                                     val key = "${entry.isGlobal}:${entry.item.id}"
                                     val item = entry.item
+                                    var menuExpanded by remember { mutableStateOf(false) }
                                     val statSummary = buildList {
                                         item.armorStats?.let { add("${its.armorClass} ${it.formatAc(its.dexShort, "max.")}") }
                                         item.weaponStats?.takeIf { !it.damage.isEmpty() }?.let {
                                             add(DamageParser.format(it.damage, strings.damage.dieLetter, { t, c -> c ?: strings.damage.typeName(t) }))
                                         }
                                     }.joinToString(" · ")
+                                    Box {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(4.dp))
                                             .background(GrimoireColors.SurfaceCard)
+                                            .onSecondaryClick { menuExpanded = true }
                                             .clickable {
                                                 selectedKey = key
                                                 itemVm.markViewed(entry.isGlobal, item.id)
@@ -550,6 +657,25 @@ fun ItemManagerDialog(
                                         Text(item.cost?.format { its.currencyName(it) } ?: "-", color = GrimoireColors.ParchmentMuted, fontSize = 11.sp, modifier = Modifier.weight(0.9f))
                                         Text(item.weightLb?.let { "$it lb" } ?: "-", color = GrimoireColors.ParchmentMuted, fontSize = 11.sp, modifier = Modifier.weight(0.7f))
                                         Text(its.rarityName(item.rarity), color = itemRarityColor(item.rarity), fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                    }
+                                    CompendiumEntryContextMenu(
+                                        expanded = menuExpanded,
+                                        onDismiss = { menuExpanded = false },
+                                        isFavorite = entry.item.isFavorite,
+                                        isGlobal = entry.isGlobal,
+                                        canCopyScope = !isGlobalOnly && projectPath != null,
+                                        onEdit = { editingEntry = entry },
+                                        onPopout = onOpenItemPopout?.let { cb -> { cb(entry) } },
+                                        onCopyForDiscord = { copyItemForDiscord(entry) },
+                                        onExport = { exportEntries = listOf(entry) },
+                                        onDuplicate = {
+                                            val newId = itemVm.duplicateItem(entry.isGlobal, entry.item)
+                                            selectedKey = "${entry.isGlobal}:$newId"
+                                        },
+                                        onCopyScope = { itemVm.copyItem(entry.item, toGlobal = !entry.isGlobal) },
+                                        onToggleFavorite = { itemVm.toggleFavorite(entry.isGlobal, entry.item.id, !entry.item.isFavorite) },
+                                        onDelete = { pendingDelete = entry },
+                                    )
                                     }
                                 }
                             }
@@ -578,7 +704,10 @@ fun ItemManagerDialog(
                                     val key = "${entry.isGlobal}:${entry.item.id}"
                                     val item = entry.item
                                     val accent = itemRarityColor(item.rarity)
+                                    var menuExpanded by remember { mutableStateOf(false) }
+                                    Box {
                                     GrimoireCard(
+                                        modifier = Modifier.onSecondaryClick { menuExpanded = true },
                                         borderColor = accent.copy(alpha = 0.5f),
                                         borderHoverColor = accent,
                                         onClick = {
@@ -621,6 +750,25 @@ fun ItemManagerDialog(
                                                 DamagePills(it.damage, compact = true, enableRoller = false)
                                             }
                                         }
+                                    }
+                                    CompendiumEntryContextMenu(
+                                        expanded = menuExpanded,
+                                        onDismiss = { menuExpanded = false },
+                                        isFavorite = entry.item.isFavorite,
+                                        isGlobal = entry.isGlobal,
+                                        canCopyScope = !isGlobalOnly && projectPath != null,
+                                        onEdit = { editingEntry = entry },
+                                        onPopout = onOpenItemPopout?.let { cb -> { cb(entry) } },
+                                        onCopyForDiscord = { copyItemForDiscord(entry) },
+                                        onExport = { exportEntries = listOf(entry) },
+                                        onDuplicate = {
+                                            val newId = itemVm.duplicateItem(entry.isGlobal, entry.item)
+                                            selectedKey = "${entry.isGlobal}:$newId"
+                                        },
+                                        onCopyScope = { itemVm.copyItem(entry.item, toGlobal = !entry.isGlobal) },
+                                        onToggleFavorite = { itemVm.toggleFavorite(entry.isGlobal, entry.item.id, !entry.item.isFavorite) },
+                                        onDelete = { pendingDelete = entry },
+                                    )
                                     }
                                 }
                             }
@@ -817,13 +965,14 @@ private fun ItemCompactRow(
     onCheckedChange: (Boolean) -> Unit,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val its = strings.items
     val item = entry.item
     val accent = itemRarityColor(item.rarity)
     val shape = RoundedCornerShape(6.dp)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(if (selected) GrimoireColors.SurfaceActive else GrimoireColors.SurfaceCard, shape)

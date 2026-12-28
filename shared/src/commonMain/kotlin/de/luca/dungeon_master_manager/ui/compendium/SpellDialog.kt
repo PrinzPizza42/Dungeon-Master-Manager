@@ -118,6 +118,20 @@ fun SpellManagerDialog(
     var showImportDialog by remember { mutableStateOf(false) }
 
     val anySubDialogOpen = showCreateEditor || editingEntry != null || pendingDelete != null || exportEntries != null || detailPopupEntry != null || showImportDialog
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val copySpellForDiscord: (SpellEntry) -> Unit = { entry ->
+        val dmgStrings = strings.damage
+        val isGerman = strings.locale.language == "de"
+        val card = entry.spell.toExportableCard(
+            useGerman = isGerman,
+            dieLetter = dmgStrings.dieLetter,
+            damageTypeLabel = { type, custom -> custom ?: dmgStrings.typeName(type) },
+            scalingLabel = { scaling -> dmgStrings.scalingName(scaling) },
+            schoolLabel = { school -> ss.schoolName(school) },
+        )
+        clipboard.setText(androidx.compose.ui.text.AnnotatedString(formatCardsAsText(listOf(card), TextExportFormat.DISCORD)))
+        de.luca.dungeon_master_manager.data.NotificationCenter.success(cs.copiedToClipboard)
+    }
     val viewMode = settings.spellViewMode
     val searchFocus = remember { FocusRequester() }
 
@@ -401,9 +415,12 @@ fun SpellManagerDialog(
                     var sortMenu by remember { mutableStateOf(false) }
                     Box {
                         val sortLabel = when (filter.sortOrder) {
-                            SpellSortOrder.LEVEL_ASC -> ss.sortLevel
-                            SpellSortOrder.NAME_ASC -> ss.sortName
-                            SpellSortOrder.SCHOOL_ASC -> ss.sortSchool
+                            SpellSortOrder.LEVEL_ASC -> "${ss.sortLevel} ▲"
+                            SpellSortOrder.LEVEL_DESC -> "${ss.sortLevel} ▼"
+                            SpellSortOrder.NAME_ASC -> "${ss.sortName} ▲"
+                            SpellSortOrder.NAME_DESC -> "${ss.sortName} ▼"
+                            SpellSortOrder.SCHOOL_ASC -> "${ss.sortSchool} ▲"
+                            SpellSortOrder.SCHOOL_DESC -> "${ss.sortSchool} ▼"
                             SpellSortOrder.RECENT -> ss.sortRecent
                         }
                         FilterChipSmall("${cs.sortLabel}: $sortLabel", false) { sortMenu = true }
@@ -478,22 +495,44 @@ fun SpellManagerDialog(
                                     ) {
                                         items(filteredEntries, key = { "${it.isGlobal}:${it.spell.id}" }) { entry ->
                                             val key = "${entry.isGlobal}:${entry.spell.id}"
-                                            SpellCompactRow(
-                                                entry = entry,
-                                                selected = selectedEntry != null && key == "${selectedEntry.isGlobal}:${selectedEntry.spell.id}",
-                                                showCheckbox = isMultiSelect,
-                                                checked = key in multiSelectedKeys,
-                                                onCheckedChange = { checked ->
-                                                    multiSelectedKeys = if (checked) multiSelectedKeys + key else multiSelectedKeys - key
-                                                },
-                                                onClick = {
-                                                    selectedKey = key
-                                                    spellVm.markViewed(entry.isGlobal, entry.spell.id)
-                                                },
-                                                onToggleFavorite = {
-                                                    spellVm.toggleFavorite(entry.isGlobal, entry.spell.id, !entry.spell.isFavorite)
-                                                },
-                                            )
+                                            var menuExpanded by remember { mutableStateOf(false) }
+                                            Box {
+                                                SpellCompactRow(
+                                                    entry = entry,
+                                                    selected = selectedEntry != null && key == "${selectedEntry.isGlobal}:${selectedEntry.spell.id}",
+                                                    showCheckbox = isMultiSelect,
+                                                    checked = key in multiSelectedKeys,
+                                                    onCheckedChange = { checked ->
+                                                        multiSelectedKeys = if (checked) multiSelectedKeys + key else multiSelectedKeys - key
+                                                    },
+                                                    onClick = {
+                                                        selectedKey = key
+                                                        spellVm.markViewed(entry.isGlobal, entry.spell.id)
+                                                    },
+                                                    onToggleFavorite = {
+                                                        spellVm.toggleFavorite(entry.isGlobal, entry.spell.id, !entry.spell.isFavorite)
+                                                    },
+                                                    modifier = Modifier.onSecondaryClick { menuExpanded = true },
+                                                )
+                                                CompendiumEntryContextMenu(
+                                                    expanded = menuExpanded,
+                                                    onDismiss = { menuExpanded = false },
+                                                    isFavorite = entry.spell.isFavorite,
+                                                    isGlobal = entry.isGlobal,
+                                                    canCopyScope = !isGlobalOnly && projectPath != null,
+                                                    onEdit = { editingEntry = entry },
+                                                    onPopout = onOpenSpellPopout?.let { cb -> { cb(entry) } },
+                                                    onCopyForDiscord = { copySpellForDiscord(entry) },
+                                                    onExport = { exportEntries = listOf(entry) },
+                                                    onDuplicate = {
+                                                        val newId = spellVm.duplicateSpell(entry.isGlobal, entry.spell)
+                                                        selectedKey = "${entry.isGlobal}:$newId"
+                                                    },
+                                                    onCopyScope = { spellVm.copySpell(entry.spell, toGlobal = !entry.isGlobal) },
+                                                    onToggleFavorite = { spellVm.toggleFavorite(entry.isGlobal, entry.spell.id, !entry.spell.isFavorite) },
+                                                    onDelete = { pendingDelete = entry },
+                                                )
+                                            }
                                         }
                                     }
                                     GrimoireVerticalScrollbar(
@@ -563,22 +602,62 @@ fun SpellManagerDialog(
                                             .fillMaxWidth()
                                             .background(GrimoireColors.SurfaceLow, RoundedCornerShape(4.dp))
                                             .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Text(strings.common.name, color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(2f))
-                                        Text(ss.level, color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.7f))
-                                        Text(ss.school, color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f))
+                                        SortableHeaderCell(
+                                            label = strings.common.name,
+                                            ascending = when (filter.sortOrder) {
+                                                SpellSortOrder.NAME_ASC -> true
+                                                SpellSortOrder.NAME_DESC -> false
+                                                else -> null
+                                            },
+                                            onClick = {
+                                                val next = if (filter.sortOrder == SpellSortOrder.NAME_ASC) SpellSortOrder.NAME_DESC else SpellSortOrder.NAME_ASC
+                                                filter = filter.copy(sortOrder = next)
+                                            },
+                                            modifier = Modifier.weight(2f),
+                                        )
+                                        SortableHeaderCell(
+                                            label = ss.level,
+                                            ascending = when (filter.sortOrder) {
+                                                SpellSortOrder.LEVEL_ASC -> true
+                                                SpellSortOrder.LEVEL_DESC -> false
+                                                else -> null
+                                            },
+                                            onClick = {
+                                                val next = if (filter.sortOrder == SpellSortOrder.LEVEL_ASC) SpellSortOrder.LEVEL_DESC else SpellSortOrder.LEVEL_ASC
+                                                filter = filter.copy(sortOrder = next)
+                                            },
+                                            modifier = Modifier.weight(0.7f),
+                                        )
+                                        SortableHeaderCell(
+                                            label = ss.school,
+                                            ascending = when (filter.sortOrder) {
+                                                SpellSortOrder.SCHOOL_ASC -> true
+                                                SpellSortOrder.SCHOOL_DESC -> false
+                                                else -> null
+                                            },
+                                            onClick = {
+                                                val next = if (filter.sortOrder == SpellSortOrder.SCHOOL_ASC) SpellSortOrder.SCHOOL_DESC else SpellSortOrder.SCHOOL_ASC
+                                                filter = filter.copy(sortOrder = next)
+                                            },
+                                            modifier = Modifier.weight(1.2f),
+                                        )
                                         Text(ss.castingTime, color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                         Text(ss.range, color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                        Text("Flags", color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.7f))
+                                        Text(cs.columnFlags, color = GrimoireColors.GoldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.7f))
                                     }
                                 }
                                 items(filteredEntries, key = { "${it.isGlobal}:${it.spell.id}" }) { entry ->
                                     val key = "${entry.isGlobal}:${entry.spell.id}"
+                                    var menuExpanded by remember { mutableStateOf(false) }
+                                    Box {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(4.dp))
                                             .background(GrimoireColors.SurfaceCard)
+                                            .onSecondaryClick { menuExpanded = true }
                                             .clickable {
                                                 selectedKey = key
                                                 spellVm.markViewed(entry.isGlobal, entry.spell.id)
@@ -643,6 +722,25 @@ fun SpellManagerDialog(
                                             modifier = Modifier.weight(0.7f),
                                         )
                                     }
+                                    CompendiumEntryContextMenu(
+                                        expanded = menuExpanded,
+                                        onDismiss = { menuExpanded = false },
+                                        isFavorite = entry.spell.isFavorite,
+                                        isGlobal = entry.isGlobal,
+                                        canCopyScope = !isGlobalOnly && projectPath != null,
+                                        onEdit = { editingEntry = entry },
+                                        onPopout = onOpenSpellPopout?.let { cb -> { cb(entry) } },
+                                        onCopyForDiscord = { copySpellForDiscord(entry) },
+                                        onExport = { exportEntries = listOf(entry) },
+                                        onDuplicate = {
+                                            val newId = spellVm.duplicateSpell(entry.isGlobal, entry.spell)
+                                            selectedKey = "${entry.isGlobal}:$newId"
+                                        },
+                                        onCopyScope = { spellVm.copySpell(entry.spell, toGlobal = !entry.isGlobal) },
+                                        onToggleFavorite = { spellVm.toggleFavorite(entry.isGlobal, entry.spell.id, !entry.spell.isFavorite) },
+                                        onDelete = { pendingDelete = entry },
+                                    )
+                                    }
                                 }
                             }
                             GrimoireVerticalScrollbar(
@@ -669,7 +767,10 @@ fun SpellManagerDialog(
                                 items(filteredEntries, key = { "${it.isGlobal}:${it.spell.id}" }) { entry ->
                                     val key = "${entry.isGlobal}:${entry.spell.id}"
                                     val accent = spellSchoolColor(entry.spell.school)
+                                    var menuExpanded by remember { mutableStateOf(false) }
+                                    Box {
                                     GrimoireCard(
+                                        modifier = Modifier.onSecondaryClick { menuExpanded = true },
                                         borderColor = accent.copy(alpha = 0.5f),
                                         borderHoverColor = accent,
                                         onClick = {
@@ -724,6 +825,25 @@ fun SpellManagerDialog(
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                         }
+                                    }
+                                    CompendiumEntryContextMenu(
+                                        expanded = menuExpanded,
+                                        onDismiss = { menuExpanded = false },
+                                        isFavorite = entry.spell.isFavorite,
+                                        isGlobal = entry.isGlobal,
+                                        canCopyScope = !isGlobalOnly && projectPath != null,
+                                        onEdit = { editingEntry = entry },
+                                        onPopout = onOpenSpellPopout?.let { cb -> { cb(entry) } },
+                                        onCopyForDiscord = { copySpellForDiscord(entry) },
+                                        onExport = { exportEntries = listOf(entry) },
+                                        onDuplicate = {
+                                            val newId = spellVm.duplicateSpell(entry.isGlobal, entry.spell)
+                                            selectedKey = "${entry.isGlobal}:$newId"
+                                        },
+                                        onCopyScope = { spellVm.copySpell(entry.spell, toGlobal = !entry.isGlobal) },
+                                        onToggleFavorite = { spellVm.toggleFavorite(entry.isGlobal, entry.spell.id, !entry.spell.isFavorite) },
+                                        onDelete = { pendingDelete = entry },
+                                    )
                                     }
                                 }
                             }
@@ -891,12 +1011,13 @@ private fun SpellCompactRow(
     onCheckedChange: (Boolean) -> Unit,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val ss = strings.spells
     val accent = spellSchoolColor(entry.spell.school)
     val shape = RoundedCornerShape(6.dp)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(if (selected) GrimoireColors.SurfaceActive else GrimoireColors.SurfaceCard, shape)

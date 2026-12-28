@@ -924,6 +924,10 @@ object EnglishStrings : Strings {
         override val createAsEntity = "Create as Entity"
         override fun entityCreatedFromItem(name: String) = "Created campaign entity '$name'."
         override val includeSource = "Include source"
+        override val columnStats = "Stats"
+        override val columnFlags = "Flags"
+        override val copyForDiscord = "Copy for Discord"
+        override val exportPdf = "Export…"
     }
 
     override val spells = object : SpellStrings {

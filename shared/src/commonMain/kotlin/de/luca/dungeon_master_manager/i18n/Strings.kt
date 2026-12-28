@@ -872,6 +872,10 @@ interface CompendiumStrings {
     val createAsEntity: String
     fun entityCreatedFromItem(name: String): String
     val includeSource: String
+    val columnStats: String
+    val columnFlags: String
+    val copyForDiscord: String
+    val exportPdf: String
 }
 
 interface SpellStrings {
