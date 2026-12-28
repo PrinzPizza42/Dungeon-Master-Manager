@@ -1093,7 +1093,6 @@ fun ItemManagerDialog(
                     onOpenCompare = {
                         if (compareEntries.size >= 2) {
                             showCompareMatrix = true
-                            comparePair = compareEntries[0] to compareEntries[1]
                         }
                     },
                     onOpenComparePopout = onOpenComparisonPopout?.let { cb ->
@@ -1295,6 +1294,28 @@ fun ItemManagerDialog(
                     )
                 }
             },
+        )
+    }
+
+    if (showCompareMatrix) {
+        ItemComparisonOverlay(
+            projectPath = projectPath,
+            allEntries = allEntries,
+            onEditEntry = { entry -> editingEntry = entry },
+            onOpenItemPopout = onOpenItemPopout,
+            onCreateEntityFromItem = onCreateEntityFromItem,
+            onOpenAsWindow = onOpenComparisonPopout?.let { cb ->
+                {
+                    cb(
+                        de.luca.dungeon_master_manager.data.ComparisonPopoutRequest(
+                            kind = CompendiumCompareKind.ITEM,
+                            projectPath = projectPath.orEmpty(),
+                            isGlobalOnly = isGlobalOnly,
+                        )
+                    )
+                }
+            },
+            onDismiss = { showCompareMatrix = false },
         )
     }
 

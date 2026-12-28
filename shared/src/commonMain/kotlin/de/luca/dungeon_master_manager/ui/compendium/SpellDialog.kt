@@ -1098,7 +1098,6 @@ fun SpellManagerDialog(
                     onOpenCompare = {
                         if (compareEntries.size >= 2) {
                             showCompareMatrix = true
-                            comparePair = compareEntries[0] to compareEntries[1]
                         }
                     },
                     onOpenComparePopout = onOpenComparisonPopout?.let { cb ->
@@ -1247,6 +1246,27 @@ fun SpellManagerDialog(
             onDismiss = { exportEntries = null },
             includeSource = includeSource,
             onIncludeSourceChange = { includeSource = it },
+        )
+    }
+
+    if (showCompareMatrix) {
+        SpellComparisonOverlay(
+            projectPath = projectPath,
+            allEntries = allEntries,
+            onEditEntry = { entry -> editingEntry = entry },
+            onOpenSpellPopout = onOpenSpellPopout,
+            onOpenAsWindow = onOpenComparisonPopout?.let { cb ->
+                {
+                    cb(
+                        de.luca.dungeon_master_manager.data.ComparisonPopoutRequest(
+                            kind = CompendiumCompareKind.SPELL,
+                            projectPath = projectPath.orEmpty(),
+                            isGlobalOnly = isGlobalOnly,
+                        )
+                    )
+                }
+            },
+            onDismiss = { showCompareMatrix = false },
         )
     }
 
