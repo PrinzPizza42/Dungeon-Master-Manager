@@ -236,8 +236,9 @@ fun filterAndRankItems(
         }
 
         if (filter.damageTypes.isNotEmpty() || filter.damageMin != null || filter.damageMax != null) {
-            val dmg = item.weaponStats?.damage ?: return@mapNotNull null
-            if (dmg.isEmpty()) return@mapNotNull null
+            val dmg = item.weaponStats?.damage?.takeIf { !it.isEmpty() }
+                ?: item.consumableEffect?.takeIf { !it.isEmpty() }
+                ?: return@mapNotNull null
             if (filter.damageTypes.isNotEmpty() && !dmg.matchesDamageTypeFilter(filter.damageTypes)) return@mapNotNull null
             val metricVal = dmg.metricValue(filter.damageMetric)
             if (filter.damageMin != null && metricVal < filter.damageMin) return@mapNotNull null
@@ -281,7 +282,7 @@ fun filterAndRankItems(
             val secondary = item.tags +
                 item.weaponStats?.properties.orEmpty() +
                 listOfNotNull(item.subCategory, item.category.name, categoryLabel(item.category))
-            val publicText = listOfNotNull(item.description, item.attunementRequirement, item.source).joinToString(" ")
+            val publicText = listOfNotNull(item.description, item.hiddenEffectDescription, item.attunementRequirement, item.source).joinToString(" ")
             val mainScore = scoreTextMatch(parsed.freeText, item.name, secondary, publicText)
             if (mainScore > 0) {
                 mainScore

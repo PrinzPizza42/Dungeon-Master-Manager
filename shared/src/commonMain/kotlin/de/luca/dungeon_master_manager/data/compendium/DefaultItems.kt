@@ -142,12 +142,11 @@ object DefaultItems {
             cost = ItemCost(50, ItemCurrency.GP),
             weightLb = 0.5,
             tags = listOf("Heilung", "Trank", "Beispiel"),
-            weaponStats = WeaponStats(
-                damage = DamageProfile(
-                    listOf(DamageComponent(dice = listOf(DiceTerm(2, 4)), flatBonus = 2, type = DamageType.HEALING))
-                ),
+            consumableEffect = DamageProfile(
+                listOf(DamageComponent(dice = listOf(DiceTerm(2, 4)), flatBonus = 2, type = DamageType.HEALING)),
             ),
-            description = "Eine rote Flüssigkeit, die beim Schütteln schimmert. Trinkt man sie als Aktion, heilt man 2W4 + 2 Trefferpunkte.",
+            description = "Eine rote Flüssigkeit, die beim Schütteln schimmert.",
+            hiddenEffectDescription = "Trinkt man sie als Aktion, heilt man 2W4 + 2 Trefferpunkte.",
             source = "Beispiel",
         ),
         ItemRecord(

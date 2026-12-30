@@ -1052,6 +1052,10 @@ interface ItemStrings {
     val description: String
     val dmNotes: String
     val dmNotesHint: String
+    val consumableEffect: String
+    val descriptionAppearanceHint: String
+    val hiddenEffectDescription: String
+    val hiddenEffectDescriptionHint: String
     val includeDmNotes: String
     val source: String
     val weaponStats: String

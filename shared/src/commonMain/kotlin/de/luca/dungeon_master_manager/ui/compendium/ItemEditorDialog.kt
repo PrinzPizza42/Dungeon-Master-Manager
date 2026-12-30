@@ -68,6 +68,7 @@ fun ItemEditorDialog(
     var weightText by remember { mutableStateOf(initialItem?.weightLb?.toString().orEmpty()) }
     var tagsText by remember { mutableStateOf(initialItem?.tags?.joinToString(", ").orEmpty()) }
     var description by remember { mutableStateOf(initialItem?.description.orEmpty()) }
+    var hiddenEffectDescription by remember { mutableStateOf(initialItem?.hiddenEffectDescription.orEmpty()) }
     var dmNotes by remember { mutableStateOf(initialItem?.dmNotes.orEmpty()) }
     var source by remember { mutableStateOf(initialItem?.source.orEmpty()) }
     var imageFilePath by remember { mutableStateOf(initialItem?.imageFilePath) }
@@ -92,6 +93,12 @@ fun ItemEditorDialog(
     var magicAcText by remember { mutableStateOf(initialItem?.armorStats?.magicAcBonus?.takeIf { it != 0 }?.toString().orEmpty()) }
     var minStrText by remember { mutableStateOf(initialItem?.armorStats?.minStrength?.toString().orEmpty()) }
     var stealthDisadv by remember { mutableStateOf(initialItem?.armorStats?.stealthDisadvantage ?: false) }
+
+    // Modular Consumable Effect block (potions, scrolls, elixirs)
+    var hasConsumableEffect by remember {
+        mutableStateOf(initialItem?.consumableEffect?.isEmpty() == false || (isNew && category == ItemCategory.CONSUMABLE))
+    }
+    var consumableEffect by remember { mutableStateOf(initialItem?.consumableEffect ?: DamageProfile.Empty) }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = GrimoireColors.ParchmentLight,
@@ -198,6 +205,9 @@ fun ItemEditorDialog(
                                             if (catDef.defaultHasArmorStats && !hasArmorStats) {
                                                 hasArmorStats = true
                                                 if (catEnum == ItemCategory.SHIELD) isAcBonus = true
+                                            }
+                                            if (catEnum == ItemCategory.CONSUMABLE && !hasConsumableEffect) {
+                                                hasConsumableEffect = true
                                             }
                                             catMenu = false
                                         },
@@ -588,13 +598,50 @@ fun ItemEditorDialog(
 
                     GrimoireDivider()
 
+                    // Modular Consumable Effect block
+                    ItemCheckbox(its.consumableEffect, hasConsumableEffect) { hasConsumableEffect = it }
+                    if (hasConsumableEffect) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(GrimoireColors.SurfaceCard, RoundedCornerShape(6.dp))
+                                .border(1.dp, GrimoireColors.BorderBronze, RoundedCornerShape(6.dp))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(its.consumableEffect, color = LocalCampaignAccent.current.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            DamageProfileEditor(
+                                profile = consumableEffect,
+                                onProfileChange = { consumableEffect = it },
+                                showScaling = false,
+                            )
+                        }
+                    }
+
+                    GrimoireDivider()
+
                     OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
                         label = { Text(its.description) },
+                        placeholder = { Text(its.descriptionAppearanceHint, color = GrimoireColors.ParchmentDim, fontSize = 12.sp) },
                         minLines = 3,
                         maxLines = 8,
                         colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    OutlinedTextField(
+                        value = hiddenEffectDescription,
+                        onValueChange = { hiddenEffectDescription = it },
+                        label = { Text("🧪 ${its.hiddenEffectDescription}") },
+                        placeholder = { Text(its.hiddenEffectDescriptionHint, color = GrimoireColors.ParchmentDim, fontSize = 12.sp) },
+                        minLines = 2,
+                        maxLines = 6,
+                        colors = fieldColors.copy(
+                            unfocusedIndicatorColor = LocalCampaignAccent.current.primary.copy(alpha = 0.5f),
+                            focusedIndicatorColor = LocalCampaignAccent.current.primary,
+                        ),
                         modifier = Modifier.fillMaxWidth(),
                     )
 
@@ -687,6 +734,8 @@ fun ItemEditorDialog(
                                 rarityId = initialItem?.rarityId ?: rarity.name,
                                 systemPack = initialItem?.systemPack ?: "dnd5e",
                                 imageFilePath = imageFilePath,
+                                consumableEffect = if (hasConsumableEffect && !consumableEffect.isEmpty()) consumableEffect.normalize() else null,
+                                hiddenEffectDescription = hiddenEffectDescription.trim().ifBlank { null },
                             )
                             onSave(record, saveToGlobal)
                         },

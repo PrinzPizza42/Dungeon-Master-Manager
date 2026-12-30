@@ -144,4 +144,51 @@ class ItemDataTest {
         assertEquals(0, db.itemQueries.selectAll().executeAsList().size)
         driver.close()
     }
+
+    @Test
+    fun persistsConsumableEffectAndHiddenEffectDescriptionAndMigratesOldDb() {
+        val oldDbFile = File(tempFolder.root, "legacy_no_consumable.db")
+        val rawDriver = JdbcSqliteDriver("jdbc:sqlite:${oldDbFile.absolutePath}")
+        rawDriver.execute(
+            null,
+            """
+            CREATE TABLE Item (
+                id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'GEAR',
+                subCategory TEXT, rarity TEXT NOT NULL DEFAULT 'COMMON',
+                isMagical INTEGER NOT NULL DEFAULT 0, requiresAttunement INTEGER NOT NULL DEFAULT 0,
+                attunementRequirement TEXT, costAmount INTEGER, costCurrency TEXT,
+                weightLb REAL, tagsJson TEXT NOT NULL DEFAULT '[]',
+                weaponStatsJson TEXT, armorStatsJson TEXT, description TEXT NOT NULL DEFAULT '',
+                dmNotes TEXT, source TEXT, isFavorite INTEGER NOT NULL DEFAULT 0, lastViewedAt INTEGER NOT NULL DEFAULT 0,
+                costJson TEXT, systemPack TEXT NOT NULL DEFAULT 'dnd5e', imageFilePath TEXT
+            );
+            """.trimIndent(),
+            0,
+        )
+        rawDriver.execute(null, "INSERT INTO Item(id, name, category) VALUES ('old-pot', 'Alter Trank', 'CONSUMABLE');", 0)
+        rawDriver.close()
+
+        val projDir = tempFolder.newFolder("consumable-proj")
+        oldDbFile.copyTo(File(projDir, ".entities.db"), overwrite = true)
+        val db = DatabaseHelper.getProjectDatabase(projDir.absolutePath)
+        try {
+            val oldLoaded = db.itemQueries.selectById("old-pot").executeAsOne().toRecord()
+            assertNull(oldLoaded.consumableEffect)
+            assertNull(oldLoaded.hiddenEffectDescription)
+
+            val potion = DefaultItems.examples.first { it.id == "seed-item-healing-potion" }
+            db.insertItemRecord(potion)
+            val loaded = db.itemQueries.selectById(potion.id).executeAsOne().toRecord()
+            assertEquals(potion, loaded)
+            assertNull(loaded.weaponStats)
+            assertNotNull(loaded.consumableEffect)
+            assertEquals("Trinkt man sie als Aktion, heilt man 2W4 + 2 Trefferpunkte.", loaded.hiddenEffectDescription)
+
+            val updated = loaded.copy(hiddenEffectDescription = "Heilt 4W4 + 4 TP.")
+            db.updateItemRecord(updated)
+            assertEquals("Heilt 4W4 + 4 TP.", db.itemQueries.selectById(potion.id).executeAsOne().toRecord().hiddenEffectDescription)
+        } finally {
+            DatabaseHelper.closeProjectDatabase(projDir.absolutePath)
+        }
+    }
 }

@@ -151,6 +151,7 @@ class CompendiumExportTest {
         val potion = DefaultItems.examples.first { it.name == "Heiltrank" }.copy(
             cost = ItemCost(50, ItemCurrency.GP),
             description = "Heilt 2W4+2 Trefferpunkte.",
+            hiddenEffectDescription = null,
             dmNotes = "Secret DM note",
         )
         val sword = DefaultItems.examples.first { it.name.contains("Flammenzunge") }.copy(
@@ -205,5 +206,60 @@ class CompendiumExportTest {
         assertEquals("false", swordObj["effectHidden"].toString())
         assertEquals("true", potionObj["effectHidden"].toString())
         assertFalse(mixedJson.contains("ShouldNotApplyToMultiple"))
+    }
+
+    @Test
+    fun preservesObservableDescriptionAndPromotesLegacyHealingWeaponStats() {
+        val separatedPotion = ItemRecord(
+            id = "pot-sep",
+            name = "Heiltrank",
+            category = ItemCategory.CONSUMABLE,
+            cost = ItemCost(50, ItemCurrency.GP),
+            consumableEffect = DamageProfile(listOf(DamageComponent(listOf(DiceTerm(2, 4)), 2, DamageType.HEALING))),
+            description = "Rote Phiole",
+            hiddenEffectDescription = "Heilt 2W4+2 TP",
+        )
+        val sepCard = separatedPotion.toExportableCard(useGerman = true, hidePotionEffects = true)
+        assertTrue(sepCard.bodySections.any { it.second.contains("Rote Phiole") })
+        assertFalse(sepCard.bodySections.any { it.second.contains("Heilt 2W4+2 TP") })
+        assertFalse(sepCard.stats.any { it.second.contains("2W4") })
+        assertTrue(sepCard.bodySections.any { it.second.contains("Unbekannter Effekt") })
+
+        val sepJson = exportItemsToJson(listOf(separatedPotion), ItemJsonExportOptions(hidePrices = true, hidePotionEffects = true))
+        val sepObj = (Json.parseToJsonElement(sepJson) as kotlinx.serialization.json.JsonArray)[0] as kotlinx.serialization.json.JsonObject
+        assertEquals("\"Rote Phiole\"", sepObj["description"].toString())
+        assertEquals("\"Heilt 2W4+2 TP\"", sepObj["hiddenEffectDescription"].toString())
+        assertTrue(sepObj.containsKey("consumableEffect"))
+        assertFalse(sepObj.containsKey("weaponStats"))
+        assertEquals("true", sepObj["effectHidden"].toString())
+
+        val legacyPotion = ItemRecord(
+            id = "pot-leg",
+            name = "Alter Heiltrank",
+            category = ItemCategory.CONSUMABLE,
+            weaponStats = WeaponStats(
+                damage = DamageProfile(listOf(DamageComponent(listOf(DiceTerm(2, 4)), 2, DamageType.HEALING))),
+            ),
+            description = "Heilt 2W4+2 TP",
+        )
+        val legJson = exportItemsToJson(listOf(legacyPotion), ItemJsonExportOptions(hidePotionEffects = true))
+        val legObj = (Json.parseToJsonElement(legJson) as kotlinx.serialization.json.JsonArray)[0] as kotlinx.serialization.json.JsonObject
+        assertTrue(legObj.containsKey("consumableEffect"))
+        assertFalse(legObj.containsKey("weaponStats"))
+
+        val alchemistFire = ItemRecord(
+            id = "alch-fire",
+            name = "Alchemistenfeuer",
+            category = ItemCategory.CONSUMABLE,
+            weaponStats = WeaponStats(
+                damage = DamageProfile(listOf(DamageComponent(listOf(DiceTerm(1, 4)), 0, DamageType.FIRE))),
+                normalRangeMeters = 6,
+            ),
+            description = "Brennt weiter.",
+        )
+        val fireJson = exportItemsToJson(listOf(alchemistFire), ItemJsonExportOptions(hidePotionEffects = false))
+        val fireObj = (Json.parseToJsonElement(fireJson) as kotlinx.serialization.json.JsonArray)[0] as kotlinx.serialization.json.JsonObject
+        assertTrue(fireObj.containsKey("weaponStats"))
+        assertFalse(fireObj.containsKey("consumableEffect"))
     }
 }

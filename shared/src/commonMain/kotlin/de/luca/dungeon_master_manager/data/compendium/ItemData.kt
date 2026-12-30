@@ -193,6 +193,8 @@ data class ItemRecord(
     val rarityId: String = rarity.name,
     val systemPack: String = "dnd5e",
     val imageFilePath: String? = null,
+    val consumableEffect: DamageProfile? = null,
+    val hiddenEffectDescription: String? = null,
 )
 
 data class ItemEntry(
@@ -247,6 +249,20 @@ internal fun decodeItemCost(raw: String?): ItemCost? {
     }
 }
 
+internal fun encodeConsumableEffect(profile: DamageProfile?): String? =
+    profile?.takeIf { !it.isEmpty() }?.let { itemJson.encodeToString(it) }
+
+internal fun decodeConsumableEffect(raw: String?): DamageProfile? {
+    if (raw.isNullOrBlank()) return null
+    return try {
+        itemJson.decodeFromString<DamageProfile>(raw).takeIf { !it.isEmpty() }
+    } catch (_: SerializationException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}
+
 fun Item.toRecord(): ItemRecord = ItemRecord(
     id = id,
     name = name,
@@ -272,6 +288,8 @@ fun Item.toRecord(): ItemRecord = ItemRecord(
     rarityId = rarity,
     systemPack = systemPack,
     imageFilePath = imageFilePath,
+    consumableEffect = decodeConsumableEffect(consumableEffectJson),
+    hiddenEffectDescription = hiddenEffectDescription,
 )
 
 fun AppDatabase.insertItemRecord(record: ItemRecord) {
@@ -299,6 +317,8 @@ fun AppDatabase.insertItemRecord(record: ItemRecord) {
         costJson = encodeItemCost(record.cost),
         systemPack = record.systemPack.ifBlank { "dnd5e" },
         imageFilePath = record.imageFilePath,
+        consumableEffectJson = encodeConsumableEffect(record.consumableEffect),
+        hiddenEffectDescription = record.hiddenEffectDescription?.trim()?.ifBlank { null },
     )
 }
 
@@ -324,6 +344,8 @@ fun AppDatabase.updateItemRecord(record: ItemRecord) {
         costJson = encodeItemCost(record.cost),
         systemPack = record.systemPack.ifBlank { "dnd5e" },
         imageFilePath = record.imageFilePath,
+        consumableEffectJson = encodeConsumableEffect(record.consumableEffect),
+        hiddenEffectDescription = record.hiddenEffectDescription?.trim()?.ifBlank { null },
         id = record.id,
     )
 }

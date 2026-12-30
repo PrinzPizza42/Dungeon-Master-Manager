@@ -93,7 +93,9 @@ object DatabaseHelper {
                 isFavorite INTEGER NOT NULL DEFAULT 0,
                 lastViewedAt INTEGER NOT NULL DEFAULT 0,
                 systemPack TEXT NOT NULL DEFAULT 'dnd5e',
-                imageFilePath TEXT
+                imageFilePath TEXT,
+                consumableEffectJson TEXT,
+                hiddenEffectDescription TEXT
             );
             """.trimIndent(),
             0,
@@ -139,7 +141,9 @@ object DatabaseHelper {
                 lastViewedAt INTEGER NOT NULL DEFAULT 0,
                 costJson TEXT,
                 systemPack TEXT NOT NULL DEFAULT 'dnd5e',
-                imageFilePath TEXT
+                imageFilePath TEXT,
+                consumableEffectJson TEXT,
+                hiddenEffectDescription TEXT
             );
             """.trimIndent(),
             0,
@@ -150,6 +154,8 @@ object DatabaseHelper {
             "costJson" to "TEXT",
             "systemPack" to "TEXT NOT NULL DEFAULT 'dnd5e'",
             "imageFilePath" to "TEXT",
+            "consumableEffectJson" to "TEXT",
+            "hiddenEffectDescription" to "TEXT",
         )) {
             try {
                 driver.executeQuery(null, "SELECT $column FROM Item LIMIT 1;", { QueryResult.Unit }, 0)

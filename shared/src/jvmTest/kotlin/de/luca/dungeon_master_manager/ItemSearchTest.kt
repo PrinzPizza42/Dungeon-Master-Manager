@@ -90,4 +90,13 @@ class ItemSearchTest {
         assertTrue(decoded.savedSpellPresets.isEmpty())
         assertTrue(decoded.savedItemPresets.isEmpty())
     }
+
+    @Test
+    fun findsConsumableByConsumableEffectDamageTypeAndHiddenEffectDescription() {
+        val healing = filterAndRankItems(entries, ItemFilterState(damageTypes = setOf("HEALING")))
+        assertTrue(healing.any { it.item.id == "seed-item-healing-potion" })
+
+        val byHidden = filterAndRankItems(entries, ItemFilterState(query = "Trefferpunkte"))
+        assertTrue(byHidden.any { it.item.id == "seed-item-healing-potion" })
+    }
 }

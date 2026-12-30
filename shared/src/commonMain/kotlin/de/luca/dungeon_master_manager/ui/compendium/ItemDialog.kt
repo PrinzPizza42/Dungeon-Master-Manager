@@ -1630,8 +1630,36 @@ fun ItemDetailCard(
             }
         }
 
+        item.consumableEffect?.takeIf { !it.isEmpty() }?.let { effect ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(GrimoireColors.SurfaceLow, RoundedCornerShape(6.dp))
+                    .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(6.dp))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(its.consumableEffect, color = LocalCampaignAccent.current.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                DamagePills(effect, enableRoller = true)
+            }
+        }
+
         if (item.description.isNotBlank()) {
             Text(item.description, color = GrimoireColors.ParchmentLight, fontSize = 13.5.sp, lineHeight = 20.sp)
+        }
+
+        if (!item.hiddenEffectDescription.isNullOrBlank()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(GrimoireColors.SurfaceLow, RoundedCornerShape(6.dp))
+                    .border(1.dp, LocalCampaignAccent.current.primary.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text("🧪 ${its.hiddenEffectDescription}", color = LocalCampaignAccent.current.bright, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(item.hiddenEffectDescription, color = GrimoireColors.ParchmentLight, fontSize = 13.sp, lineHeight = 19.sp)
+            }
         }
 
         if (!item.dmNotes.isNullOrBlank()) {

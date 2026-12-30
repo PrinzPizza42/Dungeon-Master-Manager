@@ -214,7 +214,18 @@ data class ItemJsonExportOptions(
 )
 
 fun isPotionOrConsumable(item: ItemRecord): Boolean =
-    item.category == ItemCategory.CONSUMABLE
+    item.category == ItemCategory.CONSUMABLE ||
+        item.categoryId.equals("CONSUMABLE", ignoreCase = true) ||
+        (item.consumableEffect != null && !item.consumableEffect.isEmpty())
+
+fun isLegacyConsumableWeaponWorkaround(item: ItemRecord): Boolean {
+    if (!isPotionOrConsumable(item)) return false
+    if (item.consumableEffect != null && !item.consumableEffect.isEmpty()) return false
+    val ws = item.weaponStats ?: return false
+    if (ws.damage.isEmpty()) return false
+    if (ws.attackBonus != 0 || ws.versatileDamage != null || ws.properties.isNotEmpty()) return false
+    return ws.damage.components.all { it.type == DamageType.HEALING || it.type == DamageType.TEMP_HP }
+}
 
 /**
  * Converts an [ItemRecord] into an [ExportableCard].
@@ -254,9 +265,13 @@ fun ItemRecord.toExportableCard(
         }
         val basicSections = buildList {
             if (maskPotion) {
+                if (!hiddenEffectDescription.isNullOrBlank() && description.isNotBlank()) {
+                    add(null to description)
+                }
                 add(null to unknownEffectText)
-            } else if (description.isNotBlank()) {
-                add(null to description)
+            } else {
+                if (description.isNotBlank()) add(null to description)
+                if (!hiddenEffectDescription.isNullOrBlank()) add(null to hiddenEffectDescription)
             }
         }
         return ExportableCard(
@@ -302,6 +317,10 @@ fun ItemRecord.toExportableCard(
             }
         }
         if (!maskPotion) {
+            consumableEffect?.takeIf { !it.isEmpty() }?.let { eff ->
+                val effStr = DamageParser.format(eff, dieLetter, damageTypeLabel, scalingLabel)
+                add((if (useGerman) "Verbrauchseffekt" else "Consumable Effect") to effStr)
+            }
             weaponStats?.let { weapon ->
                 if (!weapon.damage.isEmpty()) {
                     val dmgStr = DamageParser.format(weapon.damage, dieLetter, damageTypeLabel, scalingLabel)
@@ -326,9 +345,13 @@ fun ItemRecord.toExportableCard(
 
     val sections = buildList {
         if (maskPotion) {
+            if (!hiddenEffectDescription.isNullOrBlank() && description.isNotBlank()) {
+                add(null to description)
+            }
             add(null to unknownEffectText)
-        } else if (description.isNotBlank()) {
-            add(null to description)
+        } else {
+            if (description.isNotBlank()) add(null to description)
+            if (!hiddenEffectDescription.isNullOrBlank()) add(null to hiddenEffectDescription)
         }
         if (includeDmNotes && !dmNotes.isNullOrBlank()) {
             add((if (useGerman) "SL-Notizen (geheim)" else "DM Notes (secret)") to dmNotes)
@@ -365,13 +388,23 @@ fun exportItemsToJson(items: List<ItemRecord>, options: ItemJsonExportOptions): 
         items.map { item ->
             val sanitized = if (options.includeDmNotes) item else item.copy(dmNotes = null)
             val baseObj = exportJson.encodeToJsonElement(sanitized).jsonObject.toMutableMap()
+            if (isLegacyConsumableWeaponWorkaround(item)) {
+                val promoted = item.weaponStats!!.damage
+                baseObj["consumableEffect"] = exportJson.encodeToJsonElement(promoted)
+                baseObj.remove("weaponStats")
+            }
             val priceRevealed = !(options.hidePrices && item.cost != null)
             val effectHidden = options.hidePotionEffects && isPotionOrConsumable(item)
             baseObj["priceRevealed"] = JsonPrimitive(priceRevealed)
             baseObj["effectHidden"] = JsonPrimitive(effectHidden)
-            if (effectHidden && item.description.isNotBlank()) {
-                baseObj["hiddenEffectDescription"] = JsonPrimitive(item.description)
-                baseObj["description"] = JsonPrimitive("")
+            if (effectHidden) {
+                if (!item.hiddenEffectDescription.isNullOrBlank()) {
+                    // Preserve observable appearance in description when effect text is already separated
+                    baseObj["hiddenEffectDescription"] = JsonPrimitive(item.hiddenEffectDescription)
+                } else if (item.description.isNotBlank()) {
+                    baseObj["hiddenEffectDescription"] = JsonPrimitive(item.description)
+                    baseObj["description"] = JsonPrimitive("")
+                }
             }
             baseObj["isUnidentified"] = JsonPrimitive(options.unidentifiedMode)
             val coverName = if (options.unidentifiedMode && items.size == 1) {
