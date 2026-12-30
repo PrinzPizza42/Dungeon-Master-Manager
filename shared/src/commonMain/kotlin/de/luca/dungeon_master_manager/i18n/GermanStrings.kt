@@ -994,6 +994,10 @@ object GermanStrings : Strings {
         override val noClipboardImage = "Kein Bild in der Zwischenablage gefunden."
         override val includeImages = "Bilder einbetten"
         override val unidentifiedMode = "Unidentifiziert-Modus (Magie verbergen)"
+        override val hidePrices = "Preise verbergen"
+        override val hidePotionEffects = "Trank-Effekte verbergen"
+        override val unidentifiedCoverName = "Tarnname (optional)"
+        override val unidentifiedCoverNameHint = "z. B. Rote Phiole"
         override val hasImageOnly = "Mit Bild"
     }
 

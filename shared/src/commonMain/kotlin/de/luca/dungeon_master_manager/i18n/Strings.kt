@@ -975,6 +975,10 @@ interface CompendiumStrings {
     val noClipboardImage: String
     val includeImages: String
     val unidentifiedMode: String
+    val hidePrices: String
+    val hidePotionEffects: String
+    val unidentifiedCoverName: String
+    val unidentifiedCoverNameHint: String
     val hasImageOnly: String
 }
 

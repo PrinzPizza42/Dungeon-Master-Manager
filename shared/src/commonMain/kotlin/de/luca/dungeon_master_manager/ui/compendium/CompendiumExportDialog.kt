@@ -50,6 +50,7 @@ fun CompendiumExportDialog(
     extraHeaderContent: @Composable (() -> Unit)? = null,
     includeSource: Boolean = false,
     onIncludeSourceChange: ((Boolean) -> Unit)? = null,
+    jsonCacheKey: Any? = null,
     fileSaver: ((title: String, defaultFileName: String) -> File?)? = null,
 ) {
     val cs = strings.compendium
@@ -64,7 +65,7 @@ fun CompendiumExportDialog(
     var isSaving by remember { mutableStateOf(false) }
 
     val formattedText = remember(cards, textFormat) { formatCardsAsText(cards, textFormat) }
-    val jsonPreview = remember(cards, jsonProvider) { jsonProvider() }
+    val jsonPreview = remember(cards, jsonCacheKey) { jsonProvider() }
 
     fun pickSaveFile(title: String, extension: String): File? {
         val defaultName = "${suggestedFileBaseName.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "export" }}.$extension"

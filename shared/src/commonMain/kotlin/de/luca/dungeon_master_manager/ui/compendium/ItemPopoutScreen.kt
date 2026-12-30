@@ -26,6 +26,7 @@ import de.luca.dungeon_master_manager.ui.components.GrimoireTitleBar
 import de.luca.dungeon_master_manager.ui.components.rememberItemViewModel
 import de.luca.dungeon_master_manager.ui.theme.GrimoireColors
 import de.luca.dungeon_master_manager.ui.theme.GrimoireTheme
+import de.luca.dungeon_master_manager.ui.theme.LocalCampaignAccent
 import java.awt.Window
 
 @Composable
@@ -123,15 +124,25 @@ fun ItemPopoutScreen(
 
                 if (showExportDialog) {
                     var includeDmNotes by remember { mutableStateOf(false) }
+                    var hidePrices by remember { mutableStateOf(true) }
+                    var hidePotionEffects by remember { mutableStateOf(true) }
+                    var unidentifiedMode by remember { mutableStateOf(false) }
+                    var unidentifiedCoverName by remember { mutableStateOf("") }
                     val dmgStrings = strings.damage
+                    val cs = strings.compendium
                     var includeSource by remember { mutableStateOf(false) }
                     val its = strings.items
                     val isGerman = strings.locale.language == "de"
-                    val card = remember(entry, includeDmNotes, includeSource, I18n.language) {
+                    val coverOverride = if (unidentifiedMode) unidentifiedCoverName else null
+                    val card = remember(entry, includeDmNotes, includeSource, hidePrices, hidePotionEffects, unidentifiedMode, unidentifiedCoverName, I18n.language) {
                         entry.item.toExportableCard(
                             useGerman = isGerman,
                             includeDmNotes = includeDmNotes,
                             includeSource = includeSource,
+                            unidentifiedMode = unidentifiedMode,
+                            hidePrice = hidePrices,
+                            hidePotionEffects = hidePotionEffects,
+                            unidentifiedNameOverride = coverOverride,
                             dieLetter = dmgStrings.dieLetter,
                             damageTypeLabel = { type, custom -> custom ?: dmgStrings.typeName(type) },
                             scalingLabel = { scaling -> dmgStrings.scalingName(scaling) },
@@ -140,14 +151,88 @@ fun ItemPopoutScreen(
                             currencyLabel = { c -> its.currencyName(c) },
                         )
                     }
+                    val jsonOptions = ItemJsonExportOptions(
+                        includeDmNotes = includeDmNotes,
+                        hidePrices = hidePrices,
+                        hidePotionEffects = hidePotionEffects,
+                        unidentifiedMode = unidentifiedMode,
+                        unidentifiedNameOverride = coverOverride,
+                    )
                     CompendiumExportDialog(
                         cards = listOf(card),
                         suggestedFileBaseName = entry.item.name,
-                        jsonProvider = { exportItemsToJson(listOf(entry.item), includeDmNotes = includeDmNotes) },
+                        jsonProvider = { exportItemsToJson(listOf(entry.item), options = jsonOptions) },
+                        jsonCacheKey = jsonOptions,
                         onDismiss = { showExportDialog = false },
                         includeSource = includeSource,
                         onIncludeSourceChange = { includeSource = it },
                         extraHeaderContent = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { hidePrices = !hidePrices }
+                                    .padding(vertical = 2.dp, horizontal = 4.dp),
+                            ) {
+                                Checkbox(
+                                    checked = hidePrices,
+                                    onCheckedChange = { hidePrices = it },
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = LocalCampaignAccent.current.primary,
+                                        uncheckedColor = GrimoireColors.BorderBronze,
+                                        checkmarkColor = GrimoireColors.Background,
+                                    ),
+                                )
+                                Text(
+                                    text = cs.hidePrices,
+                                    color = if (hidePrices) LocalCampaignAccent.current.bright else GrimoireColors.ParchmentMuted,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { hidePotionEffects = !hidePotionEffects }
+                                    .padding(vertical = 2.dp, horizontal = 4.dp),
+                            ) {
+                                Checkbox(
+                                    checked = hidePotionEffects,
+                                    onCheckedChange = { hidePotionEffects = it },
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = LocalCampaignAccent.current.primary,
+                                        uncheckedColor = GrimoireColors.BorderBronze,
+                                        checkmarkColor = GrimoireColors.Background,
+                                    ),
+                                )
+                                Text(
+                                    text = cs.hidePotionEffects,
+                                    color = if (hidePotionEffects) LocalCampaignAccent.current.bright else GrimoireColors.ParchmentMuted,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { unidentifiedMode = !unidentifiedMode }
+                                    .padding(vertical = 2.dp, horizontal = 4.dp),
+                            ) {
+                                Checkbox(
+                                    checked = unidentifiedMode,
+                                    onCheckedChange = { unidentifiedMode = it },
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = LocalCampaignAccent.current.primary,
+                                        uncheckedColor = GrimoireColors.BorderBronze,
+                                        checkmarkColor = GrimoireColors.Background,
+                                    ),
+                                )
+                                Text(
+                                    text = cs.unidentifiedMode,
+                                    color = if (unidentifiedMode) LocalCampaignAccent.current.bright else GrimoireColors.ParchmentMuted,
+                                    fontSize = 12.sp,
+                                )
+                            }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
@@ -168,6 +253,16 @@ fun ItemPopoutScreen(
                                     text = its.includeDmNotes,
                                     color = if (includeDmNotes) GrimoireColors.OnErrorContainer else GrimoireColors.ParchmentMuted,
                                     fontSize = 12.sp,
+                                )
+                            }
+                            if (unidentifiedMode) {
+                                OutlinedTextField(
+                                    value = unidentifiedCoverName,
+                                    onValueChange = { unidentifiedCoverName = it },
+                                    label = { Text(cs.unidentifiedCoverName, fontSize = 11.sp) },
+                                    placeholder = { Text(cs.unidentifiedCoverNameHint, fontSize = 11.sp) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                                 )
                             }
                         },

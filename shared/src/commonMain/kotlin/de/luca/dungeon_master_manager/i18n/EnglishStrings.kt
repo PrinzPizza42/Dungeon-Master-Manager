@@ -982,6 +982,10 @@ object EnglishStrings : Strings {
         override val noClipboardImage = "No image found in clipboard."
         override val includeImages = "Include images"
         override val unidentifiedMode = "Unidentified mode (hide magic properties)"
+        override val hidePrices = "Hide prices"
+        override val hidePotionEffects = "Hide potion effects"
+        override val unidentifiedCoverName = "Cover name (optional)"
+        override val unidentifiedCoverNameHint = "e.g. Red Vial"
         override val hasImageOnly = "Has image"
     }
 

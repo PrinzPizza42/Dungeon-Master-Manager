@@ -145,4 +145,65 @@ class CompendiumExportTest {
             assertTrue(text.contains("DMG"))
         }
     }
+
+    @Test
+    fun itemExportSupportsHidingPricesPotionEffectsAndUnidentifiedCoverName() {
+        val potion = DefaultItems.examples.first { it.name == "Heiltrank" }.copy(
+            cost = ItemCost(50, ItemCurrency.GP),
+            description = "Heilt 2W4+2 Trefferpunkte.",
+            dmNotes = "Secret DM note",
+        )
+        val sword = DefaultItems.examples.first { it.name.contains("Flammenzunge") }.copy(
+            cost = ItemCost(2500, ItemCurrency.GP),
+        )
+
+        // Card hides price and potion effect without affecting weapon description
+        val potionCard = potion.toExportableCard(useGerman = true, hidePrice = true, hidePotionEffects = true)
+        assertFalse(potionCard.stats.any { it.first == "Kosten" })
+        assertFalse(potionCard.bodySections.any { it.second.contains("2W4+2") })
+        assertTrue(potionCard.bodySections.any { it.second.contains("Unbekannter Effekt") })
+
+        val swordCard = sword.toExportableCard(useGerman = true, hidePrice = true, hidePotionEffects = true)
+        assertFalse(swordCard.stats.any { it.first == "Kosten" })
+        assertTrue(swordCard.bodySections.any { it.second.isNotBlank() && !it.second.contains("Unbekannter Effekt") })
+
+        // Single-item JSON export with cover name emits Player-Manager-compatible flags
+        val singleJson = exportItemsToJson(
+            listOf(potion),
+            ItemJsonExportOptions(
+                includeDmNotes = false,
+                hidePrices = true,
+                hidePotionEffects = true,
+                unidentifiedMode = true,
+                unidentifiedNameOverride = "Rote Phiole",
+            ),
+        )
+        val singleArr = Json.parseToJsonElement(singleJson) as kotlinx.serialization.json.JsonArray
+        val obj = singleArr[0] as kotlinx.serialization.json.JsonObject
+        assertEquals("false", obj["priceRevealed"].toString())
+        assertEquals("true", obj["effectHidden"].toString())
+        assertEquals("\"Heilt 2W4+2 Trefferpunkte.\"", obj["hiddenEffectDescription"].toString())
+        assertEquals("\"\"", obj["description"].toString())
+        assertEquals("true", obj["isUnidentified"].toString())
+        assertEquals("\"Rote Phiole\"", obj["unidentifiedName"].toString())
+        assertFalse(singleJson.contains("Secret DM note"))
+
+        // Multi-item mixed export only sets effectHidden=true on CONSUMABLE items and skips single-item cover override
+        val mixedJson = exportItemsToJson(
+            listOf(sword, potion),
+            ItemJsonExportOptions(
+                includeDmNotes = false,
+                hidePrices = true,
+                hidePotionEffects = true,
+                unidentifiedMode = true,
+                unidentifiedNameOverride = "ShouldNotApplyToMultiple",
+            ),
+        )
+        val mixedArr = Json.parseToJsonElement(mixedJson) as kotlinx.serialization.json.JsonArray
+        val swordObj = mixedArr[0] as kotlinx.serialization.json.JsonObject
+        val potionObj = mixedArr[1] as kotlinx.serialization.json.JsonObject
+        assertEquals("false", swordObj["effectHidden"].toString())
+        assertEquals("true", potionObj["effectHidden"].toString())
+        assertFalse(mixedJson.contains("ShouldNotApplyToMultiple"))
+    }
 }

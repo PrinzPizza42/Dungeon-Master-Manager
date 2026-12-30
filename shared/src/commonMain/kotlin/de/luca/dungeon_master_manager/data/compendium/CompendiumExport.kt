@@ -3,6 +3,11 @@ package de.luca.dungeon_master_manager.data.compendium
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 
 enum class TextExportFormat {
     DISCORD,
@@ -200,6 +205,17 @@ private fun formatSingleMarkdown(card: ExportableCard): String = buildString {
 
 fun exportSpellsToJson(spells: List<SpellRecord>): String = exportJson.encodeToString(spells)
 
+data class ItemJsonExportOptions(
+    val includeDmNotes: Boolean = false,
+    val hidePrices: Boolean = true,
+    val hidePotionEffects: Boolean = true,
+    val unidentifiedMode: Boolean = false,
+    val unidentifiedNameOverride: String? = null,
+)
+
+fun isPotionOrConsumable(item: ItemRecord): Boolean =
+    item.category == ItemCategory.CONSUMABLE
+
 /**
  * Converts an [ItemRecord] into an [ExportableCard].
  * DM-only secret notes ([ItemRecord.dmNotes]) are excluded by default so curses and secrets
@@ -210,6 +226,9 @@ fun ItemRecord.toExportableCard(
     includeDmNotes: Boolean = false,
     includeSource: Boolean = false,
     unidentifiedMode: Boolean = false,
+    hidePrice: Boolean = false,
+    hidePotionEffects: Boolean = false,
+    unidentifiedNameOverride: String? = null,
     dieLetter: String = if (useGerman) "W" else "d",
     damageTypeLabel: (DamageType, String?) -> String = { type, custom -> custom ?: type.name.lowercase().replaceFirstChar { it.uppercase() } },
     scalingLabel: (AbilityScaling) -> String = { it.name },
@@ -217,7 +236,15 @@ fun ItemRecord.toExportableCard(
     rarityLabel: (ItemRarity) -> String = { it.name.lowercase().replaceFirstChar { it.uppercase() } },
     currencyLabel: (ItemCurrency) -> String = { it.name },
 ): ExportableCard {
+    val maskPotion = hidePotionEffects && isPotionOrConsumable(this)
+    val unknownEffectText = if (useGerman) {
+        "Unbekannter Effekt (nicht identifiziert)"
+    } else {
+        "Unknown effect (not identified)"
+    }
+
     if (unidentifiedMode) {
+        val displayTitle = unidentifiedNameOverride?.trim()?.takeIf { it.isNotBlank() } ?: name
         val baseSubtitle = subCategory?.takeIf { it.isNotBlank() } ?: categoryLabel(category)
         val basicStats = buildList {
             weightLb?.let {
@@ -226,10 +253,14 @@ fun ItemRecord.toExportableCard(
             }
         }
         val basicSections = buildList {
-            if (description.isNotBlank()) add(null to description)
+            if (maskPotion) {
+                add(null to unknownEffectText)
+            } else if (description.isNotBlank()) {
+                add(null to description)
+            }
         }
         return ExportableCard(
-            title = name,
+            title = displayTitle,
             subtitle = baseSubtitle,
             badges = emptyList(),
             stats = basicStats,
@@ -253,7 +284,9 @@ fun ItemRecord.toExportableCard(
     }
 
     val stats = buildList {
-        cost?.let { add((if (useGerman) "Kosten" else "Cost") to it.format(currencyLabel)) }
+        if (!hidePrice) {
+            cost?.let { add((if (useGerman) "Kosten" else "Cost") to it.format(currencyLabel)) }
+        }
         weightLb?.let {
             val formatted = if (it % 1.0 == 0.0) it.toInt().toString() else it.toString()
             add((if (useGerman) "Gewicht" else "Weight") to "$formatted lb")
@@ -268,29 +301,35 @@ fun ItemRecord.toExportableCard(
                 add((if (useGerman) "Heimlichkeit" else "Stealth") to (if (useGerman) "Nachteil" else "Disadvantage"))
             }
         }
-        weaponStats?.let { weapon ->
-            if (!weapon.damage.isEmpty()) {
-                val dmgStr = DamageParser.format(weapon.damage, dieLetter, damageTypeLabel, scalingLabel)
-                val atkSuffix = if (weapon.attackBonus != 0) {
-                    val sign = if (weapon.attackBonus > 0) "+" else ""
-                    " ($sign${weapon.attackBonus})"
-                } else ""
-                add((if (useGerman) "Schaden / Effekt" else "Damage / Effect") to "$dmgStr$atkSuffix")
-            }
-            weapon.versatileDamage?.takeIf { !it.isEmpty() }?.let { vd ->
-                add((if (useGerman) "Vielseitig" else "Versatile") to DamageParser.format(vd, dieLetter, damageTypeLabel, scalingLabel))
-            }
-            weapon.formatRange()?.let { rng ->
-                add((if (useGerman) "Reichweite" else "Range") to rng)
-            }
-            if (weapon.properties.isNotEmpty()) {
-                add((if (useGerman) "Eigenschaften" else "Properties") to weapon.properties.joinToString(", "))
+        if (!maskPotion) {
+            weaponStats?.let { weapon ->
+                if (!weapon.damage.isEmpty()) {
+                    val dmgStr = DamageParser.format(weapon.damage, dieLetter, damageTypeLabel, scalingLabel)
+                    val atkSuffix = if (weapon.attackBonus != 0) {
+                        val sign = if (weapon.attackBonus > 0) "+" else ""
+                        " ($sign${weapon.attackBonus})"
+                    } else ""
+                    add((if (useGerman) "Schaden / Effekt" else "Damage / Effect") to "$dmgStr$atkSuffix")
+                }
+                weapon.versatileDamage?.takeIf { !it.isEmpty() }?.let { vd ->
+                    add((if (useGerman) "Vielseitig" else "Versatile") to DamageParser.format(vd, dieLetter, damageTypeLabel, scalingLabel))
+                }
+                weapon.formatRange()?.let { rng ->
+                    add((if (useGerman) "Reichweite" else "Range") to rng)
+                }
+                if (weapon.properties.isNotEmpty()) {
+                    add((if (useGerman) "Eigenschaften" else "Properties") to weapon.properties.joinToString(", "))
+                }
             }
         }
     }
 
     val sections = buildList {
-        if (description.isNotBlank()) add(null to description)
+        if (maskPotion) {
+            add(null to unknownEffectText)
+        } else if (description.isNotBlank()) {
+            add(null to description)
+        }
         if (includeDmNotes && !dmNotes.isNullOrBlank()) {
             add((if (useGerman) "SL-Notizen (geheim)" else "DM Notes (secret)") to dmNotes)
         }
@@ -315,4 +354,36 @@ fun ItemRecord.toExportableCard(
 fun exportItemsToJson(items: List<ItemRecord>, includeDmNotes: Boolean = true): String {
     val sanitized = if (includeDmNotes) items else items.map { it.copy(dmNotes = null) }
     return exportJson.encodeToString(sanitized)
+}
+
+/**
+ * Player-Manager-compatible JSON export appending optional anti-spoiler visibility flags
+ * (`priceRevealed`, `effectHidden`, `hiddenEffectDescription`, `isUnidentified`, `unidentifiedName`).
+ */
+fun exportItemsToJson(items: List<ItemRecord>, options: ItemJsonExportOptions): String {
+    val array = JsonArray(
+        items.map { item ->
+            val sanitized = if (options.includeDmNotes) item else item.copy(dmNotes = null)
+            val baseObj = exportJson.encodeToJsonElement(sanitized).jsonObject.toMutableMap()
+            val priceRevealed = !(options.hidePrices && item.cost != null)
+            val effectHidden = options.hidePotionEffects && isPotionOrConsumable(item)
+            baseObj["priceRevealed"] = JsonPrimitive(priceRevealed)
+            baseObj["effectHidden"] = JsonPrimitive(effectHidden)
+            if (effectHidden && item.description.isNotBlank()) {
+                baseObj["hiddenEffectDescription"] = JsonPrimitive(item.description)
+                baseObj["description"] = JsonPrimitive("")
+            }
+            baseObj["isUnidentified"] = JsonPrimitive(options.unidentifiedMode)
+            val coverName = if (options.unidentifiedMode && items.size == 1) {
+                options.unidentifiedNameOverride?.trim().orEmpty()
+            } else {
+                ""
+            }
+            if (coverName.isNotBlank()) {
+                baseObj["unidentifiedName"] = JsonPrimitive(coverName)
+            }
+            JsonObject(baseObj)
+        },
+    )
+    return exportJson.encodeToString(array)
 }

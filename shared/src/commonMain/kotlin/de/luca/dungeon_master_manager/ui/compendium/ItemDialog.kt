@@ -1219,16 +1219,23 @@ fun ItemManagerDialog(
     exportEntries?.let { entriesToExport ->
         var includeDmNotes by remember { mutableStateOf(false) }
         var includeSource by remember { mutableStateOf(false) }
+        var hidePrices by remember { mutableStateOf(true) }
+        var hidePotionEffects by remember { mutableStateOf(true) }
         var unidentifiedMode by remember { mutableStateOf(false) }
+        var unidentifiedCoverName by remember { mutableStateOf("") }
         val dmgStrings = strings.damage
         val isGerman = strings.locale.language == "de"
-        val cards = remember(entriesToExport, includeDmNotes, includeSource, unidentifiedMode, I18n.language) {
+        val coverOverride = if (unidentifiedMode && entriesToExport.size == 1) unidentifiedCoverName else null
+        val cards = remember(entriesToExport, includeDmNotes, includeSource, hidePrices, hidePotionEffects, unidentifiedMode, unidentifiedCoverName, I18n.language) {
             entriesToExport.map {
                 it.item.toExportableCard(
                     useGerman = isGerman,
                     includeDmNotes = includeDmNotes,
                     includeSource = includeSource,
                     unidentifiedMode = unidentifiedMode,
+                    hidePrice = hidePrices,
+                    hidePotionEffects = hidePotionEffects,
+                    unidentifiedNameOverride = coverOverride,
                     dieLetter = dmgStrings.dieLetter,
                     damageTypeLabel = { type, custom -> custom ?: dmgStrings.typeName(type) },
                     scalingLabel = { scaling -> dmgStrings.scalingName(scaling) },
@@ -1241,14 +1248,66 @@ fun ItemManagerDialog(
                 }
             }
         }
+        val jsonOptions = ItemJsonExportOptions(
+            includeDmNotes = includeDmNotes,
+            hidePrices = hidePrices,
+            hidePotionEffects = hidePotionEffects,
+            unidentifiedMode = unidentifiedMode,
+            unidentifiedNameOverride = coverOverride,
+        )
         CompendiumExportDialog(
             cards = cards,
             suggestedFileBaseName = if (entriesToExport.size == 1) entriesToExport.first().item.name else "items",
-            jsonProvider = { exportItemsToJson(entriesToExport.map { it.item }, includeDmNotes = includeDmNotes) },
+            jsonProvider = { exportItemsToJson(entriesToExport.map { it.item }, options = jsonOptions) },
+            jsonCacheKey = jsonOptions,
             onDismiss = { exportEntries = null },
             includeSource = includeSource,
             onIncludeSourceChange = { includeSource = it },
             extraHeaderContent = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { hidePrices = !hidePrices }
+                        .padding(vertical = 2.dp, horizontal = 4.dp),
+                ) {
+                    Checkbox(
+                        checked = hidePrices,
+                        onCheckedChange = { hidePrices = it },
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = LocalCampaignAccent.current.primary,
+                            uncheckedColor = GrimoireColors.BorderBronze,
+                            checkmarkColor = GrimoireColors.Background,
+                        ),
+                    )
+                    Text(
+                        text = cs.hidePrices,
+                        color = if (hidePrices) LocalCampaignAccent.current.bright else GrimoireColors.ParchmentMuted,
+                        fontSize = 12.sp,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { hidePotionEffects = !hidePotionEffects }
+                        .padding(vertical = 2.dp, horizontal = 4.dp),
+                ) {
+                    Checkbox(
+                        checked = hidePotionEffects,
+                        onCheckedChange = { hidePotionEffects = it },
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = LocalCampaignAccent.current.primary,
+                            uncheckedColor = GrimoireColors.BorderBronze,
+                            checkmarkColor = GrimoireColors.Background,
+                        ),
+                    )
+                    Text(
+                        text = cs.hidePotionEffects,
+                        color = if (hidePotionEffects) LocalCampaignAccent.current.bright else GrimoireColors.ParchmentMuted,
+                        fontSize = 12.sp,
+                    )
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -1291,6 +1350,16 @@ fun ItemManagerDialog(
                         text = its.includeDmNotes,
                         color = if (includeDmNotes) GrimoireColors.OnErrorContainer else GrimoireColors.ParchmentMuted,
                         fontSize = 12.sp,
+                    )
+                }
+                if (unidentifiedMode && entriesToExport.size == 1) {
+                    OutlinedTextField(
+                        value = unidentifiedCoverName,
+                        onValueChange = { unidentifiedCoverName = it },
+                        label = { Text(cs.unidentifiedCoverName, fontSize = 11.sp) },
+                        placeholder = { Text(cs.unidentifiedCoverNameHint, fontSize = 11.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     )
                 }
             },
