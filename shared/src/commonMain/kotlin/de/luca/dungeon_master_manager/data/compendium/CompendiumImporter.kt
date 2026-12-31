@@ -2,6 +2,9 @@ package de.luca.dungeon_master_manager.data.compendium
 
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 import java.util.UUID
 
 enum class ImportConflictStrategy {
@@ -68,25 +71,46 @@ object CompendiumImporter {
     private fun isLikelyJson(trimmed: String): Boolean =
         trimmed.startsWith("[") || (trimmed.startsWith("{") && trimmed.contains('"'))
 
+    private fun decodeShareCodeToJson(trimmed: String): Result<String> = when {
+        EncryptedExchangeCodec.isEncryptedCode(trimmed) -> EncryptedExchangeCodec.decryptToJson(trimmed)
+        trimmed.startsWith(EncryptedExchangeCodec.LEGACY_PREFIX) -> EncryptedExchangeCodec.decodeLegacyDnd1ToJson(trimmed)
+        else -> Result.failure(IllegalArgumentException("Not a share code"))
+    }
+
     fun parseItems(raw: String, existingNames: Set<String>): ImportPreview<ItemRecord> {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return ImportPreview(emptyList(), emptySet(), emptyList())
 
         val existingNorm = existingNames.map(::normalizeForSearch).toSet()
-        if (isLikelyJson(trimmed)) {
+        val jsonCandidate = if (EncryptedExchangeCodec.isAnyShareCode(trimmed)) {
+            decodeShareCodeToJson(trimmed).getOrElse { err ->
+                return ImportPreview(
+                    emptyList(),
+                    emptySet(),
+                    listOf(ImportError(null, trimmed.take(120), err.message ?: "Invalid encrypted code")),
+                )
+            }
+        } else {
+            trimmed
+        }
+
+        if (isLikelyJson(jsonCandidate)) {
             return try {
-                val decoded = if (trimmed.startsWith("[")) {
-                    importJson.decodeFromString<List<ItemRecord>>(trimmed)
-                } else {
-                    listOf(importJson.decodeFromString<ItemRecord>(trimmed))
+                val root = importJson.parseToJsonElement(jsonCandidate)
+                val decoded = when {
+                    root is JsonArray -> importJson.decodeFromJsonElement<List<ItemRecord>>(root)
+                    root is JsonObject && root["items"] is JsonArray ->
+                        importJson.decodeFromJsonElement<List<ItemRecord>>(root["items"] as JsonArray)
+                    root is JsonObject -> listOf(importJson.decodeFromJsonElement<ItemRecord>(root))
+                    else -> emptyList()
                 }
                 val valid = decoded.map { it.copy(id = it.id.ifBlank { UUID.randomUUID().toString() }) }
                 val dupes = valid.map { it.name }.filter { normalizeForSearch(it) in existingNorm }.toSet()
                 ImportPreview(valid, dupes, emptyList())
             } catch (e: SerializationException) {
-                ImportPreview(emptyList(), emptySet(), listOf(ImportError(null, trimmed.take(120), e.message ?: "Invalid JSON")))
+                ImportPreview(emptyList(), emptySet(), listOf(ImportError(null, jsonCandidate.take(120), e.message ?: "Invalid JSON")))
             } catch (e: IllegalArgumentException) {
-                ImportPreview(emptyList(), emptySet(), listOf(ImportError(null, trimmed.take(120), e.message ?: "Invalid JSON")))
+                ImportPreview(emptyList(), emptySet(), listOf(ImportError(null, jsonCandidate.take(120), e.message ?: "Invalid JSON")))
             }
         }
 
@@ -350,20 +374,35 @@ object CompendiumImporter {
         if (trimmed.isEmpty()) return ImportPreview(emptyList(), emptySet(), emptyList())
 
         val existingNorm = existingNames.map(::normalizeForSearch).toSet()
-        if (isLikelyJson(trimmed)) {
+        val jsonCandidate = if (EncryptedExchangeCodec.isAnyShareCode(trimmed)) {
+            decodeShareCodeToJson(trimmed).getOrElse { err ->
+                return ImportPreview(
+                    emptyList(),
+                    emptySet(),
+                    listOf(ImportError(null, trimmed.take(120), err.message ?: "Invalid encrypted code")),
+                )
+            }
+        } else {
+            trimmed
+        }
+
+        if (isLikelyJson(jsonCandidate)) {
             return try {
-                val decoded = if (trimmed.startsWith("[")) {
-                    importJson.decodeFromString<List<SpellRecord>>(trimmed)
-                } else {
-                    listOf(importJson.decodeFromString<SpellRecord>(trimmed))
+                val root = importJson.parseToJsonElement(jsonCandidate)
+                val decoded = when {
+                    root is JsonArray -> importJson.decodeFromJsonElement<List<SpellRecord>>(root)
+                    root is JsonObject && root["spells"] is JsonArray ->
+                        importJson.decodeFromJsonElement<List<SpellRecord>>(root["spells"] as JsonArray)
+                    root is JsonObject -> listOf(importJson.decodeFromJsonElement<SpellRecord>(root))
+                    else -> emptyList()
                 }
                 val valid = decoded.map { it.copy(id = it.id.ifBlank { UUID.randomUUID().toString() }) }
                 val dupes = valid.map { it.name }.filter { normalizeForSearch(it) in existingNorm }.toSet()
                 ImportPreview(valid, dupes, emptyList())
             } catch (e: SerializationException) {
-                ImportPreview(emptyList(), emptySet(), listOf(ImportError(null, trimmed.take(120), e.message ?: "Invalid JSON")))
+                ImportPreview(emptyList(), emptySet(), listOf(ImportError(null, jsonCandidate.take(120), e.message ?: "Invalid JSON")))
             } catch (e: IllegalArgumentException) {
-                ImportPreview(emptyList(), emptySet(), listOf(ImportError(null, trimmed.take(120), e.message ?: "Invalid JSON")))
+                ImportPreview(emptyList(), emptySet(), listOf(ImportError(null, jsonCandidate.take(120), e.message ?: "Invalid JSON")))
             }
         }
 

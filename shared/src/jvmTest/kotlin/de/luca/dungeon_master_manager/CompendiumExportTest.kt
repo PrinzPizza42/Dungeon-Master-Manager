@@ -262,4 +262,66 @@ class CompendiumExportTest {
         assertTrue(fireObj.containsKey("weaponStats"))
         assertFalse(fireObj.containsKey("consumableEffect"))
     }
+
+    @Test
+    fun exportsItemsAndSpellsAsSpoilerFreeDnd2EncryptedCodesWithThumbnails() {
+        val secretImg = File(tempFolder.root, "toedliches_gift_vial.png")
+        val img = java.awt.image.BufferedImage(80, 80, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        val g = img.createGraphics()
+        g.color = java.awt.Color(180, 40, 40, 255)
+        g.fillRect(0, 0, 80, 80)
+        g.dispose()
+        javax.imageio.ImageIO.write(img, "png", secretImg)
+
+        val potion = ItemRecord(
+            id = "enc-pot-1",
+            name = "Gift des Assassinen",
+            category = ItemCategory.CONSUMABLE,
+            cost = ItemCost(500, ItemCurrency.GP),
+            consumableEffect = DamageProfile(listOf(DamageComponent(listOf(DiceTerm(4, 6)), 0, DamageType.POISON))),
+            description = "Grüne Phiole",
+            hiddenEffectDescription = "4W6 Giftschaden",
+            dmNotes = "Secret DM note",
+            imageFilePath = secretImg.name,
+        )
+
+        val code = exportItemsToEncryptedCode(
+            items = listOf(potion),
+            options = ItemJsonExportOptions(
+                includeDmNotes = false,
+                hidePrices = true,
+                hidePotionEffects = true,
+                unidentifiedMode = true,
+                unidentifiedNameOverride = "Grüne Phiole",
+            ),
+            imageFileResolver = { secretImg },
+            includeThumbnails = true,
+            useGerman = true,
+        )
+        assertTrue(code.startsWith("DND2[Grüne Phiole]:"))
+        assertFalse(code.contains("Gift des Assassinen"))
+        assertFalse(code.contains("500"))
+        assertFalse(code.contains("Giftschaden"))
+        assertFalse(code.contains("Secret DM note"))
+        assertFalse(code.contains("toedliches_gift"))
+
+        val decryptedJson = EncryptedExchangeCodec.decryptToJson(code).getOrThrow()
+        val bundle = Json.parseToJsonElement(decryptedJson) as kotlinx.serialization.json.JsonObject
+        assertEquals("1", bundle["formatVersion"].toString())
+        val itemsArr = bundle["items"] as kotlinx.serialization.json.JsonArray
+        val itemObj = itemsArr[0] as kotlinx.serialization.json.JsonObject
+        assertEquals("false", itemObj["priceRevealed"].toString())
+        assertEquals("true", itemObj["effectHidden"].toString())
+        assertEquals("true", itemObj["isUnidentified"].toString())
+        assertEquals("\"Grüne Phiole\"", itemObj["unidentifiedName"].toString())
+        assertEquals("\"Grüne Phiole\"", itemObj["description"].toString())
+        assertEquals("\"4W6 Giftschaden\"", itemObj["hiddenEffectDescription"].toString())
+        val thumbs = bundle["inlineThumbnails"] as kotlinx.serialization.json.JsonObject
+        assertTrue(thumbs["enc-pot-1"].toString().contains("data:image/"))
+        assertFalse(thumbs.toString().contains("toedliches_gift"))
+
+        val spellCode = exportSpellsToEncryptedCode(sampleSpells, includeThumbnails = false, useGerman = true)
+        assertTrue(spellCode.startsWith("DND2[2 Zauber]:"))
+        assertFalse(spellCode.contains("Feuerball"))
+    }
 }

@@ -119,4 +119,46 @@ class CompendiumImporterTest {
         assertEquals(250L, CompendiumImporter.parseCost("2,50 GP")?.totalCopper)
         assertEquals(1050L, CompendiumImporter.parseCost("10.5 GP")?.totalCopper)
     }
+
+    @Test
+    fun importsDnd2EncryptedBundlesAndReportsCorruptCodes() {
+        val sword = ItemRecord(
+            id = "imp-sword-1",
+            name = "Drachenklinge",
+            category = ItemCategory.WEAPON,
+            cost = ItemCost(1000, ItemCurrency.GP),
+        )
+        val bundleCode = exportItemsToEncryptedCode(
+            items = listOf(sword),
+            options = ItemJsonExportOptions(hidePrices = false, hidePotionEffects = false),
+            includeThumbnails = false,
+            useGerman = true,
+        )
+        val itemPreview = CompendiumImporter.parseItems(bundleCode, emptySet())
+        assertTrue("Unexpected errors: ${itemPreview.errors}", itemPreview.errors.isEmpty())
+        assertEquals(1, itemPreview.valid.size)
+        assertEquals("Drachenklinge", itemPreview.valid.single().name)
+
+        // Bare JSON array encrypted with DND2
+        val bareItemCode = EncryptedExchangeCodec.encryptJson(exportItemsToJson(listOf(sword), includeDmNotes = false), "1 Item")
+        val barePreview = CompendiumImporter.parseItems(bareItemCode, emptySet())
+        assertTrue(barePreview.errors.isEmpty())
+        assertEquals("Drachenklinge", barePreview.valid.single().name)
+
+        // Encrypted Spell bundle
+        val spell = DefaultSpells.examples.first { it.name == "Feuerball" }
+        val spellCode = exportSpellsToEncryptedCode(listOf(spell), includeThumbnails = false, useGerman = true)
+        val spellPreview = CompendiumImporter.parseSpells(spellCode, emptySet())
+        assertTrue(spellPreview.errors.isEmpty())
+        assertEquals("Feuerball", spellPreview.valid.single().name)
+
+        // Corrupted DND2 returns clean ImportError
+        val corruptItems = CompendiumImporter.parseItems(bundleCode.dropLast(5), emptySet())
+        assertTrue(corruptItems.valid.isEmpty())
+        assertEquals(1, corruptItems.errors.size)
+
+        val corruptSpells = CompendiumImporter.parseSpells("DND2[Test]:!!!corrupt!!!", emptySet())
+        assertTrue(corruptSpells.valid.isEmpty())
+        assertEquals(1, corruptSpells.errors.size)
+    }
 }

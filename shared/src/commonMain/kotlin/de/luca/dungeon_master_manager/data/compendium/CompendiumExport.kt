@@ -6,8 +6,11 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import java.io.File
 
 enum class TextExportFormat {
     DISCORD,
@@ -419,4 +422,144 @@ fun exportItemsToJson(items: List<ItemRecord>, options: ItemJsonExportOptions): 
         },
     )
     return exportJson.encodeToString(array)
+}
+
+/**
+ * Builds a spoiler-free header label for `DND2[label]:...` exports.
+ * Never includes true names of hidden or unidentified items.
+ */
+fun buildSpoilerFreeExportLabel(
+    itemCount: Int,
+    spellCount: Int,
+    useGerman: Boolean,
+    customTitle: String? = null,
+    singleUnidentifiedCover: String? = null,
+): String {
+    EncryptedExchangeCodec.sanitizeLabel(customTitle)?.let { return it }
+    EncryptedExchangeCodec.sanitizeLabel(singleUnidentifiedCover)?.let { return it }
+    val parts = buildList {
+        if (itemCount > 0) {
+            add(if (itemCount == 1) "1 Item" else "$itemCount Items")
+        }
+        if (spellCount > 0) {
+            add(
+                when {
+                    spellCount == 1 && useGerman -> "1 Zauber"
+                    spellCount > 1 && useGerman -> "$spellCount Zauber"
+                    spellCount == 1 -> "1 Spell"
+                    else -> "$spellCount Spells"
+                },
+            )
+        }
+    }
+    return parts.joinToString(" · ").ifBlank { if (useGerman) "Paket" else "Bundle" }
+}
+
+private val compactExportJson = Json {
+    prettyPrint = false
+    ignoreUnknownKeys = true
+    encodeDefaults = false
+}
+
+/**
+ * Exports items as a `PlayerExchangeBundle`-compatible JSON payload encrypted with `DND2[...]:...`
+ * (AES-256-GCM + GZIP). Reuses [exportItemsToJson] anti-spoiler flags and optionally embeds
+ * resized thumbnails keyed by item ID (never retaining original filenames).
+ */
+fun exportItemsToEncryptedCode(
+    items: List<ItemRecord>,
+    options: ItemJsonExportOptions = ItemJsonExportOptions(),
+    imageFileResolver: ((ItemRecord) -> File?)? = null,
+    includeThumbnails: Boolean = true,
+    useGerman: Boolean = true,
+    bundleTitle: String? = null,
+): String {
+    val itemsJsonText = exportItemsToJson(items, options)
+    val itemsArray = compactExportJson.parseToJsonElement(itemsJsonText)
+
+    val thumbnails = if (includeThumbnails && imageFileResolver != null) {
+        buildMap {
+            for (item in items) {
+                val file = imageFileResolver(item) ?: continue
+                ThumbnailCodec.encodeThumbnail(file)?.let { put(item.id, it) }
+            }
+        }
+    } else {
+        emptyMap()
+    }
+
+    val bundleObj = buildJsonObject {
+        put("formatVersion", 1)
+        bundleTitle?.takeIf { it.isNotBlank() }?.let { put("title", it) }
+        put("items", itemsArray)
+        if (thumbnails.isNotEmpty()) {
+            put(
+                "inlineThumbnails",
+                buildJsonObject {
+                    for ((id, uri) in thumbnails) put(id, uri)
+                },
+            )
+        }
+    }
+
+    val singleCover = if (options.unidentifiedMode && items.size == 1) {
+        options.unidentifiedNameOverride?.trim()?.takeIf { it.isNotBlank() }
+    } else {
+        null
+    }
+    val label = buildSpoilerFreeExportLabel(
+        itemCount = items.size,
+        spellCount = 0,
+        useGerman = useGerman,
+        customTitle = bundleTitle,
+        singleUnidentifiedCover = singleCover,
+    )
+    return EncryptedExchangeCodec.encryptJson(compactExportJson.encodeToString(bundleObj), label)
+}
+
+/**
+ * Exports spells as a `PlayerExchangeBundle`-compatible JSON payload encrypted with `DND2[...]:...`
+ * (AES-256-GCM + GZIP). Optionally embeds resized thumbnails keyed by spell ID.
+ */
+fun exportSpellsToEncryptedCode(
+    spells: List<SpellRecord>,
+    imageFileResolver: ((SpellRecord) -> File?)? = null,
+    includeThumbnails: Boolean = true,
+    useGerman: Boolean = true,
+    bundleTitle: String? = null,
+): String {
+    val spellsArray = compactExportJson.encodeToJsonElement(spells)
+
+    val thumbnails = if (includeThumbnails && imageFileResolver != null) {
+        buildMap {
+            for (spell in spells) {
+                val file = imageFileResolver(spell) ?: continue
+                ThumbnailCodec.encodeThumbnail(file)?.let { put(spell.id, it) }
+            }
+        }
+    } else {
+        emptyMap()
+    }
+
+    val bundleObj = buildJsonObject {
+        put("formatVersion", 1)
+        bundleTitle?.takeIf { it.isNotBlank() }?.let { put("title", it) }
+        put("spells", spellsArray)
+        if (thumbnails.isNotEmpty()) {
+            put(
+                "inlineThumbnails",
+                buildJsonObject {
+                    for ((id, uri) in thumbnails) put(id, uri)
+                },
+            )
+        }
+    }
+
+    val label = buildSpoilerFreeExportLabel(
+        itemCount = 0,
+        spellCount = spells.size,
+        useGerman = useGerman,
+        customTitle = bundleTitle,
+    )
+    return EncryptedExchangeCodec.encryptJson(compactExportJson.encodeToString(bundleObj), label)
 }
