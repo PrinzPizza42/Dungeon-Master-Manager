@@ -39,7 +39,7 @@ import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
 
-private enum class ExportTab { TEXT, PDF, JSON }
+private enum class ExportTab { ENCRYPTED, TEXT, PDF, JSON }
 
 @Composable
 fun CompendiumExportDialog(
@@ -52,20 +52,38 @@ fun CompendiumExportDialog(
     onIncludeSourceChange: ((Boolean) -> Unit)? = null,
     jsonCacheKey: Any? = null,
     fileSaver: ((title: String, defaultFileName: String) -> File?)? = null,
+    encryptedProvider: ((includeThumbnails: Boolean) -> String)? = null,
+    encryptedCacheKey: Any? = null,
 ) {
     val cs = strings.compendium
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
-    var activeTab by remember { mutableStateOf(ExportTab.TEXT) }
+    var activeTab by remember {
+        mutableStateOf(if (encryptedProvider != null) ExportTab.ENCRYPTED else ExportTab.TEXT)
+    }
     var textFormat by remember { mutableStateOf(TextExportFormat.MARKDOWN) }
     var pdfLayout by remember { mutableStateOf(PdfExportLayout.HANDOUT_A4) }
     var printerFriendly by remember { mutableStateOf(true) }
     var includeImages by remember { mutableStateOf(true) }
+    var embedThumbnails by remember { mutableStateOf(true) }
     var isSaving by remember { mutableStateOf(false) }
 
     val formattedText = remember(cards, textFormat) { formatCardsAsText(cards, textFormat) }
     val jsonPreview = remember(cards, jsonCacheKey) { jsonProvider() }
+    val encryptedCode by produceState<String?>(
+        initialValue = null,
+        key1 = encryptedProvider,
+        key2 = encryptedCacheKey,
+        key3 = embedThumbnails,
+    ) {
+        val provider = encryptedProvider
+        if (provider == null) {
+            value = null
+        } else {
+            value = withContext(Dispatchers.IO) { provider(embedThumbnails) }
+        }
+    }
 
     fun pickSaveFile(title: String, extension: String): File? {
         val defaultName = "${suggestedFileBaseName.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "export" }}.$extension"
@@ -154,14 +172,152 @@ fun CompendiumExportDialog(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (encryptedProvider != null) {
+                        ExportTabChip(cs.tabEncrypted, activeTab == ExportTab.ENCRYPTED) {
+                            activeTab = ExportTab.ENCRYPTED
+                        }
+                    }
                     ExportTabChip(cs.tabText, activeTab == ExportTab.TEXT) { activeTab = ExportTab.TEXT }
                     ExportTabChip(cs.tabPdf, activeTab == ExportTab.PDF) { activeTab = ExportTab.PDF }
-                    ExportTabChip(cs.tabJson, activeTab == ExportTab.JSON) { activeTab = ExportTab.JSON }
+                    ExportTabChip(
+                        if (encryptedProvider != null) cs.tabPlainJson else cs.tabJson,
+                        activeTab == ExportTab.JSON,
+                    ) { activeTab = ExportTab.JSON }
                 }
 
                 GrimoireDivider()
 
                 when (activeTab) {
+                    ExportTab.ENCRYPTED -> {
+                        val readyCode = encryptedCode
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(GrimoireColors.SurfaceLow, RoundedCornerShape(6.dp))
+                                    .border(1.dp, LocalCampaignAccent.current.primary.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+                                    .padding(12.dp),
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = cs.encryptedPackageSummary(cards.size),
+                                        color = LocalCampaignAccent.current.bright,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = cs.encryptedExportHint,
+                                        color = GrimoireColors.ParchmentMuted,
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { embedThumbnails = !embedThumbnails }
+                                    .padding(vertical = 2.dp, horizontal = 4.dp),
+                            ) {
+                                Checkbox(
+                                    checked = embedThumbnails,
+                                    onCheckedChange = { embedThumbnails = it },
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = LocalCampaignAccent.current.primary,
+                                        uncheckedColor = GrimoireColors.BorderBronze,
+                                        checkmarkColor = GrimoireColors.Background,
+                                    ),
+                                )
+                                Text(
+                                    text = cs.embedThumbnails,
+                                    color = GrimoireColors.ParchmentLight,
+                                    fontSize = 13.sp,
+                                )
+                            }
+
+                            val previewHeader = readyCode?.let { code ->
+                                if (code.length > 220) code.take(220) + "…" else code
+                            } ?: "…"
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(GrimoireColors.SurfaceLow, RoundedCornerShape(6.dp))
+                                    .border(1.dp, GrimoireColors.BorderBronzeSubtle, RoundedCornerShape(6.dp))
+                                    .padding(12.dp),
+                            ) {
+                                Text(
+                                    text = previewHeader,
+                                    color = GrimoireColors.ParchmentMuted,
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        ) {
+                            OutlinedButton(
+                                enabled = !isSaving && readyCode != null && cards.isNotEmpty(),
+                                onClick = {
+                                    val codeToSave = readyCode ?: return@OutlinedButton
+                                    scope.launch {
+                                        val target = withContext(Dispatchers.IO) {
+                                            pickSaveFile(cs.saveEncryptedFile, "dndloot")
+                                        } ?: return@launch
+                                        isSaving = true
+                                        try {
+                                            NotificationCenter.reportingFailure(cs.saveEncryptedFile) {
+                                                withContext(Dispatchers.IO) {
+                                                    target.parentFile?.mkdirs()
+                                                    target.writeTextAtomically(codeToSave)
+                                                }
+                                                NotificationCenter.success(cs.exportedTo(target.name))
+                                            }
+                                        } finally {
+                                            isSaving = false
+                                        }
+                                    }
+                                },
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = GrimoireColors.ParchmentLight,
+                                    disabledContentColor = GrimoireColors.ParchmentDim,
+                                ),
+                                border = BorderStroke(1.dp, GrimoireColors.BorderBronze),
+                            ) {
+                                Text(
+                                    cs.saveEncryptedFile,
+                                    color = if (!isSaving && readyCode != null && cards.isNotEmpty()) GrimoireColors.ParchmentLight else GrimoireColors.ParchmentDim,
+                                )
+                            }
+                            Button(
+                                enabled = readyCode != null && cards.isNotEmpty(),
+                                onClick = {
+                                    val codeToCopy = readyCode ?: return@Button
+                                    clipboard.setText(AnnotatedString(codeToCopy))
+                                    NotificationCenter.success(cs.copiedToClipboard)
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = LocalCampaignAccent.current.primary,
+                                    contentColor = GrimoireColors.Background,
+                                    disabledContainerColor = GrimoireColors.SurfaceHover,
+                                    disabledContentColor = GrimoireColors.ParchmentDim,
+                                ),
+                            ) {
+                                Text(
+                                    cs.copyEncryptedCode,
+                                    color = if (readyCode != null && cards.isNotEmpty()) GrimoireColors.Background else GrimoireColors.ParchmentDim,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+
                     ExportTab.TEXT -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ExportTabChip(cs.formatDiscord, textFormat == TextExportFormat.DISCORD) {

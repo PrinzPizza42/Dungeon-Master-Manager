@@ -163,6 +163,21 @@ fun ItemPopoutScreen(
                         suggestedFileBaseName = entry.item.name,
                         jsonProvider = { exportItemsToJson(listOf(entry.item), options = jsonOptions) },
                         jsonCacheKey = jsonOptions,
+                        encryptedProvider = { includeThumbs ->
+                            val imgFile = CompendiumImageStorage.resolveImageFile(
+                                entry.item.imageFilePath,
+                                entry.isGlobal,
+                                request.projectPath.ifBlank { null },
+                            )
+                            exportItemsToEncryptedCode(
+                                items = listOf(entry.item),
+                                options = jsonOptions,
+                                imageFileResolver = { imgFile },
+                                includeThumbnails = includeThumbs,
+                                useGerman = isGerman,
+                            )
+                        },
+                        encryptedCacheKey = jsonOptions,
                         onDismiss = { showExportDialog = false },
                         includeSource = includeSource,
                         onIncludeSourceChange = { includeSource = it },

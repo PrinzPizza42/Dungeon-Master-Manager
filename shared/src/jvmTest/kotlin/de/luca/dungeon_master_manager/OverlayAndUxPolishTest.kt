@@ -124,7 +124,11 @@ class OverlayAndUxPolishTest {
                 waitForText("Testzauber mit Quellenangabe.")
                 click("Exportieren")
                 waitForText("Spieler-Export")
-                assertTrue(labels.any { it.contains("## Arkane Quelle") })
+                waitForText("Verschlüsselten Code kopieren")
+                click("Zwischenablage")
+                waitFor("Markdown export preview") {
+                    labels.any { it.contains("## Arkane Quelle") }
+                }
                 assertFalse(
                     "Source PHB must be omitted from export preview by default!",
                     labels.any { it.contains("## Arkane Quelle") && it.contains("PHB") },

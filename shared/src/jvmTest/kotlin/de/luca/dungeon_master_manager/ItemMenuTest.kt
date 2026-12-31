@@ -62,10 +62,14 @@ class ItemMenuTest {
                 click("Flammenzunge (Langschwert)")
                 waitForText("Ignis")
 
-                // Open Export dialog: secret DM note MUST be hidden in export preview by default
+                // Open Export dialog: defaults to Encrypted (Player) tab with no spoilers
                 click("Exportieren")
                 waitForText("Spieler-Export")
-                assertTrue(labels.any { it.contains("## Flammenzunge") })
+                waitForText("Verschlüsselten Code kopieren")
+                click("Zwischenablage")
+                waitFor("Markdown export preview") {
+                    labels.any { it.contains("## Flammenzunge") }
+                }
                 assertFalse(
                     "DM note must be hidden in export preview by default!",
                     labels.any { it.contains("## Flammenzunge") && it.contains("Ignis") },

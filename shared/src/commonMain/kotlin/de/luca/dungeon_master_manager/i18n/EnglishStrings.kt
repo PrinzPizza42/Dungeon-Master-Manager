@@ -913,7 +913,7 @@ object EnglishStrings : Strings {
         override val sortLabel = "Sort"
         override val importButton = "Import…"
         override val importTitle = "Import"
-        override val importPasteHint = "Paste JSON or {...} text lines here..."
+        override val importPasteHint = "Paste DND2:/DND1: code, JSON or {...} text lines here..."
         override val importChooseFile = "Load file..."
         override val importConfirm = "Import"
         override val importStrategySkip = "Skip duplicates"
@@ -987,6 +987,14 @@ object EnglishStrings : Strings {
         override val unidentifiedCoverName = "Cover name (optional)"
         override val unidentifiedCoverNameHint = "e.g. Red Vial"
         override val hasImageOnly = "Has image"
+        override val tabEncrypted = "Encrypted (Player)"
+        override val tabPlainJson = "JSON (Plaintext)"
+        override val copyEncryptedCode = "Copy Encrypted Code"
+        override val saveEncryptedFile = "Save as .dndloot"
+        override val encryptedExportHint = "Encrypted (AES-256) — players cannot read names, prices, or effects in chat. Paste in Character Manager via Ctrl+Shift+V or Import."
+        override val embedThumbnails = "Embed thumbnails (no filenames)"
+        override fun encryptedPackageSummary(count: Int) =
+            if (count == 1) "1 encrypted item ready to copy or save" else "$count encrypted items ready to copy or save"
     }
 
     override val spells = object : SpellStrings {

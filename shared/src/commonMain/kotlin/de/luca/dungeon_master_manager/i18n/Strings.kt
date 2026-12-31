@@ -980,6 +980,13 @@ interface CompendiumStrings {
     val unidentifiedCoverName: String
     val unidentifiedCoverNameHint: String
     val hasImageOnly: String
+    val tabEncrypted: String
+    val tabPlainJson: String
+    val copyEncryptedCode: String
+    val saveEncryptedFile: String
+    val encryptedExportHint: String
+    val embedThumbnails: String
+    fun encryptedPackageSummary(count: Int): String
 }
 
 interface SpellStrings {

@@ -1260,6 +1260,19 @@ fun ItemManagerDialog(
             suggestedFileBaseName = if (entriesToExport.size == 1) entriesToExport.first().item.name else "items",
             jsonProvider = { exportItemsToJson(entriesToExport.map { it.item }, options = jsonOptions) },
             jsonCacheKey = jsonOptions,
+            encryptedProvider = { includeThumbs ->
+                val fileById = entriesToExport.associate { entry ->
+                    entry.item.id to CompendiumImageStorage.resolveImageFile(entry.item.imageFilePath, entry.isGlobal, projectPath)
+                }
+                exportItemsToEncryptedCode(
+                    items = entriesToExport.map { it.item },
+                    options = jsonOptions,
+                    imageFileResolver = { item -> fileById[item.id] },
+                    includeThumbnails = includeThumbs,
+                    useGerman = isGerman,
+                )
+            },
+            encryptedCacheKey = jsonOptions,
             onDismiss = { exportEntries = null },
             includeSource = includeSource,
             onIncludeSourceChange = { includeSource = it },

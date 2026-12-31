@@ -1243,6 +1243,18 @@ fun SpellManagerDialog(
             cards = cards,
             suggestedFileBaseName = if (entriesToExport.size == 1) entriesToExport.first().spell.name else "spells",
             jsonProvider = { exportSpellsToJson(entriesToExport.map { it.spell }) },
+            encryptedProvider = { includeThumbs ->
+                val fileById = entriesToExport.associate { entry ->
+                    entry.spell.id to CompendiumImageStorage.resolveImageFile(entry.spell.imageFilePath, entry.isGlobal, projectPath)
+                }
+                exportSpellsToEncryptedCode(
+                    spells = entriesToExport.map { it.spell },
+                    imageFileResolver = { spell -> fileById[spell.id] },
+                    includeThumbnails = includeThumbs,
+                    useGerman = isGerman,
+                )
+            },
+            encryptedCacheKey = entriesToExport,
             onDismiss = { exportEntries = null },
             includeSource = includeSource,
             onIncludeSourceChange = { includeSource = it },

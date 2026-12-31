@@ -145,6 +145,20 @@ fun SpellPopoutScreen(
                         cards = listOf(card),
                         suggestedFileBaseName = entry.spell.name,
                         jsonProvider = { exportSpellsToJson(listOf(entry.spell)) },
+                        encryptedProvider = { includeThumbs ->
+                            val imgFile = CompendiumImageStorage.resolveImageFile(
+                                entry.spell.imageFilePath,
+                                entry.isGlobal,
+                                request.projectPath.ifBlank { null },
+                            )
+                            exportSpellsToEncryptedCode(
+                                spells = listOf(entry.spell),
+                                imageFileResolver = { imgFile },
+                                includeThumbnails = includeThumbs,
+                                useGerman = isGerman,
+                            )
+                        },
+                        encryptedCacheKey = entry,
                         onDismiss = { showExportDialog = false },
                         includeSource = includeSource,
                         onIncludeSourceChange = { includeSource = it },

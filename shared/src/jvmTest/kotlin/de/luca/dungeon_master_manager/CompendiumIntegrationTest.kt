@@ -72,7 +72,7 @@ class CompendiumIntegrationTest {
                     )
                 },
             ) {
-                click("JSON oder {...}-Textzeilen hier einfügen...")
+                click("DND2:/DND1:-Code, JSON oder {...}-Textzeilen hier einfügen...")
                 type("Waffen:")
                 press(androidx.compose.ui.input.key.Key.Enter)
                 type("{Dolch, 2 Gold, 1W4, Stich, 1, 6/18, (Finesse, leicht, Wurfwaffe)}")

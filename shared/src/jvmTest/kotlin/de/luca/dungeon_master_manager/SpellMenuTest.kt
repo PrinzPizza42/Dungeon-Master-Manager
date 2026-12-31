@@ -77,12 +77,14 @@ class SpellMenuTest {
                 click("Speichern")
                 waitForText("Arkane Welle")
 
-                // Open Export dialog and verify Markdown preview
+                // Open Export dialog: defaults to Encrypted (Player) tab, then switch to Clipboard Markdown preview
                 click("Arkane Welle")
                 frames()
                 click("Exportieren")
                 waitForText("Spieler-Export")
-                assertTrue(isShown("## Arkane Welle"))
+                waitForText("Verschlüsselten Code kopieren")
+                click("Zwischenablage")
+                waitForText("## Arkane Welle")
                 click("Schließen")
 
                 // Delete the newly created spell
